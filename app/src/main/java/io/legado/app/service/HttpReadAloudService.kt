@@ -166,8 +166,11 @@ class HttpReadAloudService : BaseReadAloudService(),
         val contentList: List<String>,
     )
 
+    @get:androidx.annotation.OptIn(UnstableApi::class)
     private val exoPlayer: ExoPlayer by lazy {
-        ExoPlayer.Builder(this).build()
+        ExoPlayer.Builder(this)
+            .setStuckBufferingDetectionTimeoutMs(30_000)
+            .build()
     }
 
     /** 变声器的会话级效果（混响 / 带通）挂在朗读播放器上，随当前条切换。 */
