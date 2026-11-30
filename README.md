@@ -56,8 +56,7 @@ Design 3 风格重构版本。
 
 ### 2. 核心性能优化
 * **正则预编译与有界缓存**（`ContentHelp.kt`、`LocalBookSemanticHtml.kt`、`AnalyzeByRegex.kt`、`BookExtensions.kt`、`TitleStyleParser.kt`、`ContentProcessor.kt`）：
-  * 将章节段落重排（含段落循环内）14 处内联 `.toRegex()` 与 EPUB CSS 解析 6 处 `Regex` 提升为静态常量，并将 `
-` 正则切分替换为 `split('\n')`。
+  * 将章节段落重排（含段落循环内）14 处内联 `.toRegex()` 与 EPUB CSS 解析 6 处 `Regex` 提升为静态常量，并将 `\n` 正则切分替换为 `split('\n')`。
   * 为书源正则提取、标签高亮/自动分组、标题分段与去重标题正则增加线程安全 `LruCache`，并消除 `AnalyzeByRegex.getElements` 先 `find` 再 `findAll` 的双重全文扫描。
 * **消除数据库 N+1 查询**：
   * `BookDomainRepositoryImpl.kt`、`BookshelfAutoGroupRepository.kt`：改用 `bookDao.getBooksByUrls` 按 500 条分片批量 `IN` 查询，书架分组名改用内存位掩码匹配替代逐本 SQL。
@@ -77,7 +76,7 @@ Design 3 风格重构版本。
   * **多角色朗读分析 (`ai_prompt_default_analyze_speech`)**：明确每个字与标点不增删、不改写，降低对齐失败率。
   * **人物识别 (`ai_prompt_default_identify_characters`)**：修复 `role` 枚举末尾悬空竖线（`female_supporting|` → `female_supporting|""`）。
 * **提示词编辑防呆提示**（`AiPromptConfigScreen.kt`）：编辑翻译或 JSON 结构化任务提示词时，在输入框下方展示格式约束提示，降低误改导致解析失败的概率。
-* **云端角色音色失败同池自动替换**（`HttpReadAloudService.kt`、`CastVoicePicker.kt`、`SystemTtsFileSynthesizer.kt`）：多角色朗读期间若某个云端音色（含 Legado 云 TTS、HTTP TTS 及 MultiTTS 中 `isNetworkConnectionRequired = true` 的云音色）合成失败，自动从该角色所属声音池中挑选可用备选音色重试并同步更新绑定，离线音色则保持永不自动替换；并将 `ExoPlayer` 卡死缓冲检测超时从默认 10 分钟缩短至 30 秒，避免流式/网络卡顿时长时间无响应。
+* **云端角色音色失败同池自动替换**（`HttpReadAloudService.kt`、`CastVoicePicker.kt`、`SystemTtsFileSynthesizer.kt`）：多角色朗读期间若某个云端音色（含 Legado 云 TTS、HTTP TTS 及 MultiTTS 中 `isNetworkConnectionRequired = true` 的云音色）合成失败，自动从该角色所属声音池中挑选可用备选音色并按新音色独立缓存 Key 重试（离线音色永不自动替换）；临时断网/超时仅做会话级替补不写死数据库且在重新播放时重置黑名单，同时将 `ExoPlayer` 卡死缓冲检测超时从默认 10 分钟缩短至 30 秒。
 
 ---
 
