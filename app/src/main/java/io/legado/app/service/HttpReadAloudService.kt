@@ -51,6 +51,11 @@ import io.legado.app.domain.model.readaloud.ReadAloudPlaybackQueue
 import io.legado.app.domain.model.readaloud.CharacterPerformanceProfile
 import io.legado.app.domain.model.readaloud.ReadAloudVoice
 import io.legado.app.help.readaloud.cast.CastVoicePicker
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.util.concurrent.ConcurrentHashMap
 import io.legado.app.domain.model.readaloud.SpeechEngineRoute
 import io.legado.app.domain.model.readaloud.SpeechRoleType
@@ -427,6 +432,8 @@ class HttpReadAloudService : BaseReadAloudService(),
 
     override fun play() {
         playbackGeneration++
+        sessionFailedCloudVoiceIds.clear()
+        sessionReplacedVoices.clear()
         pageChanged = false
         exoPlayer.stop()
         resetPitchSchedule()
@@ -1004,6 +1011,7 @@ class HttpReadAloudService : BaseReadAloudService(),
                     val cueRoleType = cue?.roleType ?: SpeechRoleType.Unknown
                     val itemHttpTts = synthesis.httpTts
                     val fileName = synthesis.fileName
+                    var effectiveFileName = fileName
                     val speakText = synthesis.speakText
                     if (downloaded == null && speakText.isEmpty()) {
                         AppLog.put("阅读段落内容为空，使用无声音频代替。\n朗读文本：${synthesis.text}")
@@ -1041,18 +1049,26 @@ class HttpReadAloudService : BaseReadAloudService(),
                                         !characterId.isNullOrBlank() &&
                                         isReplaceableCloudVoice(currentVoice)
                                     ) {
+                                        val persistReplacement = !isTransientNetworkError(firstError)
                                         sessionFailedCloudVoiceIds.add(currentVoice.id)
                                         for (retryIdx in 0 until 2) {
                                             val replacement = CastVoicePicker.replaceUnavailableCloudVoice(
                                                 bookUrl = bookUrl,
                                                 characterId = characterId,
                                                 failedVoiceIds = sessionFailedCloudVoiceIds,
+                                                persist = persistReplacement,
                                             ) ?: break
                                             currentVoice = replacement
+                                            val replacementHttpTts = httpSourceForVoice(currentVoice, httpTts)
+                                            val replacementFileName = md5SpeakFileName(
+                                                synthesis.text,
+                                                httpTts = replacementHttpTts,
+                                                sourceKey = sourceKeyForCue(currentVoice, cue, httpTts),
+                                            )
                                             attemptResult = runCatching {
                                                 synthesizeCueWithVoice(
                                                     voice = currentVoice,
-                                                    fileName = fileName,
+                                                    fileName = replacementFileName,
                                                     speakText = speakText,
                                                     defaultHttpTts = httpTts,
                                                     cueEmotion = cueEmotion,
@@ -1061,6 +1077,10 @@ class HttpReadAloudService : BaseReadAloudService(),
                                                 )
                                             }
                                             if (attemptResult.isSuccess) {
+                                                effectiveFileName = replacementFileName
+                                                if (speakText.isNotEmpty() && hasCachedSpeakFile(replacementFileName)) {
+                                                    writeTextIndexEntry(replacementFileName, speakText)
+                                                }
                                                 sessionReplacedVoices[characterId] = currentVoice
                                                 AppLog.put("云端音色不可用，已自动切换为同池音色：${currentVoice.displayName}")
                                                 toastOnUi("角色音色不可用，已切换为：${currentVoice.displayName}")
@@ -1085,7 +1105,7 @@ class HttpReadAloudService : BaseReadAloudService(),
                         if (!synthesized) return@execute
                     }
                     val mediaItem = downloaded ?: MediaItem.Builder()
-                        .setUri(Uri.fromFile(speakFileForPlay(fileName))).setTag(synthesis.position).build()
+                        .setUri(Uri.fromFile(speakFileForPlay(effectiveFileName))).setTag(synthesis.position).build()
                     launch(Main) {
                         if (generation != playbackGeneration) return@launch
                         if (readAloudSettings.ttsParagraphInterval > 0) {
@@ -1823,6 +1843,22 @@ class HttpReadAloudService : BaseReadAloudService(),
             )
         } else routedVoice
         return httpTtsAudioCacheSourceKey(itemHttpTts, effectiveVoice, cueEmotion)
+    }
+
+    private fun isTransientNetworkError(error: Throwable?): Boolean {
+        var cur: Throwable? = error
+        while (cur != null) {
+            if (cur is UnknownHostException ||
+                cur is ConnectException ||
+                cur is SocketTimeoutException ||
+                cur is NoRouteToHostException ||
+                cur is SocketException
+            ) {
+                return true
+            }
+            cur = cur.cause
+        }
+        return false
     }
 
     private suspend fun isReplaceableCloudVoice(voice: ReadAloudVoice): Boolean {

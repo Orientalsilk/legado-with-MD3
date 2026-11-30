@@ -45,6 +45,7 @@ object CastVoicePicker {
         bookUrl: String,
         characterId: String,
         failedVoiceIds: Set<String>,
+        persist: Boolean = true,
     ): ReadAloudVoice? {
         if (bookUrl.isBlank() || characterId.isBlank()) return null
         val character = appDb.castCharacterDao.getById(characterId) ?: return null
@@ -59,19 +60,21 @@ object CastVoicePicker {
         val candidates = leastUsedVoices(poolVoices, usage).shuffled()
         for (candidateId in candidates) {
             val entity = appDb.readAloudVoiceDao.getVoice(candidateId) ?: continue
-            val now = System.currentTimeMillis()
-            val updated = character.copy(voiceId = candidateId, updatedAt = now)
-            appDb.castCharacterDao.update(updated)
-            syncBinding(updated, force = true)
-            val directBinding = appDb.readAloudVoiceDao.getBinding(
-                bookUrl,
-                BookVoiceBinding.SUBJECT_CHARACTER,
-                character.id,
-            )
-            if (directBinding != null && directBinding.voiceId != candidateId) {
-                appDb.readAloudVoiceDao.upsertBinding(
-                    directBinding.copy(voiceId = candidateId, updatedAt = now)
+            if (persist) {
+                val now = System.currentTimeMillis()
+                val updated = character.copy(voiceId = candidateId, updatedAt = now)
+                appDb.castCharacterDao.update(updated)
+                syncBinding(updated, force = true)
+                val directBinding = appDb.readAloudVoiceDao.getBinding(
+                    bookUrl,
+                    BookVoiceBinding.SUBJECT_CHARACTER,
+                    character.id,
                 )
+                if (directBinding != null && directBinding.voiceId != candidateId) {
+                    appDb.readAloudVoiceDao.upsertBinding(
+                        directBinding.copy(voiceId = candidateId, updatedAt = now)
+                    )
+                }
             }
             return entity.toDomain()
         }
