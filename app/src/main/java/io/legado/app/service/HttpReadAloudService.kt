@@ -6,6 +6,7 @@ import android.content.Intent
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Handler
+import android.os.PowerManager
 import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.net.toUri
@@ -2284,6 +2285,7 @@ class HttpReadAloudService : BaseReadAloudService(),
             ?: HttpReadAloudSpeechPosition(spokenFor(contentList[index]), startOffset)
         val chapterStart = readAloudNumber
         val mediaIndex = exoPlayer.currentMediaItemIndex
+        val powerManager = getSystemService(PowerManager::class.java)
         playIndexJob = lifecycleScope.launch {
             var lastOffset = -1
             while (isActive && !pause && nowSpeak == index && exoPlayer.currentMediaItemIndex == mediaIndex) {
@@ -2298,7 +2300,8 @@ class HttpReadAloudService : BaseReadAloudService(),
                         lastOffset = offset
                     }
                 }
-                delay(40)
+                val intervalMs = if (powerManager?.isInteractive == false) 500L else 100L
+                delay(intervalMs)
             }
         }
     }

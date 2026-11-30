@@ -40,7 +40,7 @@ Design 3 风格重构版本。
 
 ## 🚀 相比原版 (HapeLee/legado-with-MD3) 的修复与优化
 
-基于上游 [HapeLee/legado-with-MD3](https://github.com/HapeLee/legado-with-MD3) 源码，本分支额外完成了 **40 个源码与资源文件** 的稳定性修复、性能调优与 AI 体验改进：
+基于上游 [HapeLee/legado-with-MD3](https://github.com/HapeLee/legado-with-MD3) 源码，本分支额外完成了 **47 个源码与资源文件** 的稳定性修复、性能调优与 AI 体验改进：
 
 ### 1. Bug 修复与稳定性加固
 * **日期天数计算修正**（`StringUtils.kt`）：修复 `dateConvert` 将小时数误除以 `60` 导致 24~59 小时前被误判为“今天”的逻辑错误（改为除以 `HOUR_OF_DAY`）。
@@ -52,6 +52,7 @@ Design 3 风格重构版本。
   * `ZipUtils.kt`：`getFilesPath` 改用 `ZipFile(zipFile).use { ... }`，确保异常时也能释放文件描述符。
   * `LogUtils.kt`：将共享非线程安全 `SimpleDateFormat` 改为有界 `LruCache + ThreadLocal` 缓存。
 * **进度计算除零防护**（`ExportBookService.kt`）：为分卷导出进度累加增加 `scope.isNotEmpty()` 与 `epubList.isNotEmpty() && total > 0` 守卫，避免出现 `NaN`/`Infinity`。
+* **SAF 外部文件空指针防护与背景图回收**（`UriExtensions.kt`、`AppContainerBackground.kt`）：移除 `openFileDescriptor(...)!!` 强解包避免空指针闪退，并在 `.9.png` 校验失败时及时回收 `Bitmap`。
 
 ### 2. 核心性能优化
 * **正则预编译与有界缓存**（`ContentHelp.kt`、`LocalBookSemanticHtml.kt`、`AnalyzeByRegex.kt`、`BookExtensions.kt`、`TitleStyleParser.kt`、`ContentProcessor.kt`）：
@@ -62,6 +63,7 @@ Design 3 风格重构版本。
   * `BookDomainRepositoryImpl.kt`、`BookshelfAutoGroupRepository.kt`：改用 `bookDao.getBooksByUrls` 按 500 条分片批量 `IN` 查询，书架分组名改用内存位掩码匹配替代逐本 SQL。
   * `ReadAloudVoiceDao.kt` / `HttpTtsRepository.kt`、`BookSourceDao.kt` / `SearchRepository.kt`：分别新增 `deleteHttpVoicesByIds` 与 `getBookSourceParts` 批量 `IN` 操作，按 500 条分片替代循环单条删查。
 * **主线程阻塞缓解**（`LocalConfig.kt`）：为 `password`、`lastBackup`、`privacyPolicyOk` 增加 `@Volatile` 内存缓存，首读后直接命中内存，避免反复在主线程 `runBlocking` 等待 DataStore。
+* **听书后台省电降频与列表解析缓存**（`HttpReadAloudService.kt`、`MarkingSheet.kt`）：听书进度轮询由固定 40ms 优化为亮屏 100ms / 息屏 500ms 显著降低唤醒耗电；笔记样式反序列化增加 `LruCache(64)` 缓存。
 * **Compose UI 与列表流畅度**：
   * `MangaZoomableImageSource.kt`、`DownloadSheet.kt`、`ReaderAudioDownloadSheet.kt`、`ReaderBookSheet.kt`、`GroupManageSheet.kt`、`HtmlContent.kt`：将残余 `collectAsState()` 统一迁移为 `collectAsStateWithLifecycle()`，避免后台继续收集 Flow。
   * `SearchContentScreen.kt`、`ChangeChapterSourceSheet.kt`、`ThemeConfigScreen.kt`、`CrashLogSheet.kt`、`VideoPlayerScreen.kt`、`ImportBookScreen.kt`、`RemoteBookScreen.kt`、`AppCouiTabRow.kt`：补齐 `LazyColumn`/`LazyRow` 稳定唯一 `key` 及 `scrollToItem` 索引边界校验。

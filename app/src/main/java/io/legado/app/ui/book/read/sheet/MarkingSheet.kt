@@ -1,5 +1,6 @@
 package io.legado.app.ui.book.read.sheet
 
+import android.util.LruCache
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -405,10 +406,20 @@ internal fun MarkingEffect.labelRes(): Int = when (this) {
     MarkingEffect.TEXT -> R.string.bookmark_mark_effect_text
 }
 
+private val markingEffectCache = LruCache<String, MarkingEffect>(64)
+
 /** 从标记的 styleJson 反推效果（目录 Sheet 笔记项展示用）。 */
 internal fun MarkingEffect.Companion.fromStyleJson(styleJson: String?): MarkingEffect {
-    val style = styleJson?.let { GSON.fromJsonObject<TextProcessStyle>(it).getOrNull() }
-    return fromStyle(style)
+    if (styleJson.isNullOrBlank()) return fromStyle(null)
+    synchronized(markingEffectCache) {
+        markingEffectCache.get(styleJson)?.let { return it }
+    }
+    val style = GSON.fromJsonObject<TextProcessStyle>(styleJson).getOrNull()
+    return fromStyle(style).also { effect ->
+        synchronized(markingEffectCache) {
+            markingEffectCache.put(styleJson, effect)
+        }
+    }
 }
 
 private fun buildStyle(

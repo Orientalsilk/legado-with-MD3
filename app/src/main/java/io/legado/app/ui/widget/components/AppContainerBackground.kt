@@ -93,7 +93,10 @@ private fun loadNinePatch(path: String): NinePatchDrawable? {
     return runCatching {
         val bitmap = BitmapFactory.decodeFile(File(path).absolutePath) ?: return null
         val chunk = bitmap.ninePatchChunk
-        if (!NinePatch.isNinePatchChunk(chunk)) return null
+        if (!NinePatch.isNinePatchChunk(chunk)) {
+            bitmap.recycle()
+            return null
+        }
         NinePatchDrawable(null, bitmap, chunk, null, null)
     }.getOrNull()
 }

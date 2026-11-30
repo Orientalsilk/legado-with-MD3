@@ -279,7 +279,8 @@ fun Uri.toReadPfd(context: Context): Result<ParcelFileDescriptor> {
             if (isContentScheme()) {
                 DocumentFile.fromSingleUri(context, uri)
                     ?: throw NoStackTraceException("未获取到文件")
-                return@runCatching context.contentResolver.openFileDescriptor(uri, "r")!!
+                return@runCatching context.contentResolver.openFileDescriptor(uri, "r")
+                    ?: throw NoStackTraceException("无法打开只读文件描述符")
             } else {
                 val path = RealPathUtil.getPath(context, uri)
                     ?: throw NoStackTraceException("未获取到文件")
@@ -310,7 +311,8 @@ fun Uri.toWritePfd(context: Context): Result<ParcelFileDescriptor> {
             if (isContentScheme()) {
                 DocumentFile.fromSingleUri(context, uri)
                     ?: throw NoStackTraceException("未获取到文件")
-                return@runCatching context.contentResolver.openFileDescriptor(uri, "w")!!
+                return@runCatching context.contentResolver.openFileDescriptor(uri, "w")
+                    ?: throw NoStackTraceException("无法打开写入文件描述符")
             } else {
                 val path = RealPathUtil.getPath(context, uri)
                     ?: throw NoStackTraceException("未获取到文件")
