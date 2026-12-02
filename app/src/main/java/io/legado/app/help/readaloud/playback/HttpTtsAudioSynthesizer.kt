@@ -198,10 +198,10 @@ internal fun httpTtsAudioCacheSourceKey(source: HttpTTS, voice: ReadAloudVoice, 
  * 保留原有 5 分钟首包/读取窗口，避免 MultiTTS 转发、云端排队等慢源被提前判死；
  * 整段响应另由 10 分钟总时限兜底。
  */
-internal const val HTTP_TTS_STREAM_READ_TIMEOUT_MS = 300_000L
+internal const val HTTP_TTS_STREAM_READ_TIMEOUT_MS = 20_000L
 
 /** 保留较长的整段响应窗口；单句合成可能需要持续传输数分钟。 */
-internal const val HTTP_TTS_STREAM_CALL_TIMEOUT_MS = 10 * 60_000L
+internal const val HTTP_TTS_STREAM_CALL_TIMEOUT_MS = 45_000L
 
 /** 连接拒绝通常是快速失败，可重试一次；读取超时不重试，避免每次等待叠加。 */
 internal const val HTTP_TTS_STREAM_OPEN_RETRY_LIMIT = 1

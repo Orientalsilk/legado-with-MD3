@@ -382,8 +382,14 @@ class HttpReadAloudService : BaseReadAloudService(),
     private var downloadErrorNo: Int = 0
     private var playErrorNo = 0
     private val downloadTaskActiveLock = Mutex()
+    private data class VoiceFallbackState(
+        val originalVoice: ReadAloudVoice,
+        val fallbackVoice: ReadAloudVoice,
+        @Volatile var lastProbeMs: Long,
+    )
+
     private val sessionFailedCloudVoiceIds = ConcurrentHashMap.newKeySet<String>()
-    private val sessionReplacedVoices = ConcurrentHashMap<String, ReadAloudVoice>()
+    private val sessionFallbackStates = ConcurrentHashMap<String, VoiceFallbackState>()
     private val systemTtsFileSynthesizer by lazy { SystemTtsFileSynthesizer(this) }
     private val cloudTtsAudioSynthesizer by lazy {
         CloudTtsAudioSynthesizer(get(CloudTtsEngineGateway::class.java))
@@ -431,7 +437,7 @@ class HttpReadAloudService : BaseReadAloudService(),
     override fun play() {
         playbackGeneration++
         sessionFailedCloudVoiceIds.clear()
-        sessionReplacedVoices.clear()
+        sessionFallbackStates.clear()
         pageChanged = false
         exoPlayer.stop()
         resetPitchSchedule()
@@ -1027,11 +1033,33 @@ class HttpReadAloudService : BaseReadAloudService(),
                             if (hasSpeakFile(fileName)) {
                                 true
                             } else {
-                                var currentVoice = routedVoice
+                                val subjectKey = subjectKeyForCue(cue)
+                                val fallbackState = subjectKey?.let { sessionFallbackStates[it] }
+                                val nowMs = System.currentTimeMillis()
+                                val shouldProbeOriginal = fallbackState != null &&
+                                    (nowMs - fallbackState.lastProbeMs >= 120_000L)
+
+                                var currentVoice = if (shouldProbeOriginal) {
+                                    fallbackState!!.lastProbeMs = nowMs
+                                    fallbackState.originalVoice
+                                } else {
+                                    routedVoice
+                                }
+                                var activeFileName = if (currentVoice.id == routedVoice.id) {
+                                    fileName
+                                } else {
+                                    val probeHttpTts = httpSourceForVoice(currentVoice, httpTts)
+                                    md5SpeakFileName(
+                                        synthesis.text,
+                                        httpTts = probeHttpTts,
+                                        sourceKey = sourceKeyForCue(currentVoice, cue, httpTts),
+                                    )
+                                }
+
                                 var attemptResult = runCatching {
                                     synthesizeCueWithVoice(
                                         voice = currentVoice,
-                                        fileName = fileName,
+                                        fileName = activeFileName,
                                         speakText = speakText,
                                         defaultHttpTts = httpTts,
                                         cueEmotion = cueEmotion,
@@ -1039,23 +1067,62 @@ class HttpReadAloudService : BaseReadAloudService(),
                                         cueRoleType = cueRoleType,
                                     )
                                 }
+
+                                if (attemptResult.isSuccess && shouldProbeOriginal && subjectKey != null) {
+                                    effectiveFileName = activeFileName
+                                    if (speakText.isNotEmpty() && hasCachedSpeakFile(activeFileName)) {
+                                        writeTextIndexEntry(activeFileName, speakText)
+                                    }
+                                    sessionFallbackStates.remove(subjectKey)
+                                    sessionFailedCloudVoiceIds.remove(currentVoice.id)
+                                    AppLog.put("原云端音色已恢复，自动切回：${currentVoice.displayName}")
+                                    toastOnUi("原音色已恢复，已切回：${currentVoice.displayName}")
+                                } else if (attemptResult.isFailure && shouldProbeOriginal && fallbackState != null) {
+                                    val probeError = attemptResult.exceptionOrNull()
+                                    if (probeError is CancellationException) throw probeError
+                                    // 原音色仍未恢复：切回已验证可用的备选音色
+                                    currentVoice = fallbackState.fallbackVoice
+                                    activeFileName = fileName
+                                    attemptResult = runCatching {
+                                        synthesizeCueWithVoice(
+                                            voice = currentVoice,
+                                            fileName = activeFileName,
+                                            speakText = speakText,
+                                            defaultHttpTts = httpTts,
+                                            cueEmotion = cueEmotion,
+                                            characterPerformance = characterPerformance,
+                                            cueRoleType = cueRoleType,
+                                        )
+                                    }
+                                    if (attemptResult.isSuccess) {
+                                        effectiveFileName = activeFileName
+                                    }
+                                }
+
                                 if (attemptResult.isFailure) {
                                     val firstError = attemptResult.exceptionOrNull()
                                     if (firstError is CancellationException) throw firstError
-                                    val characterId = cue?.characterId
-                                    if (!bookUrl.isNullOrBlank() &&
-                                        !characterId.isNullOrBlank() &&
-                                        isReplaceableCloudVoice(currentVoice)
-                                    ) {
-                                        val persistReplacement = !isTransientNetworkError(firstError)
+                                    val characterId = cue?.characterId?.takeIf { it.isNotBlank() }
+                                    if (subjectKey != null && isReplaceableCloudVoice(currentVoice)) {
+                                        val originalForSubject = fallbackState?.originalVoice ?: currentVoice
                                         sessionFailedCloudVoiceIds.add(currentVoice.id)
                                         for (retryIdx in 0 until 2) {
-                                            val replacement = CastVoicePicker.replaceUnavailableCloudVoice(
-                                                bookUrl = bookUrl,
-                                                characterId = characterId,
-                                                failedVoiceIds = sessionFailedCloudVoiceIds,
-                                                persist = persistReplacement,
-                                            ) ?: break
+                                            val replacement = if (!bookUrl.isNullOrBlank() && characterId != null) {
+                                                CastVoicePicker.replaceUnavailableCloudVoice(
+                                                    bookUrl = bookUrl,
+                                                    characterId = characterId,
+                                                    failedVoiceIds = sessionFailedCloudVoiceIds,
+                                                    persist = false,
+                                                )
+                                            } else {
+                                                cue?.fallbackVoices?.firstOrNull {
+                                                    it.id !in sessionFailedCloudVoiceIds && it.id != currentVoice.id
+                                                } ?: CastVoicePicker.pickNarratorFallbackVoice(
+                                                    failedVoiceIds = sessionFailedCloudVoiceIds,
+                                                    currentVoiceId = currentVoice.id,
+                                                )
+                                            } ?: break
+
                                             currentVoice = replacement
                                             val replacementHttpTts = httpSourceForVoice(currentVoice, httpTts)
                                             val replacementFileName = md5SpeakFileName(
@@ -1079,9 +1146,14 @@ class HttpReadAloudService : BaseReadAloudService(),
                                                 if (speakText.isNotEmpty() && hasCachedSpeakFile(replacementFileName)) {
                                                     writeTextIndexEntry(replacementFileName, speakText)
                                                 }
-                                                sessionReplacedVoices[characterId] = currentVoice
-                                                AppLog.put("云端音色不可用，已自动切换为同池音色：${currentVoice.displayName}")
-                                                toastOnUi("角色音色不可用，已切换为：${currentVoice.displayName}")
+                                                sessionFallbackStates[subjectKey] = VoiceFallbackState(
+                                                    originalVoice = originalForSubject,
+                                                    fallbackVoice = currentVoice,
+                                                    lastProbeMs = System.currentTimeMillis(),
+                                                )
+                                                val roleLabel = if (characterId != null) "角色" else "旁白"
+                                                AppLog.put("${roleLabel}云端音色不可用，已临时切换为：${currentVoice.displayName}（将定时探测恢复）")
+                                                toastOnUi("${roleLabel}音色不可用，已临时切换为：${currentVoice.displayName}")
                                                 break
                                             }
                                             val retryError = attemptResult.exceptionOrNull()
@@ -1661,8 +1733,8 @@ class HttpReadAloudService : BaseReadAloudService(),
 
                     is SocketTimeoutException, is ConnectException -> {
                         downloadErrorNo++
-                        if (downloadErrorNo > 5) {
-                            val msg = "tts超时或连接错误超过5次\n${e.localizedMessage}"
+                        if (downloadErrorNo > 2) {
+                            val msg = "tts超时或连接错误超过2次\n${e.localizedMessage}"
                             AppLog.put(msg, e, true)
                             throw e
                         }
@@ -1742,7 +1814,8 @@ class HttpReadAloudService : BaseReadAloudService(),
         val fullText = position.spoken.text
         val cue = playbackQueue.cues.getOrNull(index)
         val rawDownloadVoice = voiceForCue(playbackQueue, index, default)
-        val downloadVoice = cue?.characterId?.let { sessionReplacedVoices[it] } ?: rawDownloadVoice
+        val subjectKey = subjectKeyForCue(cue)
+        val downloadVoice = subjectKey?.let { sessionFallbackStates[it]?.fallbackVoice } ?: rawDownloadVoice
         // 流式通常已经是 HTTP 路由，复用本次结果，避免在主线程重复查询音色和源表。
         val voice = if (stream && downloadVoice.engineType != ReadAloudVoice.ENGINE_HTTP) {
             httpVoiceForCue(index, default)
@@ -1857,6 +1930,16 @@ class HttpReadAloudService : BaseReadAloudService(),
             cur = cur.cause
         }
         return false
+    }
+
+    private fun subjectKeyForCue(cue: io.legado.app.domain.model.readaloud.ReadAloudPlaybackCue?): String? {
+        val charId = cue?.characterId?.takeIf { it.isNotBlank() }
+        if (charId != null) return charId
+        return if (cue == null || cue.roleType == SpeechRoleType.Narrator || cue.roleType == SpeechRoleType.Unknown) {
+            "__narrator__"
+        } else {
+            null
+        }
     }
 
     private suspend fun isReplaceableCloudVoice(voice: ReadAloudVoice): Boolean {

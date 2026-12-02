@@ -40,7 +40,7 @@ Design 3 风格重构版本。
 
 ## 🚀 相比原版 (HapeLee/legado-with-MD3) 的修复与优化
 
-基于上游 [HapeLee/legado-with-MD3](https://github.com/HapeLee/legado-with-MD3) 源码，本分支额外完成了 **47 个源码与资源文件** 的稳定性修复、性能调优与 AI 体验改进：
+基于上游 [HapeLee/legado-with-MD3](https://github.com/HapeLee/legado-with-MD3) 源码，本分支额外完成了 **48 个源码与资源文件** 的稳定性修复、性能调优与 AI 体验改进：
 
 ### 1. Bug 修复与稳定性加固
 * **日期天数计算修正**（`StringUtils.kt`）：修复 `dateConvert` 将小时数误除以 `60` 导致 24~59 小时前被误判为“今天”的逻辑错误（改为除以 `HOUR_OF_DAY`）。
@@ -62,6 +62,7 @@ Design 3 风格重构版本。
   * `BookDomainRepositoryImpl.kt`、`BookshelfAutoGroupRepository.kt`：改用 `bookDao.getBooksByUrls` 按 500 条分片批量 `IN` 查询，书架分组名改用内存位掩码匹配替代逐本 SQL。
   * `ReadAloudVoiceDao.kt` / `HttpTtsRepository.kt`、`BookSourceDao.kt` / `SearchRepository.kt`：分别新增 `deleteHttpVoicesByIds` 与 `getBookSourceParts` 批量 `IN` 操作，按 500 条分片替代循环单条删查。
 * **主线程阻塞缓解**（`LocalConfig.kt`）：为 `password`、`lastBackup`、`privacyPolicyOk` 增加 `@Volatile` 内存缓存，首读后直接命中内存，避免反复在主线程 `runBlocking` 等待 DataStore。
+* **HTTP TTS 超时快失败修复**（`HttpTtsAudioSynthesizer.kt`、`HttpReadAloudService.kt`）：将 HTTP TTS 读超时从 5 分钟/总超时 10 分钟缩短至 **20 秒 / 45 秒**，并将超时连续重试上限从 6 次降至 3 次，解决试听长期空转与转发器挂起时朗读卡死 0% 的问题。
 * **听书后台省电降频与列表解析缓存**（`HttpReadAloudService.kt`、`MarkingSheet.kt`）：听书进度轮询由固定 40ms 优化为亮屏 100ms / 息屏 500ms 显著降低唤醒耗电；笔记样式反序列化增加 `LruCache(64)` 缓存。
 * **Compose UI 与列表流畅度**：
   * `MangaZoomableImageSource.kt`、`DownloadSheet.kt`、`ReaderAudioDownloadSheet.kt`、`ReaderBookSheet.kt`、`GroupManageSheet.kt`、`HtmlContent.kt`：将残余 `collectAsState()` 统一迁移为 `collectAsStateWithLifecycle()`，避免后台继续收集 Flow。
@@ -76,7 +77,7 @@ Design 3 风格重构版本。
   * **多角色朗读分析 (`ai_prompt_default_analyze_speech`)**：明确每个字与标点不增删、不改写，降低对齐失败率。
   * **人物识别 (`ai_prompt_default_identify_characters`)**：修复 `role` 枚举末尾悬空竖线（`female_supporting|` → `female_supporting|""`）。
 * **提示词编辑防呆提示**（`AiPromptConfigScreen.kt`）：编辑翻译或 JSON 结构化任务提示词时，在输入框下方展示格式约束提示，降低误改导致解析失败的概率。
-* **云端角色音色失败同池自动替换**（`HttpReadAloudService.kt`、`CastVoicePicker.kt`、`SystemTtsFileSynthesizer.kt`）：多角色朗读期间若某个云端音色（含 Legado 云 TTS、HTTP TTS 及 MultiTTS 中 `isNetworkConnectionRequired = true` 的云音色）合成失败，自动从该角色所属声音池中挑选可用备选音色并按新音色独立缓存 Key 重试（离线音色永不自动替换）；临时断网/超时仅做会话级替补不写死数据库且在重新播放时重置黑名单，同时将 `ExoPlayer` 卡死缓冲检测超时从默认 10 分钟缩短至 30 秒。
+* **云端角色音色失败同池自动替换**（`HttpReadAloudService.kt`、`CastVoicePicker.kt`、`SystemTtsFileSynthesizer.kt`）：多角色朗读期间若某个云端音色（含 Legado 云 TTS、HTTP TTS 及 MultiTTS 中 `isNetworkConnectionRequired = true` 的云音色）合成失败，自动从该角色所属声音池中挑选可用备选音色并按新音色独立缓存 Key 重试（离线音色永不自动替换）；同样支持**旁白（narrator）**回退，且仅做会话级临时替补（不改写用户原配置）；每 2 分钟自动探测原默认音色是否恢复，恢复后即自动切回原音色，同时将 `ExoPlayer` 卡死缓冲检测超时从默认 10 分钟缩短至 30 秒。
 
 ---
 

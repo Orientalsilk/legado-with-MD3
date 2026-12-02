@@ -81,6 +81,32 @@ object CastVoicePicker {
         return null
     }
 
+    /**
+     * 旁白（无具体角色 ID）云端音色不可用时的备选：优先同池（中性/男声/女声），
+     * 否则从所有已启用且可用的音色中挑一个未失败的音色。
+     */
+    suspend fun pickNarratorFallbackVoice(
+        failedVoiceIds: Set<String>,
+        currentVoiceId: String,
+    ): ReadAloudVoice? {
+        val poolCandidates = listOf("中性声", "男声", "女声")
+            .flatMap { VoicePoolStore.enabledVoiceIdsOfPool(it) }
+            .distinct()
+            .filterNot { it in failedVoiceIds || it == currentVoiceId }
+        for (candidateId in poolCandidates) {
+            val entity = appDb.readAloudVoiceDao.getVoice(candidateId) ?: continue
+            if (entity.enabled && entity.available && !entity.excluded) {
+                return entity.toDomain()
+            }
+        }
+        val allVoices = appDb.readAloudVoiceDao.getVoices()
+            .filter {
+                it.enabled && it.available && !it.excluded &&
+                    it.id !in failedVoiceIds && it.id != currentVoiceId
+            }
+        return allVoices.firstOrNull()?.toDomain()
+    }
+
     /** 池内启用音色里本书用得最少的那一批（[poolVoices] 非空）；调用方在这一批里随机取。 */
     internal fun leastUsedVoices(poolVoices: List<String>, usage: Map<String, Int>): List<String> {
         val least = poolVoices.minOf { usage[it] ?: 0 }
