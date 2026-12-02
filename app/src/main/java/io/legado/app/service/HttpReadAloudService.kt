@@ -2465,9 +2465,16 @@ class HttpReadAloudService : BaseReadAloudService(),
         }
     }
 
+    @androidx.annotation.OptIn(UnstableApi::class)
     private suspend fun deleteCachedSpeakFile(mediaItem: MediaItem) {
         val uri = mediaItem.localConfiguration?.uri ?: return
-        if (uri.scheme != "file") return
+        if (uri.scheme != "file") {
+            val cacheKey = uri.toString()
+            if (cacheKey.isNotEmpty()) {
+                runCatching { cache.removeResource(cacheKey) }
+            }
+            return
+        }
         val filePath = uri.path ?: return
         try {
             val file = File(filePath).canonicalFile
