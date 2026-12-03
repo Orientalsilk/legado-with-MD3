@@ -12,6 +12,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import kotlin.coroutines.resume
 import kotlin.uuid.Uuid
 
@@ -77,7 +80,7 @@ class SystemTtsFileSynthesizer(
         // 引擎不按约定回调时（合成请求发出去就再无 onStart/onDone/onError）这一句会一直占着
         // 串行锁，整段朗读停在这儿不动。给一次合成设上限，到点按合成失败处理：这一句换成
         // 无声音频，下一句照旧。
-        withTimeoutOrNull(SYNTHESIZE_TIMEOUT_MS) {
+        val synthesized = withTimeoutOrNull(SYNTHESIZE_TIMEOUT_MS) {
             suspendCancellableCoroutine { continuation ->
                 instance.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) = Unit
@@ -123,6 +126,111 @@ class SystemTtsFileSynthesizer(
                 continuation.invokeOnCancellation { instance.stop() }
             }
         } ?: fail(engine, voiceName, "引擎 ${SYNTHESIZE_TIMEOUT_MS / 1000} 秒没有回调")
+        if (synthesized) {
+            applyWavFadeIfPcm16(output)
+        }
+        return@withLock synthesized
+    }
+
+    /**
+     * 对系统引擎合成的 16-bit PCM WAV 首尾各做 5ms 极短线性淡入/淡出，
+     * 抹平不同角色音色无缝拼接或句首瞬态阶跃带来的轻微破音/电流声；非 WAV 文件直接跳过。
+     */
+    private fun applyWavFadeIfPcm16(file: File) {
+        runCatching {
+            if (!file.isFile || file.length() < 44L) return
+            RandomAccessFile(file, "rw").use { raf ->
+                val riff = ByteArray(12)
+                raf.readFully(riff)
+                if (riff[0] != 'R'.code.toByte() || riff[1] != 'I'.code.toByte() ||
+                    riff[2] != 'F'.code.toByte() || riff[3] != 'F'.code.toByte() ||
+                    riff[8] != 'W'.code.toByte() || riff[9] != 'A'.code.toByte() ||
+                    riff[10] != 'V'.code.toByte() || riff[11] != 'E'.code.toByte()
+                ) return
+
+                var audioFormat = 0
+                var channels = 0
+                var sampleRate = 0
+                var bitsPerSample = 0
+                var dataOffset = -1L
+                var dataSize = 0L
+                val fileLen = raf.length()
+                val chunkHeader = ByteArray(8)
+
+                while (raf.filePointer + 8 <= fileLen) {
+                    raf.readFully(chunkHeader)
+                    val bb = ByteBuffer.wrap(chunkHeader).order(ByteOrder.LITTLE_ENDIAN)
+                    val chunkId = String(chunkHeader, 0, 4, Charsets.US_ASCII)
+                    val chunkSize = bb.getInt(4).toLong() and 0xFFFFFFFFL
+                    val payloadPos = raf.filePointer
+                    if (payloadPos + chunkSize > fileLen) break
+                    when (chunkId) {
+                        "fmt " -> if (chunkSize >= 16) {
+                            val fmt = ByteArray(16)
+                            raf.readFully(fmt)
+                            val fbb = ByteBuffer.wrap(fmt).order(ByteOrder.LITTLE_ENDIAN)
+                            audioFormat = fbb.getShort(0).toInt() and 0xFFFF
+                            channels = fbb.getShort(2).toInt() and 0xFFFF
+                            sampleRate = fbb.getInt(4)
+                            bitsPerSample = fbb.getShort(14).toInt() and 0xFFFF
+                        }
+                        "data" -> {
+                            dataOffset = payloadPos
+                            dataSize = chunkSize
+                            break
+                        }
+                    }
+                    val nextPos = payloadPos + chunkSize + (chunkSize and 1L)
+                    if (nextPos <= payloadPos || nextPos > fileLen) break
+                    raf.seek(nextPos)
+                }
+
+                if (audioFormat != 1 || bitsPerSample != 16 || channels !in 1..2 ||
+                    sampleRate !in 8_000..192_000 || dataOffset < 0L
+                ) return
+
+                val frameBytes = channels * 2
+                val totalFrames = (dataSize / frameBytes).toInt()
+                if (totalFrames < 4) return
+                val fadeFrames = minOf(((sampleRate * 5L) / 1000L).toInt().coerceAtLeast(1), totalFrames / 2)
+                val fadeBytes = fadeFrames * frameBytes
+
+                // 首部 5ms 线性淡入
+                val head = ByteArray(fadeBytes)
+                raf.seek(dataOffset)
+                raf.readFully(head)
+                val headBuf = ByteBuffer.wrap(head).order(ByteOrder.LITTLE_ENDIAN)
+                for (frame in 0 until fadeFrames) {
+                    val gain = frame.toFloat() / fadeFrames
+                    for (ch in 0 until channels) {
+                        val idx = (frame * channels + ch) * 2
+                        val scaled = (headBuf.getShort(idx) * gain).toInt()
+                            .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+                        headBuf.putShort(idx, scaled)
+                    }
+                }
+                raf.seek(dataOffset)
+                raf.write(head)
+
+                // 尾部 5ms 线性淡出
+                val tailOffset = dataOffset + (totalFrames - fadeFrames).toLong() * frameBytes
+                val tail = ByteArray(fadeBytes)
+                raf.seek(tailOffset)
+                raf.readFully(tail)
+                val tailBuf = ByteBuffer.wrap(tail).order(ByteOrder.LITTLE_ENDIAN)
+                for (frame in 0 until fadeFrames) {
+                    val gain = (fadeFrames - 1 - frame).toFloat() / fadeFrames
+                    for (ch in 0 until channels) {
+                        val idx = (frame * channels + ch) * 2
+                        val scaled = (tailBuf.getShort(idx) * gain).toInt()
+                            .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+                        tailBuf.putShort(idx, scaled)
+                    }
+                }
+                raf.seek(tailOffset)
+                raf.write(tail)
+            }
+        }
     }
 
     /**
