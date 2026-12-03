@@ -40,8 +40,16 @@ class SystemTtsFileSynthesizer(
 
     suspend fun isNetworkVoice(engine: String, voiceName: String): Boolean = mutex.withLock {
         if (voiceName.isBlank()) return@withLock false
+        if (voiceName.startsWith("cloud_", ignoreCase = true)) return@withLock true
         val instance = ensureEngine(engine) ?: return@withLock false
         catalog(instance).firstOrNull { it.name == voiceName }?.isNetworkConnectionRequired == true
+    }
+
+    suspend fun isVoiceMissing(engine: String, voiceName: String): Boolean = mutex.withLock {
+        if (voiceName.isBlank()) return@withLock false
+        val instance = ensureEngine(engine) ?: return@withLock false
+        val voices = catalog(instance)
+        voices.isNotEmpty() && voices.none { it.name == voiceName }
     }
 
     suspend fun synthesize(
