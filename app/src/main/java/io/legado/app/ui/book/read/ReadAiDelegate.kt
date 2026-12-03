@@ -48,6 +48,9 @@ import kotlin.uuid.Uuid
  * 的 ViewModel 棘轮债洗进宽松的 `legacyUiDaoAccessBaseline`。这几处随 R2.1
  * 的 `ReaderSession` 溶解一并清理。
  */
+private val CN_SPEAKER_TERM_REGEX = Regex("""([\u4e00-\u9fa5]{2,4})(?:说|问|道|喊|叫|笑|答|叹|想|看|望|皱眉|点头|摇头)""")
+private val EN_PROPER_NOUN_REGEX = Regex("""\b[A-Z][A-Za-z]{2,}\b""")
+
 class ReadAiDelegate(
     private val context: Context,
     private val scope: CoroutineScope,
@@ -1297,10 +1300,10 @@ class ReadAiDelegate(
             counts[normalized] = (counts[normalized] ?: 0) + 1
         }
 
-        Regex("""([\u4e00-\u9fa5]{2,4})(?:说|问|道|喊|叫|笑|答|叹|想|看|望|皱眉|点头|摇头)""")
+        CN_SPEAKER_TERM_REGEX
             .findAll(text)
             .forEach { match -> addTerm(match.groupValues[1]) }
-        Regex("""\b[A-Z][A-Za-z]{2,}\b""")
+        EN_PROPER_NOUN_REGEX
             .findAll(text)
             .forEach { match -> addTerm(match.value) }
 

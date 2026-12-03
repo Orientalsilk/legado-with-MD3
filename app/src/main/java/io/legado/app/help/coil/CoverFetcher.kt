@@ -50,8 +50,17 @@ class CoverFetcher(
             return true
         }
 
+        private const val MAX_FAIL_CACHE_SIZE = 512
+
         fun markFailed(url: String) {
-            failCache[url] = System.currentTimeMillis()
+            val now = System.currentTimeMillis()
+            if (failCache.size >= MAX_FAIL_CACHE_SIZE) {
+                failCache.entries.removeIf { now - it.value > FAIL_CACHE_TTL_MS }
+                if (failCache.size >= MAX_FAIL_CACHE_SIZE) {
+                    failCache.keys.firstOrNull()?.let(failCache::remove)
+                }
+            }
+            failCache[url] = now
         }
 
         fun clearFailure(url: String) {

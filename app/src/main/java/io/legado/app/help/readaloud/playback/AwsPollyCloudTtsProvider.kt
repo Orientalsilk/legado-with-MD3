@@ -97,8 +97,8 @@ internal class AwsPollyCloudTtsProvider : CloudTtsProvider {
         require(engine.secretKey.isNotBlank()) { "AWS Secret Access Key 不能为空" }
         require(engine.region.isNotBlank()) { "AWS 区域不能为空" }
         val now = Date()
-        val amzDate = UTC_DATE_TIME.format(now)
-        val date = UTC_DATE.format(now)
+        val amzDate = UTC_DATE_TIME.get()!!.format(now)
+        val date = UTC_DATE.get()!!.format(now)
         val uri = URI(url)
         val payloadHash = body.sha256Hex()
         val canonicalQuery = uri.rawQuery.orEmpty().split('&').filter(String::isNotBlank)
@@ -139,11 +139,15 @@ internal class AwsPollyCloudTtsProvider : CloudTtsProvider {
     private companion object {
         val JSON_MEDIA_TYPE = "application/json".toMediaType()
         val FORMATS = setOf("mp3", "ogg_vorbis", "pcm")
-        val UTC_DATE_TIME = SimpleDateFormat("yyyyMMdd'T'HHmmss'Z'", Locale.US).apply {
-            timeZone = TimeZone.getTimeZone("UTC")
+        val UTC_DATE_TIME = ThreadLocal.withInitial {
+            SimpleDateFormat("yyyyMMdd'T'HHmmss'Z'", Locale.US).apply {
+                timeZone = TimeZone.getTimeZone("UTC")
+            }
         }
-        val UTC_DATE = SimpleDateFormat("yyyyMMdd", Locale.US).apply {
-            timeZone = TimeZone.getTimeZone("UTC")
+        val UTC_DATE = ThreadLocal.withInitial {
+            SimpleDateFormat("yyyyMMdd", Locale.US).apply {
+                timeZone = TimeZone.getTimeZone("UTC")
+            }
         }
     }
 }

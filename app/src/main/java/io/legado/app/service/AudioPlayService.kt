@@ -352,7 +352,7 @@ class AudioPlayService : BaseService(),
     @SuppressLint("WakelockTimeout")
     private fun acquirePlaybackLocks() {
         if (useWakeLock) {
-            wakeLock.acquire()
+            wakeLock.acquire(4 * 60 * 60 * 1000L)
             wifiLock?.acquire()
         }
     }

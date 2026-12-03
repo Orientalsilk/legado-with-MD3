@@ -35,7 +35,9 @@ object Debug {
     private val tasks: CompositeCoroutine = CompositeCoroutine()
 
     @SuppressLint("ConstantLocale")
-    private val debugTimeFormat = SimpleDateFormat("[mm:ss.SSS]", Locale.getDefault())
+    private val debugTimeFormat = ThreadLocal.withInitial {
+        SimpleDateFormat("[mm:ss.SSS]", Locale.getDefault())
+    }
     private var startTime: Long = System.currentTimeMillis()
 
     @Synchronized
@@ -68,7 +70,7 @@ object Debug {
         if (debugSource == sourceUrl && print) {
             var printMsg = event.message
             if (showTime) {
-                val time = debugTimeFormat.format(Date(System.currentTimeMillis() - startTime))
+                val time = debugTimeFormat.get()!!.format(Date(System.currentTimeMillis() - startTime))
                 printMsg = "$time $printMsg"
             }
             val structuredEvent = event.copy(message = printMsg)

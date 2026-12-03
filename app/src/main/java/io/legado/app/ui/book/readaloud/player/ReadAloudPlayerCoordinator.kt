@@ -52,6 +52,8 @@ import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /** Compatibility boundary between the Compose player and the legacy reader/service state. */
+private val MARK_CLEANUP_REGEX = Regex("[袮祢꧁\uFFFC]")
+
 class ReadAloudPlayerCoordinator(
     private val application: Application,
     private val sessionStore: ReadAloudSessionStore,
@@ -281,7 +283,7 @@ class ReadAloudPlayerCoordinator(
             chapterIndex = chapter.chapterIndex,
             title = chapter.title,
             textLines = chapter.paragraphs.mapNotNull { paragraph ->
-                paragraph.text.replace(Regex("[袮祢꧁\uFFFC]"), " ").trim()
+                paragraph.text.replace(MARK_CLEANUP_REGEX, " ").trim()
                     .takeIf(String::isNotEmpty)?.let {
                     ReadAloudTextLineUi(it, paragraph.chapterPosition)
                 }

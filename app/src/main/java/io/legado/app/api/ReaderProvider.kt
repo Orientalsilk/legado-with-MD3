@@ -9,7 +9,7 @@ import android.content.UriMatcher
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
-import com.google.gson.Gson
+import io.legado.app.utils.GSON
 import io.legado.app.api.controller.BookController
 import io.legado.app.api.controller.BookSourceController
 import io.legado.app.api.controller.RssSourceController
@@ -154,7 +154,7 @@ class ReaderProvider : ContentProvider() {
      */
     private class SimpleCursor(data: ReturnData?) : MatrixCursor(arrayOf("result"), 1) {
 
-        private val mData: String = Gson().toJson(data)
+        private val mData: String = GSON.toJson(data)
 
         init {
             addRow(arrayOf(mData))

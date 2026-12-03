@@ -755,7 +755,7 @@ abstract class BaseReadAloudService : BaseService(),
         readAloudBgm.resume()
         if (stopRequested) return
         if (useWakeLock) {
-            wakeLock.acquire()
+            wakeLock.acquire(4 * 60 * 60 * 1000L)
             wifiLock?.acquire()
         }
         isRun = true

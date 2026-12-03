@@ -60,7 +60,7 @@ class TtsCacheViewModel : ViewModel() {
                     detailContent = buildString {
                         append("分片文字:\n${intent.text}\n\n")
                         append("文件大小: ${formatSize(intent.sizeBytes)}\n")
-                        append("创建时间: ${detailDateFormat.format(Date(intent.lastModified))}\n")
+                        append("创建时间: ${detailDateFormat.get()!!.format(Date(intent.lastModified))}\n")
                         append("文件名: ${intent.name}.mp3")
                     },
                     showDetail = true,
@@ -69,7 +69,7 @@ class TtsCacheViewModel : ViewModel() {
 
             is TtsCacheIntent.ShowLogDetail -> _uiState.update {
                 it.copy(
-                    detailTitle = detailTimeFormat.format(Date(intent.timestamp)),
+                    detailTitle = detailTimeFormat.get()!!.format(Date(intent.timestamp)),
                     detailContent = intent.fullContent,
                     showDetail = true,
                 )
@@ -218,8 +218,12 @@ class TtsCacheViewModel : ViewModel() {
     }
 
     companion object {
-        private val detailDateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
-        private val detailTimeFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+        private val detailDateFormat = ThreadLocal.withInitial {
+            SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+        }
+        private val detailTimeFormat = ThreadLocal.withInitial {
+            SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+        }
 
         fun formatSize(bytes: Long): String {
             return when {
