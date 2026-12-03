@@ -222,15 +222,23 @@ class ReadAloudDelegate(
     fun backToSpeakingPosition() {
         if (!ReadBook.isCurrentBookReadAloud) return
         readAloudSessionStore.restoreReadAloudFollow()
+        val sessionState = ReadAloud.bookSession.state.value
         val speakingChapterIndex = BaseReadAloudService.currentChapterIndex
-        val speakingChapterStart = BaseReadAloudService.currentProgress
+            .takeIf { it >= 0 }
+            ?: sessionState.chapterIndex
         if (speakingChapterIndex < 0) return
+        val sessionPos = sessionState.takeIf { it.chapterIndex == speakingChapterIndex }?.chapterPosition ?: 0
+        val speakingChapterStart = maxOf(BaseReadAloudService.currentProgress, sessionPos)
         // currentProgress 为正在朗读的精确章内位置（onRangeStart 段内偏移上报），整段高亮落在当前段
         val chapterStart = speakingChapterStart.coerceAtLeast(0)
         if (speakingChapterIndex != ReadBook.durChapterIndex) {
             // 跳到朗读位置属于朗读相关的页面移动，不能触发手动脱离
             BaseReadAloudService.withSpeechNavigation {
-                ReadBook.openChapter(speakingChapterIndex, chapterStart) {
+                ReadBook.openChapter(
+                    index = speakingChapterIndex,
+                    durChapterPos = chapterStart,
+                    preserveReadAloudPosition = true,
+                ) {
                     ReadBook.upTextChapterAloudSpan(chapterStart)
                 }
             }

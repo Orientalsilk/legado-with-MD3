@@ -1316,9 +1316,9 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
             ?: chapterSize
         if (index < chapterCount) {
             clearTextChapter()
-            if (upContent) renderCallBack?.upContent()
             durChapterIndex = index
             ReadBook.durChapterPos = durChapterPos
+            if (upContent) renderCallBack?.upContent()
             publishSnapshot()
             saveRead()
             loadContent(resetPageOffset = true, preserveReadAloudPosition = preserveReadAloudPosition) {
