@@ -170,15 +170,26 @@ class HttpReadAloudService : BaseReadAloudService(),
         val contentList: List<String>,
     )
 
+    @Volatile
+    private var exoPlayerInitialized = false
+    @Volatile
+    private var voiceEffectAudioInitialized = false
+    @Volatile
+    private var cacheInitialized = false
+
     @get:androidx.annotation.OptIn(UnstableApi::class)
     private val exoPlayer: ExoPlayer by lazy {
+        exoPlayerInitialized = true
         ExoPlayer.Builder(this)
             .setStuckBufferingDetectionTimeoutMs(30_000)
             .build()
     }
 
     /** 变声器的会话级效果（混响 / 带通）挂在朗读播放器上，随当前条切换。 */
-    private val voiceEffectAudio by lazy { VoiceEffectAudio() }
+    private val voiceEffectAudio by lazy {
+        voiceEffectAudioInitialized = true
+        VoiceEffectAudio()
+    }
 
     /** 只是用来把「读时长排音效位置」推到下一帧，不是计时器（计时交给媒体时钟）。 */
     private val soundHandler = Handler(Looper.getMainLooper())
@@ -355,6 +366,7 @@ class HttpReadAloudService : BaseReadAloudService(),
     }
 
     private val cache by lazy {
+        cacheInitialized = true
         val baseDir = externalCacheDir ?: cacheDir
         SimpleCache(
             File(baseDir, "httpTTS_cache"),
@@ -423,10 +435,11 @@ class HttpReadAloudService : BaseReadAloudService(),
         // 而取消不会走 onError：不在这里收尾，界面会一直显示「下载中」。
         ReadAloudAudioStore.finishProgress(audioDownloadGeneration)
         resetPitchSchedule()
+        soundHandler.removeCallbacksAndMessages(null)
         // 会话效果挂在播放器持有的音频会话上，服务销毁前不放手就留在一条死会话里
-        voiceEffectAudio.release()
-        exoPlayer.release()
-        cache.release()
+        if (voiceEffectAudioInitialized) voiceEffectAudio.release()
+        if (exoPlayerInitialized) exoPlayer.release()
+        if (cacheInitialized) cache.release()
         val sessionGeneration = cacheSessionGeneration
         Coroutine.async {
             systemTtsFileSynthesizer.close()
