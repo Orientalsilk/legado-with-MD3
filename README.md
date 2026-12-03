@@ -4,7 +4,7 @@
   <a href="https://github.com/HapeLee/legado-with-MD3">简体中文</a> ｜ 
   <a href="https://github.com/HapeLee/legado-with-MD3/blob/main/English.md">English</a>
 </p>
-交流群组：https://t.me/+8dfq3TzJLSMzM2Q1</br>
+<strong>Telegram 群组：</strong> <a href="[https://t.me/materado](https://t.me/+8dfq3TzJLSMzM2Q1)" rel="nofollow">Legado with MD3修复</a></br>
 ## 📖 介绍
 
 **Legado with MD3** 是基于开源项目 [阅读 (Legado)](https://github.com/gedoor/legado) 开发的 Material
@@ -92,14 +92,6 @@ python scripts/prepare-ui-forks.py
 
 这会将固定提交的 COUI、Mochi 构建到本项目 `build/ui-forks/maven`，随后可照常运行 Gradle；Miuix 继续通过 `includeBuild` 编译。GitHub 的验证、Release 和手动 APK 工作流自动执行相同步骤，不需要 Maven 发布凭据。具体更新流程见 [UI fork 构建说明](docs/dev/ui-fork-builds.md)。
 
-## 💬 交流
-
-* **Telegram 群组：** [Legado with MD3](https://t.me/materado)
-* **版本发布：**
-  最新版本会自动发布至群组，也可在 [GitHub Releases](https://github.com/HapeLee/legado-with-MD3/releases)
-  下载。
-
----
 
 ## ❤️ 致谢
 
@@ -124,7 +116,7 @@ python scripts/prepare-ui-forks.py
 
 > **【特别提示】**
 > 在下载、安装或使用本软件前，请您务必仔细阅读并充分理解本协议及免责声明的全部内容。您一旦下载、安装或使用本软件，即视为已阅读、理解并同意接受本声明的全部内容。
-> 联系方式：kudomagaz@gmail.com
+
 
 ### 一、软件性质说明
 
