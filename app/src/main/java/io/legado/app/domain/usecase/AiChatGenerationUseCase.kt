@@ -43,9 +43,16 @@ class AiChatGenerationUseCase(
         val preset = aiProfileGateway.getTaskPreset(AiTaskType.CHAT)
             ?: aiProfileGateway.getTaskPreset(AiTaskType.TRANSLATE_CHAPTER)
             ?: error("Please configure a default AI model first")
+        val customSystemPrompt = preset.takeIf { it.taskType == AiTaskType.CHAT }?.promptTemplate
         return AiGenerateRequest(
             model = preset.model,
-            messages = buildRequestMessages(userContent, history, conversationId, readingContext),
+            messages = buildRequestMessages(
+                userContent,
+                history,
+                conversationId,
+                readingContext,
+                customSystemPrompt,
+            ),
             params = preset.params.copy(
                 reasoningLevel = reasoningLevel.resolveModelDefault(preset.params.reasoningLevel)
             ),
@@ -152,9 +159,10 @@ class AiChatGenerationUseCase(
         newContent: String,
         history: List<AiChatMessageUi>,
         conversationId: String? = null,
-        readingContext: AiReadingContext? = null
+        readingContext: AiReadingContext? = null,
+        customSystemPrompt: String? = null,
     ): List<AiMessage> {
-        val system = buildSystemPrompt(conversationId, readingContext)
+        val system = buildSystemPrompt(conversationId, readingContext, customSystemPrompt)
         val trimmedHistory = history.trimForRequest(MAX_HISTORY_MESSAGES)
         val messages = trimmedHistory.flatMap {
             when (it.role) {
@@ -210,9 +218,10 @@ class AiChatGenerationUseCase(
 
     private suspend fun buildSystemPrompt(
         conversationId: String? = null,
-        readingContext: AiReadingContext? = null
+        readingContext: AiReadingContext? = null,
+        customSystemPrompt: String? = null,
     ): String {
-        val base = """
+        val defaultBase = """
             You are a helpful AI assistant inside a reading app.
             Render answers in complete Markdown when structure helps.
             Use local reading tools when the user asks about bookshelf books, current reading progress, chapters, bookmarks, reading statistics, existing AI notes, character profiles, relationships, world-book entries, or outlines.
@@ -221,6 +230,12 @@ class AiChatGenerationUseCase(
             Save notes or summaries only when the user explicitly asks to save them.
             Do not reveal hidden chain-of-thought. If reasoning is useful, provide a brief reasoning summary.
         """.trimIndent()
+        val custom = customSystemPrompt?.trim().orEmpty()
+        val base = if (custom.isNotEmpty() && custom != "You are a helpful AI assistant.") {
+            "$custom\n\n$defaultBase"
+        } else {
+            defaultBase
+        }
 
         val contextBlock = readingContext?.let { ctx ->
             buildString {

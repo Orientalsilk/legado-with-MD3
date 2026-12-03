@@ -133,7 +133,7 @@ class VoiceEffectAudio {
         const val MIN_PITCH = 0.4f
         const val MAX_PITCH = 2.5f
         const val MIN_SPEED = 0.5f
-        const val MAX_SPEED = 2f
+        const val MAX_SPEED = 8.5f
 
         fun pitchOf(preset: VoiceEffectPreset?, base: Float = 1f): Float =
             (base * (preset?.pitch ?: 1f)).coerceIn(MIN_PITCH, MAX_PITCH)

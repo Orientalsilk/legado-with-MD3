@@ -292,8 +292,8 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
     /** 当前会话是否正指向该 URL 的书。 */
     fun isCurrentBook(bookUrl: String): Boolean = book?.bookUrl == bookUrl
 
-    /** 当前会话是否正指向与 [other] 同名同作者的书。 */
-    fun isCurrentBook(other: Book): Boolean = book?.isSameNameAuthor(other) == true
+    /** 当前会话是否正指向 [other]（按 bookUrl 精确匹配，隔离同名同作者副本）。 */
+    fun isCurrentBook(other: Book): Boolean = book?.bookUrl == other.bookUrl
 
     /** 用同一本书的新实例替换当前会话持有的 Book（仅替换引用，不重置章节/进度）。 */
     fun replaceCurrentBook(book: Book) {
@@ -810,6 +810,16 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
         if (lastBookProgress != null) readingAnchorJumpCount++
     }
 
+    /** 注释/书内链接跳转：单次跳转即需要立刻展示「返回原阅读位置」锚点。 */
+    fun saveReadingAnchorForInternalLink(targetChapterIndex: Int, targetChapterPos: Int = 0) {
+        if (!ReadBookConfig.readingAnchorEnabled) return
+        if (targetChapterIndex == durChapterIndex && targetChapterPos == durChapterPos) return
+        saveCurrentBookProgress()
+        if (lastBookProgress != null && readingAnchorJumpCount < 2) {
+            readingAnchorJumpCount = 2
+        }
+    }
+
     fun hasReadingAnchor(): Boolean =
         ReadBookConfig.readingAnchorEnabled && lastBookProgress != null && readingAnchorJumpCount >= 2
 
@@ -952,9 +962,17 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
         }
     }
 
+    private const val MAX_SINGLE_TURN_READ_MS = 10 * 60 * 1000L
+
     fun startReadSession() {
         synchronized(this) {
-            readStartTime = System.currentTimeMillis()
+            val now = System.currentTimeMillis()
+            currentActiveSession?.let { active ->
+                if (now - active.endTime > MAX_SINGLE_TURN_READ_MS) {
+                    commitReadSession()
+                }
+            }
+            readStartTime = now
             initReadTime()
             startAutoSaveSession()
         }
@@ -1011,10 +1029,31 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
                 return
             }
 
-            currentActiveSession = currentActiveSession!!.copy(
-                endTime = endTime,
-                words = durChapterIndex.toLong()
-            )
+            val active = currentActiveSession!!
+            if (endTime - readStartTime > MAX_SINGLE_TURN_READ_MS) {
+                val cappedEnd = readStartTime + MAX_SINGLE_TURN_READ_MS
+                val cappedSession = active.copy(
+                    endTime = cappedEnd,
+                    words = durChapterIndex.toLong()
+                )
+                currentActiveSession = ReadRecordSession(
+                    deviceId = "",
+                    bookName = currentBookName,
+                    bookAuthor = currentBookAuthor,
+                    bookUrl = currentBookUrl,
+                    startTime = endTime,
+                    endTime = endTime,
+                    words = durChapterIndex.toLong()
+                )
+                if (cappedSession.endTime - cappedSession.startTime >= MIN_READ_DURATION) {
+                    ioScope.launch { saveSessionToDb(cappedSession) }
+                }
+            } else {
+                currentActiveSession = active.copy(
+                    endTime = endTime,
+                    words = durChapterIndex.toLong()
+                )
+            }
 
             readStartTime = endTime
             lastReadLength = currentLength

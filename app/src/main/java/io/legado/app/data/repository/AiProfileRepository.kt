@@ -364,8 +364,8 @@ class AiProfileRepository(
                 taskType = AiTaskType.CHAT,
                 name = "Default Chat",
                 modelProfileId = modelProfileId,
-                promptTemplate = "You are a helpful AI assistant.",
-                paramsJson = GSON.toJson(params),
+                promptTemplate = existingChatPreset?.promptTemplate ?: "You are a helpful AI assistant.",
+                paramsJson = existingChatPreset?.paramsJson ?: GSON.toJson(params),
                 isDefault = true,
                 createdAt = existingChatPreset?.createdAt ?: now,
                 updatedAt = now

@@ -1324,13 +1324,32 @@ private fun HorizontalMangaPager(
                         pendingTap?.cancel()
                         pendingTap = coroutineScope.launch {
                             delay(viewConfiguration.doubleTapTimeoutMillis)
-                            clickAction(
-                                settings = state.settings,
-                                onIntent = onIntent,
-                                offset = latest,
-                                width = viewport.width,
-                                height = viewport.height,
+                            val action = mangaClickActionAt(
+                                state.settings.clickActions,
+                                latest.x,
+                                latest.y,
+                                viewport.width,
+                                viewport.height,
                             )
+                            if ((action == 1 || action == 2) && !state.settings.disableClickScroll) {
+                                val direction = if (action == 1) 1 else -1
+                                val currentSpreads = latestSpreads
+                                val targetSpread = pagerState.currentPage + direction
+                                val targetIsPage = currentSpreads.getOrNull(targetSpread)
+                                    ?.itemIndices
+                                    ?.any { idx -> latestReaderState.pages.getOrNull(idx) is MangaReaderItemUi.Page } == true
+                                if (targetSpread in currentSpreads.indices && targetIsPage) {
+                                    if (state.settings.disableScrollAnimation) {
+                                        pagerState.scrollToPage(targetSpread)
+                                    } else {
+                                        pagerState.animateScrollToPage(targetSpread)
+                                    }
+                                } else {
+                                    performMangaClickAction(action, onIntent)
+                                }
+                            } else if (action != 1 && action != 2) {
+                                performMangaClickAction(action, onIntent)
+                            }
                             pendingTap = null
                         }
                     }

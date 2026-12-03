@@ -132,6 +132,7 @@ class ReadBookmarkNavigateDelegate(
                 }
             }
             if (target != null && ReadBook.book?.bookUrl == book.bookUrl) {
+                ReadBook.saveReadingAnchorForInternalLink(target.first, target.second)
                 host.jumpToChapter(target.first, target.second)
             }
         }

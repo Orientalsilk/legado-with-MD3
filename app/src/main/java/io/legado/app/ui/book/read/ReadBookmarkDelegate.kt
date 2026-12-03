@@ -129,9 +129,6 @@ class ReadBookmarkDelegate(
                     val nearest = existing.minByOrNull { abs(it.chapterPos - ReadBook.durChapterPos) }
                         ?: return@withLock
                     bookmarkRepository.delete(nearest)
-                    host.emitEffect(
-                        ReadBookEffect.ShowToast(appCtx.getString(R.string.bookmark_removed))
-                    )
                 }
             }
         }
