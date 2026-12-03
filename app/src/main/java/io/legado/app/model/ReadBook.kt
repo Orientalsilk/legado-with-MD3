@@ -776,10 +776,31 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
         }
     }
 
-    //暂时保存跳转前进度
+    //暂时保存跳转前进度（优先使用内存实时进度；朗读跟随时取实际朗读位置，避免异步落盘未完成导致退回章首）
     fun saveCurrentBookProgress() {
         if (lastBookProgress != null) return //避免进度条连续跳转不能覆盖最初的进度记录
-        lastBookProgress = book?.let { BookProgress(it) }
+        val currentBook = book ?: return
+        val useSpeakingPos = isCurrentBookReadAloud &&
+            readAloudSessionStore.state.value.followReadAloudPosition &&
+            BaseReadAloudService.currentChapterIndex >= 0
+        val anchorChapterIndex = if (useSpeakingPos) {
+            BaseReadAloudService.currentChapterIndex
+        } else {
+            durChapterIndex
+        }
+        val anchorChapterPos = if (useSpeakingPos) {
+            BaseReadAloudService.currentProgress.coerceAtLeast(0)
+        } else {
+            durChapterPos.coerceAtLeast(0)
+        }
+        lastBookProgress = BookProgress(
+            name = currentBook.name,
+            author = currentBook.author,
+            durChapterIndex = anchorChapterIndex,
+            durChapterPos = anchorChapterPos,
+            durChapterTime = System.currentTimeMillis(),
+            durChapterTitle = currentBook.durChapterTitle,
+        )
     }
 
     fun saveReadingAnchorBeforeChapterJump(targetChapterIndex: Int, targetChapterPos: Int = 0) {
@@ -797,10 +818,19 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
         readingAnchorJumpCount = 0
     }
 
-    //恢复跳转前进度
+    //恢复跳转前进度（若锚点落在当前正在朗读的章节，对齐实际朗读位置并恢复跟随）
     fun restoreLastBookProgress() {
-        lastBookProgress?.let {
-            setProgress(it)
+        lastBookProgress?.let { saved ->
+            val speakingChapter = BaseReadAloudService.currentChapterIndex
+            if (isCurrentBookReadAloud && speakingChapter >= 0 && saved.durChapterIndex == speakingChapter) {
+                val alignedPos = BaseReadAloudService.currentProgress.coerceAtLeast(saved.durChapterPos)
+                readAloudSessionStore.restoreReadAloudFollow()
+                BaseReadAloudService.withSpeechNavigation {
+                    setProgress(saved.copy(durChapterPos = alignedPos))
+                }
+            } else {
+                setProgress(saved)
+            }
             discardReadingAnchor()
         }
     }
