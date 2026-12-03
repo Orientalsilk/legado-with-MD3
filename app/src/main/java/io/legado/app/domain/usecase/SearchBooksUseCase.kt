@@ -186,7 +186,7 @@ class SearchBooksUseCase(
             if (page > 1 && !supportsSearchPage) {
                 return SourceSearchResult.Found(emptyList())
             }
-            val books = withTimeout(60000L) {
+            val books = withTimeout(30_000L) {
                 WebBook.searchBookAwait(
                     source,
                     keyword,

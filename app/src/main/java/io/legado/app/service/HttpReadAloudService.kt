@@ -358,7 +358,7 @@ class HttpReadAloudService : BaseReadAloudService(),
         val baseDir = externalCacheDir ?: cacheDir
         SimpleCache(
             File(baseDir, "httpTTS_cache"),
-            LeastRecentlyUsedCacheEvictor(128 * 1024 * 1024),
+            LeastRecentlyUsedCacheEvictor(256L * 1024 * 1024),
             StandaloneDatabaseProvider(appCtx)
         )
     }
