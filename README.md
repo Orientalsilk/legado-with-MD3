@@ -4,7 +4,7 @@
   <a href="https://github.com/HapeLee/legado-with-MD3">简体中文</a> ｜ 
   <a href="https://github.com/HapeLee/legado-with-MD3/blob/main/English.md">English</a>
 </p>
-<strong>Telegram 群组：</strong> <a href="[https://t.me/materado](https://t.me/+8dfq3TzJLSMzM2Q1)" rel="nofollow">Legado with MD3修复</a></br>
+<strong>Telegram 群组：</strong> <a href="[https://t.me/+8dfq3TzJLSMzM2Q1](https://t.me/+8dfq3TzJLSMzM2Q1)" rel="nofollow">Legado with MD3修复</a></br>
 ## 📖 介绍
 
 **Legado with MD3** 是基于开源项目 [阅读 (Legado)](https://github.com/gedoor/legado) 开发的 Material
