@@ -170,26 +170,15 @@ class HttpReadAloudService : BaseReadAloudService(),
         val contentList: List<String>,
     )
 
-    @Volatile
-    private var exoPlayerInitialized = false
-    @Volatile
-    private var voiceEffectAudioInitialized = false
-    @Volatile
-    private var cacheInitialized = false
-
     @get:androidx.annotation.OptIn(UnstableApi::class)
     private val exoPlayer: ExoPlayer by lazy {
-        exoPlayerInitialized = true
         ExoPlayer.Builder(this)
             .setStuckBufferingDetectionTimeoutMs(30_000)
             .build()
     }
 
     /** 变声器的会话级效果（混响 / 带通）挂在朗读播放器上，随当前条切换。 */
-    private val voiceEffectAudio by lazy {
-        voiceEffectAudioInitialized = true
-        VoiceEffectAudio()
-    }
+    private val voiceEffectAudio by lazy { VoiceEffectAudio() }
 
     /** 只是用来把「读时长排音效位置」推到下一帧，不是计时器（计时交给媒体时钟）。 */
     private val soundHandler = Handler(Looper.getMainLooper())
@@ -366,7 +355,6 @@ class HttpReadAloudService : BaseReadAloudService(),
     }
 
     private val cache by lazy {
-        cacheInitialized = true
         val baseDir = externalCacheDir ?: cacheDir
         SimpleCache(
             File(baseDir, "httpTTS_cache"),
@@ -398,6 +386,7 @@ class HttpReadAloudService : BaseReadAloudService(),
         val originalVoice: ReadAloudVoice,
         val fallbackVoice: ReadAloudVoice,
         @Volatile var lastProbeMs: Long,
+        val shouldProbeRecovery: Boolean = true,
     )
 
     private val sessionFailedCloudVoiceIds = ConcurrentHashMap.newKeySet<String>()
@@ -435,11 +424,10 @@ class HttpReadAloudService : BaseReadAloudService(),
         // 而取消不会走 onError：不在这里收尾，界面会一直显示「下载中」。
         ReadAloudAudioStore.finishProgress(audioDownloadGeneration)
         resetPitchSchedule()
-        soundHandler.removeCallbacksAndMessages(null)
         // 会话效果挂在播放器持有的音频会话上，服务销毁前不放手就留在一条死会话里
-        if (voiceEffectAudioInitialized) voiceEffectAudio.release()
-        if (exoPlayerInitialized) exoPlayer.release()
-        if (cacheInitialized) cache.release()
+        voiceEffectAudio.release()
+        exoPlayer.release()
+        cache.release()
         val sessionGeneration = cacheSessionGeneration
         Coroutine.async {
             systemTtsFileSynthesizer.close()
@@ -1050,6 +1038,7 @@ class HttpReadAloudService : BaseReadAloudService(),
                                 val fallbackState = subjectKey?.let { sessionFallbackStates[it] }
                                 val nowMs = System.currentTimeMillis()
                                 val shouldProbeOriginal = fallbackState != null &&
+                                    fallbackState.shouldProbeRecovery &&
                                     (nowMs - fallbackState.lastProbeMs >= 120_000L)
 
                                 var currentVoice = if (shouldProbeOriginal) {
@@ -1116,11 +1105,18 @@ class HttpReadAloudService : BaseReadAloudService(),
                                     val firstError = attemptResult.exceptionOrNull()
                                     if (firstError is CancellationException) throw firstError
                                     val characterId = cue?.characterId?.takeIf { it.isNotBlank() }
-                                    if (subjectKey != null && isReplaceableCloudVoice(currentVoice)) {
+                                    if (subjectKey != null) {
                                         val originalForSubject = fallbackState?.originalVoice ?: currentVoice
+                                        val isCloudOriginal = isReplaceableCloudVoice(originalForSubject)
+                                        val isOfflineMissing = !isCloudOriginal &&
+                                            originalForSubject.engineType == ReadAloudVoice.ENGINE_SYSTEM &&
+                                            systemTtsFileSynthesizer.isVoiceMissing(
+                                                originalForSubject.engineId,
+                                                originalForSubject.speakerId,
+                                            )
                                         sessionFailedCloudVoiceIds.add(currentVoice.id)
-                                        for (retryIdx in 0 until 2) {
-                                            val replacement = if (!bookUrl.isNullOrBlank() && characterId != null) {
+                                        for (retryIdx in 0 until 4) {
+                                            val replacement = (if (!bookUrl.isNullOrBlank() && characterId != null) {
                                                 CastVoicePicker.replaceUnavailableCloudVoice(
                                                     bookUrl = bookUrl,
                                                     characterId = characterId,
@@ -1128,13 +1124,13 @@ class HttpReadAloudService : BaseReadAloudService(),
                                                     persist = false,
                                                 )
                                             } else {
-                                                cue?.fallbackVoices?.firstOrNull {
-                                                    it.id !in sessionFailedCloudVoiceIds && it.id != currentVoice.id
-                                                } ?: CastVoicePicker.pickNarratorFallbackVoice(
-                                                    failedVoiceIds = sessionFailedCloudVoiceIds,
-                                                    currentVoiceId = currentVoice.id,
-                                                )
-                                            } ?: break
+                                                null
+                                            }) ?: cue?.fallbackVoices?.firstOrNull {
+                                                it.id !in sessionFailedCloudVoiceIds && it.id != currentVoice.id
+                                            } ?: CastVoicePicker.pickNarratorFallbackVoice(
+                                                failedVoiceIds = sessionFailedCloudVoiceIds,
+                                                currentVoiceId = currentVoice.id,
+                                            ) ?: break
 
                                             currentVoice = replacement
                                             val replacementHttpTts = httpSourceForVoice(currentVoice, httpTts)
@@ -1159,23 +1155,27 @@ class HttpReadAloudService : BaseReadAloudService(),
                                                 if (speakText.isNotEmpty() && hasCachedSpeakFile(replacementFileName)) {
                                                     writeTextIndexEntry(replacementFileName, speakText)
                                                 }
+                                                val shouldProbe = isCloudOriginal && !isOfflineMissing
                                                 sessionFallbackStates[subjectKey] = VoiceFallbackState(
                                                     originalVoice = originalForSubject,
                                                     fallbackVoice = currentVoice,
                                                     lastProbeMs = System.currentTimeMillis(),
+                                                    shouldProbeRecovery = shouldProbe,
                                                 )
                                                 val roleLabel = if (characterId != null) "角色" else "旁白"
-                                                AppLog.put("${roleLabel}云端音色不可用，已临时切换为：${currentVoice.displayName}（将定时探测恢复）")
-                                                toastOnUi("${roleLabel}音色不可用，已临时切换为：${currentVoice.displayName}")
+                                                val reasonLabel = when {
+                                                    isOfflineMissing -> "音色已不在引擎中"
+                                                    isCloudOriginal -> "云端音色不可用"
+                                                    else -> "音色合成失败"
+                                                }
+                                                val probeHint = if (shouldProbe) "（将定时探测恢复）" else ""
+                                                AppLog.put("${roleLabel}${reasonLabel}，已自动切换为：${currentVoice.displayName}${probeHint}")
+                                                toastOnUi("${roleLabel}${reasonLabel}，已切换为：${currentVoice.displayName}")
                                                 break
                                             }
                                             val retryError = attemptResult.exceptionOrNull()
                                             if (retryError is CancellationException) throw retryError
-                                            if (isReplaceableCloudVoice(currentVoice)) {
-                                                sessionFailedCloudVoiceIds.add(currentVoice.id)
-                                            } else {
-                                                break
-                                            }
+                                            sessionFailedCloudVoiceIds.add(currentVoice.id)
                                         }
                                     }
                                 }
