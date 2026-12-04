@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
@@ -106,7 +108,7 @@ fun AiProviderEditScreen(
                 .map { it.id }
                 .toTypedArray()
     var showApiKeyDialog by remember { mutableStateOf(false) }
-    var apiKeyDraft by remember { mutableStateOf("") }
+    var apiKeyRows by remember { mutableStateOf<List<String>>(listOf("")) }
     var apiKeyVisible by remember { mutableStateOf(false) }
     var showDeleteProviderDialog by remember { mutableStateOf(false) }
     var showDeleteModelDialog by remember { mutableStateOf<String?>(null) }
@@ -202,11 +204,19 @@ fun AiProviderEditScreen(
                         onConfirm = { onIntent(AiProviderEditIntent.UpdateBaseUrl(it)) }
                     )
                     if (imageProvider) AppText(stringResource(R.string.ai_image_provider_hint))
+                    val configuredKeys = state.apiKey
+                        .split(',', '\r', '\n')
+                        .map { it.trim() }
+                        .filter { it.isNotBlank() }
                     ClickableSettingItem(
                         title = stringResource(R.string.ai_api_key),
-                        description = stringResource(R.string.ai_api_key_summary),
+                        description = if (configuredKeys.size > 1) {
+                            stringResource(R.string.ai_api_key_multi_summary, configuredKeys.size)
+                        } else {
+                            stringResource(R.string.ai_api_key_summary)
+                        },
                         onClick = {
-                            apiKeyDraft = state.apiKey
+                            apiKeyRows = configuredKeys.ifEmpty { listOf("") }
                             showApiKeyDialog = true
                         }
                     )
@@ -285,33 +295,22 @@ fun AiProviderEditScreen(
         onDismissRequest = { showApiKeyDialog = false },
         title = stringResource(R.string.ai_api_key),
         content = {
-            Column {
-                AppTextField(
-                    value = apiKeyDraft,
-                    onValueChange = { apiKeyDraft = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    backgroundColor = LegadoTheme.colorScheme.surface,
-                    label = stringResource(R.string.ai_api_key),
-                    visualTransformation = if (apiKeyVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    trailingIcon = {
-                        val image = if (apiKeyVisible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff
-                        val description = if (apiKeyVisible) {
-                            stringResource(R.string.hide_password)
-                        } else {
-                            stringResource(R.string.show_password)
-                        }
-                        IconButton(onClick = { apiKeyVisible = !apiKeyVisible }) {
-                            Icon(imageVector = image, contentDescription = description)
-                        }
-                    }
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-            }
+            ApiKeyRowsEditor(
+                rows = apiKeyRows,
+                visible = apiKeyVisible,
+                onToggleVisible = { apiKeyVisible = !apiKeyVisible },
+                onRowsChange = { apiKeyRows = it }
+            )
         },
         confirmText = stringResource(R.string.ok),
         onConfirm = {
-            onIntent(AiProviderEditIntent.UpdateApiKey(apiKeyDraft))
+            val joined = apiKeyRows
+                .flatMap { it.split(',', '\r', '\n') }
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+                .distinct()
+                .joinToString("\n")
+            onIntent(AiProviderEditIntent.UpdateApiKey(joined))
             showApiKeyDialog = false
         },
         dismissText = stringResource(R.string.cancel),
@@ -366,6 +365,73 @@ fun AiProviderEditScreen(
         dismissText = stringResource(R.string.cancel),
         onDismiss = { showHeadersDialog = false }
     )
+}
+
+@Composable
+private fun ApiKeyRowsEditor(
+    rows: List<String>,
+    visible: Boolean,
+    onToggleVisible: () -> Unit,
+    onRowsChange: (List<String>) -> Unit
+) {
+    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+        rows.forEachIndexed { index, key ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                AppTextField(
+                    value = key,
+                    onValueChange = { value ->
+                        onRowsChange(rows.toMutableList().also { it[index] = value })
+                    },
+                    modifier = Modifier.weight(1f),
+                    backgroundColor = LegadoTheme.colorScheme.surface,
+                    label = if (index == 0) {
+                        stringResource(R.string.ai_api_key)
+                    } else {
+                        stringResource(R.string.ai_backup_api_key, index)
+                    },
+                    singleLine = true,
+                    visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    trailingIcon = if (index == 0) {
+                        {
+                            val image = if (visible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff
+                            val description = if (visible) {
+                                stringResource(R.string.hide_password)
+                            } else {
+                                stringResource(R.string.show_password)
+                            }
+                            IconButton(onClick = onToggleVisible) {
+                                Icon(imageVector = image, contentDescription = description)
+                            }
+                        }
+                    } else {
+                        null
+                    }
+                )
+                if (rows.size > 1) {
+                    IconButton(onClick = { onRowsChange(rows.filterIndexed { i, _ -> i != index }) }) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = stringResource(R.string.delete)
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+        TextButton(
+            onClick = { onRowsChange(rows + "") },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(imageVector = Icons.Default.Add, contentDescription = null)
+            Spacer(modifier = Modifier.width(8.dp))
+            AppText(text = stringResource(R.string.ai_add_backup_key))
+        }
+    }
 }
 
 @Composable

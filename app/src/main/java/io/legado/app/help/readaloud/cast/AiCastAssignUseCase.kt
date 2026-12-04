@@ -96,6 +96,7 @@ class AiCastAssignUseCase(
             temporaryInstruction = temporaryInstruction,
         )
         val offline = presetId == OFFLINE_PRESET_ID
+        var batchAiUnavailable = false
         val failed = ArrayList<Int>()
         var assignedChapters = 0
         for ((offset, index) in plan.withIndex()) {
@@ -104,7 +105,12 @@ class AiCastAssignUseCase(
             if (persistProgress) persistRunState(book.bookUrl, plan, index, failed)
             val error = runCatching {
                 assignChapter(
-                    book, toc, index, reassign, pools, systemPrompt, reasoningLevel, onStream, offline, onAiFallback,
+                    book, toc, index, reassign, pools, systemPrompt, reasoningLevel, onStream, offline,
+                    onAiFallback = {
+                        batchAiUnavailable = true
+                        onAiFallback()
+                    },
+                    initialAiUnavailable = batchAiUnavailable,
                 )
             }.exceptionOrNull()
             // 取消不算失败：这一章没跑完，靠上面写下的 resumeChapter 续跑就够了
@@ -168,6 +174,7 @@ class AiCastAssignUseCase(
         onStream: suspend (AiCastStream) -> Unit,
         offline: Boolean = false,
         onAiFallback: suspend () -> Unit = { },
+        initialAiUnavailable: Boolean = false,
     ) = withContext(Dispatchers.IO) {
         // isValidName 走标记语法，先装载用户配置的符号
         CastSyntaxStore.current()
@@ -221,7 +228,7 @@ class AiCastAssignUseCase(
         } catch (_: Exception) {
             null
         }
-        var aiUnavailable = !offline && preset == null
+        var aiUnavailable = !offline && (initialAiUnavailable || preset == null)
         onStream(AiCastStream.ChapterStart(chapter.title))
         if (aiUnavailable) {
             onAiFallback()
