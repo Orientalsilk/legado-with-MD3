@@ -126,19 +126,24 @@ class SystemTtsFileSynthesizer(
                 continuation.invokeOnCancellation { instance.stop() }
             }
         } ?: fail(engine, voiceName, "引擎 ${SYNTHESIZE_TIMEOUT_MS / 1000} 秒没有回调")
-        if (synthesized) {
-            applyWavFadeIfPcm16(output)
+        if (synthesized && !postProcessAndValidateWav(engine, voiceName, output)) {
+            output.delete()
+            return@withLock false
         }
         return@withLock synthesized
     }
 
     /**
-     * 对系统引擎合成的 16-bit PCM WAV 首尾各做 5ms 极短线性淡入/淡出，
-     * 抹平不同角色音色无缝拼接或句首瞬态阶跃带来的轻微破音/电流声；非 WAV 文件直接跳过。
+     * 校验系统引擎写出的 WAV 是否为“假成功全静音”（常见于 MultiTTS 云端音色超时/限流后
+     * 正常回调 onDone 却写出全 0 PCM 数据），同时对 16-bit PCM WAV 首尾各做 5ms 极短线性淡入/淡出。
      */
-    private fun applyWavFadeIfPcm16(file: File) {
+    private fun postProcessAndValidateWav(engine: String, voiceName: String, file: File): Boolean {
+        if (!file.isFile || file.length() <= 44L) {
+            return fail(engine, voiceName, "引擎写出空音频文件（${file.length()} 字节）")
+        }
+        var isSilentPcm = false
+        var silentDataBytes = 0L
         runCatching {
-            if (!file.isFile || file.length() < 44L) return
             RandomAccessFile(file, "rw").use { raf ->
                 val riff = ByteArray(12)
                 raf.readFully(riff)
@@ -146,7 +151,7 @@ class SystemTtsFileSynthesizer(
                     riff[2] != 'F'.code.toByte() || riff[3] != 'F'.code.toByte() ||
                     riff[8] != 'W'.code.toByte() || riff[9] != 'A'.code.toByte() ||
                     riff[10] != 'V'.code.toByte() || riff[11] != 'E'.code.toByte()
-                ) return
+                ) return@runCatching
 
                 var audioFormat = 0
                 var channels = 0
@@ -185,13 +190,50 @@ class SystemTtsFileSynthesizer(
                     raf.seek(nextPos)
                 }
 
+                if (dataOffset >= 0L && dataSize == 0L) {
+                    isSilentPcm = true
+                    silentDataBytes = 0L
+                    return@runCatching
+                }
                 if (audioFormat != 1 || bitsPerSample != 16 || channels !in 1..2 ||
                     sampleRate !in 8_000..192_000 || dataOffset < 0L
-                ) return
+                ) return@runCatching
 
                 val frameBytes = channels * 2
                 val totalFrames = (dataSize / frameBytes).toInt()
-                if (totalFrames < 4) return
+                if (totalFrames < 4) {
+                    isSilentPcm = true
+                    silentDataBytes = dataSize
+                    return@runCatching
+                }
+
+                // 扫描 PCM data 是否全为静音（abs(sample) <= 8）；命中任意有效采样即提前退出
+                raf.seek(dataOffset)
+                val scanBuf = ByteArray(8192)
+                var scanned = 0L
+                var hasAudio = false
+                while (scanned < dataSize && !hasAudio) {
+                    val toRead = minOf(scanBuf.size.toLong(), dataSize - scanned).toInt()
+                    val read = raf.read(scanBuf, 0, toRead)
+                    if (read <= 0) break
+                    val usable = read and 1.inv()
+                    val sbb = ByteBuffer.wrap(scanBuf, 0, usable).order(ByteOrder.LITTLE_ENDIAN)
+                    var pos = 0
+                    while (pos + 1 < usable) {
+                        val sample = sbb.getShort(pos).toInt()
+                        if (sample > 8 || sample < -8) {
+                            hasAudio = true
+                            break
+                        }
+                        pos += 2
+                    }
+                    scanned += read
+                }
+                if (!hasAudio) {
+                    isSilentPcm = true
+                    silentDataBytes = dataSize
+                    return@runCatching
+                }
                 val fadeFrames = minOf(((sampleRate * 5L) / 1000L).toInt().coerceAtLeast(1), totalFrames / 2)
                 val fadeBytes = fadeFrames * frameBytes
 
@@ -231,6 +273,10 @@ class SystemTtsFileSynthesizer(
                 raf.write(tail)
             }
         }
+        if (isSilentPcm) {
+            return fail(engine, voiceName, "引擎回调成功但写出全静音 WAV（${silentDataBytes} 字节）")
+        }
+        return true
     }
 
     /**
