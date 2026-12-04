@@ -1789,6 +1789,13 @@ class HttpReadAloudService : BaseReadAloudService(),
     private fun Long?.orZero(): Long = this ?: 0L
 
     private fun hasFileSynthesisCue(): Boolean {
+        if (ReadAloud.coordinatorDefaultEngineType in setOf(
+                ReadAloudVoice.ENGINE_SYSTEM,
+                ReadAloudVoice.ENGINE_CLOUD,
+            )
+        ) {
+            return true
+        }
         val default = ReadAloud.httpTTS ?: return false
         // play() 在主线程决定播放模式，只读取一次引擎 ID，避免每个 cue 都查整行源。
         val engineIds = appDb.httpTTSDao.getIds().mapTo(mutableSetOf()) { it.toString() }
@@ -2054,14 +2061,20 @@ class HttpReadAloudService : BaseReadAloudService(),
         default: HttpTTS,
         engineIds: Set<String>? = null,
     ): ReadAloudVoice {
-        val cue = queue.cues.getOrNull(index)
-            ?: return ReadAloudVoice(
-                id = "runtime-http:${default.id}",
-                engineType = ReadAloudVoice.ENGINE_HTTP,
-                engineId = default.id.toString(),
-                speakerId = "",
-                displayName = default.name,
+        val cue = queue.cues.getOrNull(index) ?: run {
+            val route = coordinatorDefaultRoute(default, engineIds)
+            return ReadAloudVoice(
+                id = "runtime-${route.engineType}:${route.engineId}:${route.speakerId}",
+                engineType = route.engineType,
+                engineId = route.engineId,
+                speakerId = route.speakerId,
+                displayName = if (route.engineType == ReadAloudVoice.ENGINE_HTTP) {
+                    default.name
+                } else {
+                    route.speakerId.ifBlank { default.name }
+                },
             )
+        }
         return SpeechVoiceRouter.route(
             cue = cue,
             isExecutable = { voice ->
