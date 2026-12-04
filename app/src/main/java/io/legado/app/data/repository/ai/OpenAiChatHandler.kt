@@ -61,7 +61,7 @@ class OpenAiChatHandler : AiProtocolHandler {
 
         return retryWithBackoff(maxAttempts = 3, keyRotator = keyRotator) {
             val response = request.httpClient().newCallStrResponse {
-                url(provider.baseUrl + provider.chatPath)
+                url(provider.baseUrl.trimEnd('/') + "/" + provider.chatPath.trimStart('/'))
                 postJson(GSON.toJson(body))
                 addHeaders(
                     provider.aiRequestHeaders(
@@ -115,7 +115,7 @@ class OpenAiChatHandler : AiProtocolHandler {
         // Once streaming starts, errors are not retried (partial output would be confusing).
         val response = retryWithBackoff(maxAttempts = 3, keyRotator = keyRotator) {
             request.httpClient().newCallResponse {
-                url(provider.baseUrl + provider.chatPath)
+                url(provider.baseUrl.trimEnd('/') + "/" + provider.chatPath.trimStart('/'))
                 postJson(GSON.toJson(body))
                 addHeaders(
                     provider.aiRequestHeaders(

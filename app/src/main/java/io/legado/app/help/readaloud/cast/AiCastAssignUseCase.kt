@@ -377,12 +377,16 @@ class AiCastAssignUseCase(
                     attempt++
                 } catch (e: CancellationException) {
                     throw e
-                } catch (_: Exception) {
+                } catch (e: Exception) {
                     // 请求失败、超时、空响应或 JSON 无效：停止继续消耗 AI 请求，剩余项交给离线规则。
                     if (!aiUnavailable) {
                         aiUnavailable = true
                         onAiFallback()
-                        onStream(AiCastStream.Fallback("AI 请求失败，剩余未分配对白已自动切换离线规则；无法判断的对白会保留未分配。"))
+                        onStream(
+                            AiCastStream.Fallback(
+                                "AI 请求失败（${failureReason(e)}），剩余未分配对白已自动切换离线规则；无法判断的对白会保留未分配。",
+                            ),
+                        )
                     }
                 }
             }
