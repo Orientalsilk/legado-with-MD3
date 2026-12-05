@@ -2,8 +2,8 @@ package io.legado.app.help.readaloud.playback
 
 import android.content.Context
 import android.speech.tts.TextToSpeech
-import android.speech.tts.Voice
 import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice
 import io.legado.app.constant.AppLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -63,74 +63,98 @@ class SystemTtsFileSynthesizer(
         speechRate: Float,
         pitch: Float = 1f,
     ): Boolean = mutex.withLock {
-        val instance = ensureEngine(engine)
-            ?: return@withLock fail(engine, voiceName, "引擎起不来（初始化失败）")
-        if (voiceName.isNotBlank()) {
-            val voices = catalog(instance)
-            val voice = voices.firstOrNull { it.name == voiceName } ?: return@withLock fail(
-                engine, voiceName, "这个音色不在引擎的音色表里（枚举到 ${voices.size} 个）",
-            )
-            if (instance.setVoice(voice) == TextToSpeech.ERROR) {
-                return@withLock fail(engine, voiceName, "引擎拒绝切到这个音色")
+        var attempt = 0
+        while (attempt < 2) {
+            attempt++
+            val instance = ensureEngine(engine)
+                ?: return@withLock fail(engine, voiceName, "引擎起不来（初始化失败）")
+            if (voiceName.isNotBlank()) {
+                val voices = catalog(instance)
+                val voice = voices.firstOrNull { it.name == voiceName } ?: return@withLock fail(
+                    engine, voiceName, "这个音色不在引擎的音色表里（枚举到 ${voices.size} 个）",
+                )
+                if (instance.setVoice(voice) == TextToSpeech.ERROR) {
+                    if (attempt == 1) {
+                        close()
+                        continue
+                    }
+                    close()
+                    return@withLock fail(engine, voiceName, "引擎拒绝切到这个音色")
+                }
             }
-        }
-        output.parentFile?.mkdirs()
-        if (output.exists()) output.delete()
-        val utteranceId = "legado-file-${Uuid.random()}"
-        // 引擎不按约定回调时（合成请求发出去就再无 onStart/onDone/onError）这一句会一直占着
-        // 串行锁，整段朗读停在这儿不动。给一次合成设上限，到点按合成失败处理：这一句换成
-        // 无声音频，下一句照旧。
-        val synthesized = withTimeoutOrNull(SYNTHESIZE_TIMEOUT_MS) {
-            suspendCancellableCoroutine { continuation ->
-                instance.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(utteranceId: String?) = Unit
+            output.parentFile?.mkdirs()
+            if (output.exists()) output.delete()
+            val utteranceId = "legado-file-${Uuid.random()}"
+            var binderOrApiError = false
+            val synthesized = withTimeoutOrNull(SYNTHESIZE_TIMEOUT_MS) {
+                suspendCancellableCoroutine { continuation ->
+                    instance.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                        override fun onStart(utteranceId: String?) = Unit
 
-                    override fun onDone(completedId: String?) {
-                        if (completedId == utteranceId && continuation.isActive) {
-                            val written = output.exists() && output.length() > 0
-                            if (!written) {
-                                fail(engine, voiceName, "引擎说合成完了，但没写出文件")
+                        override fun onDone(completedId: String?) {
+                            if (completedId == utteranceId && continuation.isActive) {
+                                val written = output.exists() && output.length() > 0
+                                if (!written) {
+                                    fail(engine, voiceName, "引擎说合成完了，但没写出文件")
+                                }
+                                continuation.resume(written)
                             }
-                            continuation.resume(written)
                         }
-                    }
 
-                    @Deprecated("Deprecated in Java")
-                    override fun onError(failedId: String?) {
-                        if (failedId == utteranceId && continuation.isActive) {
-                            fail(engine, voiceName, "引擎回调 onError（未带错误码）")
-                            continuation.resume(false)
+                        @Deprecated("Deprecated in Java")
+                        override fun onError(failedId: String?) {
+                            if (failedId == utteranceId && continuation.isActive) {
+                                fail(engine, voiceName, "引擎回调 onError（未带错误码）")
+                                continuation.resume(false)
+                            }
                         }
-                    }
 
-                    @Suppress("DEPRECATION")
-                    override fun onError(failedId: String?, errorCode: Int) {
-                        if (failedId == utteranceId) {
-                            fail(engine, voiceName, "引擎报错 errorCode=$errorCode")
-                            if (continuation.isActive) continuation.resume(false)
+                        @Suppress("DEPRECATION")
+                        override fun onError(failedId: String?, errorCode: Int) {
+                            if (failedId == utteranceId) {
+                                fail(engine, voiceName, "引擎报错 errorCode=$errorCode")
+                                if (continuation.isActive) continuation.resume(false)
+                            }
                         }
+                    })
+                    if (instance.setSpeechRate(speechRate) == TextToSpeech.ERROR ||
+                        instance.setPitch(pitch) == TextToSpeech.ERROR
+                    ) {
+                        binderOrApiError = true
+                        if (attempt >= 2) {
+                            fail(engine, voiceName, "引擎拒绝设置语速/音高")
+                        }
+                        continuation.resume(false)
+                        return@suspendCancellableCoroutine
                     }
-                })
-                if (instance.setSpeechRate(speechRate) == TextToSpeech.ERROR ||
-                    instance.setPitch(pitch) == TextToSpeech.ERROR
-                ) {
-                    fail(engine, voiceName, "引擎拒绝设置语速/音高")
-                    continuation.resume(false)
-                    return@suspendCancellableCoroutine
+                    val result = instance.synthesizeToFile(text, null, output, utteranceId)
+                    if (result == TextToSpeech.ERROR && continuation.isActive) {
+                        binderOrApiError = true
+                        if (attempt >= 2) {
+                            fail(engine, voiceName, "synthesizeToFile 直接返回 ERROR")
+                        }
+                        continuation.resume(false)
+                    }
+                    continuation.invokeOnCancellation { instance.stop() }
                 }
-                val result = instance.synthesizeToFile(text, null, output, utteranceId)
-                if (result == TextToSpeech.ERROR && continuation.isActive) {
-                    fail(engine, voiceName, "synthesizeToFile 直接返回 ERROR")
-                    continuation.resume(false)
-                }
-                continuation.invokeOnCancellation { instance.stop() }
             }
-        } ?: fail(engine, voiceName, "引擎 ${SYNTHESIZE_TIMEOUT_MS / 1000} 秒没有回调")
-        if (synthesized && !postProcessAndValidateWav(engine, voiceName, output)) {
-            output.delete()
-            return@withLock false
+            if (synthesized == null) {
+                // 45s 超时后主动重置连接，避免坏掉的 Binder 拖死后续所有音色
+                close()
+                return@withLock fail(engine, voiceName, "引擎 ${SYNTHESIZE_TIMEOUT_MS / 1000} 秒没有回调")
+            }
+            if (binderOrApiError) {
+                close()
+                if (attempt == 1) continue
+                return@withLock false
+            }
+            if (synthesized && !postProcessAndValidateWav(engine, voiceName, output)) {
+                output.delete()
+                return@withLock false
+            }
+            return@withLock synthesized
         }
-        return@withLock synthesized
+        return@withLock false
     }
 
     /**
@@ -207,7 +231,6 @@ class SystemTtsFileSynthesizer(
                     return@runCatching
                 }
 
-                // 扫描 PCM data 是否全为静音（abs(sample) <= 8）；命中任意有效采样即提前退出
                 raf.seek(dataOffset)
                 val scanBuf = ByteArray(8192)
                 var scanned = 0L
@@ -237,7 +260,6 @@ class SystemTtsFileSynthesizer(
                 val fadeFrames = minOf(((sampleRate * 5L) / 1000L).toInt().coerceAtLeast(1), totalFrames / 2)
                 val fadeBytes = fadeFrames * frameBytes
 
-                // 首部 5ms 线性淡入
                 val head = ByteArray(fadeBytes)
                 raf.seek(dataOffset)
                 raf.readFully(head)
@@ -254,7 +276,6 @@ class SystemTtsFileSynthesizer(
                 raf.seek(dataOffset)
                 raf.write(head)
 
-                // 尾部 5ms 线性淡出
                 val tailOffset = dataOffset + (totalFrames - fadeFrames).toLong() * frameBytes
                 val tail = ByteArray(fadeBytes)
                 raf.seek(tailOffset)
@@ -279,12 +300,6 @@ class SystemTtsFileSynthesizer(
         return true
     }
 
-    /**
-     * 合成失败要说得出为什么失败。
-     *
-     * 失败的那一句会被换成无声占位音频，用户听到的只是「这一句没读」，除此之外没有任何
-     * 线索；不写清原因就只能靠猜。日志不挑引擎：猜错引擎比猜错代码更浪费时间。
-     */
     private fun fail(engine: String, voiceName: String, reason: String): Boolean {
         AppLog.put(
             "系统引擎文件合成失败：$reason\n引擎：$engine 音色：${voiceName.ifBlank { "(默认)" }}"
@@ -310,8 +325,6 @@ class SystemTtsFileSynthesizer(
     private suspend fun ensureEngine(engine: String): TextToSpeech? {
         if (tts != null && activeEngine == engine) return tts
         close()
-        // 超时按「引擎起不来」处理：这一句记失败，下一句还会再试一次，
-        // 但不能因为一次没有回调就把整章（乃至整个下载任务）挂在这里。
         val instance = withTimeoutOrNull(ENGINE_INIT_TIMEOUT_MS) {
             withContext(Dispatchers.Main.immediate) {
                 suspendCancellableCoroutine { continuation ->
