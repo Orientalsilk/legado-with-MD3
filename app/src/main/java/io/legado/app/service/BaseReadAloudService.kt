@@ -28,6 +28,8 @@ import androidx.annotation.CallSuper
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.media.AudioFocusRequestCompat
 import androidx.media.AudioManagerCompat
 import io.legado.app.R
@@ -773,6 +775,8 @@ abstract class BaseReadAloudService : BaseService(),
     abstract fun playStop()
 
     @CallSuper
+    protected open fun setPlaybackVolume(volume: Float) = Unit
+
     open fun pauseReadAloud(abandonFocus: Boolean = true) {
         if (playAfterPreparation != null) playAfterPreparation = false
         readAloudBgm.pause()
@@ -1305,7 +1309,21 @@ abstract class BaseReadAloudService : BaseService(),
         if (timeMinute == PlaybackTimer.MIN_MINUTES) return
         dsJob = lifecycleScope.launch {
             while (isActive) {
-                delay(60000)
+                if (timeMinute == 1 && !pause && !ReadConfig.finishCurrentChapterAfterTimer) {
+                    delay(50_000L)
+                    for (step in 9 downTo 1) {
+                        if (!isActive || pause || timeMinute != 1 || ReadConfig.finishCurrentChapterAfterTimer) break
+                        withContext(Dispatchers.Main.immediate) {
+                            setPlaybackVolume(step / 10f)
+                        }
+                        delay(1000L)
+                    }
+                    withContext(Dispatchers.Main.immediate) {
+                        setPlaybackVolume(1f)
+                    }
+                } else {
+                    delay(60000)
+                }
                 if (timeMinute == PlaybackTimer.MIN_MINUTES) break
                 if (!pause) {
                     val finishChapter = synchronized(finishChapterTimerLock) {

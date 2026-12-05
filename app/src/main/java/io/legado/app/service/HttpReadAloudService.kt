@@ -449,7 +449,14 @@ class HttpReadAloudService : BaseReadAloudService(),
         }
     }
 
+    override fun setPlaybackVolume(volume: Float) {
+        if (exoPlayerInitialized) {
+            exoPlayer.volume = volume.coerceIn(0.05f, 1f)
+        }
+    }
+
     override fun play() {
+        setPlaybackVolume(1f)
         playbackGeneration++
         sessionFailedCloudVoiceIds.clear()
         sessionFallbackStates.clear()
@@ -1100,7 +1107,7 @@ class HttpReadAloudService : BaseReadAloudService(),
                                     sessionFallbackStates.remove(subjectKey)
                                     sessionFailedCloudVoiceIds.remove(currentVoice.id)
                                     AppLog.put("原云端音色已恢复，自动切回：${currentVoice.displayName}")
-                                    toastOnUi("原音色已恢复，已切回：${currentVoice.displayName}")
+                                    // 静默切回，不弹窗打断
                                 } else if (attemptResult.isFailure && shouldProbeOriginal && fallbackState != null) {
                                     val probeError = attemptResult.exceptionOrNull()
                                     if (probeError is CancellationException) throw probeError
@@ -1197,7 +1204,7 @@ class HttpReadAloudService : BaseReadAloudService(),
                                                 }
                                                 val probeHint = if (shouldProbe) "（将定时探测恢复）" else ""
                                                 AppLog.put("${roleLabel}${reasonLabel}，已自动切换为：${currentVoice.displayName}${probeHint}")
-                                                toastOnUi("${roleLabel}${reasonLabel}，已切换为：${currentVoice.displayName}")
+                                                // 静默降级，不弹窗打断
                                                 break
                                             }
                                             val retryError = attemptResult.exceptionOrNull()
@@ -2424,6 +2431,7 @@ class HttpReadAloudService : BaseReadAloudService(),
     }
 
     override fun resumeReadAloud() {
+        setPlaybackVolume(1f)
         if (resumeAfterPreparation()) return
         if (synthesisNeedsRestart) {
             play()
@@ -2605,9 +2613,10 @@ class HttpReadAloudService : BaseReadAloudService(),
     private suspend fun deleteCachedSpeakFile(mediaItem: MediaItem) {
         val uri = mediaItem.localConfiguration?.uri ?: return
         if (uri.scheme != "file") {
-            val cacheKey = uri.toString()
-            if (cacheKey.isNotEmpty()) {
-                runCatching { cache.removeResource(cacheKey) }
+            val rawKey = uri.toString()
+            if (rawKey.isNotEmpty()) {
+                runCatching { cache.removeResource("http-tts-stream-v2:$rawKey") }
+                runCatching { cache.removeResource(rawKey) }
             }
             return
         }
