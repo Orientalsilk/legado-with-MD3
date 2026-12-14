@@ -253,6 +253,7 @@ abstract class BaseReadAloudService : BaseService(),
     private var dsJob: Job? = null
     private var upNotificationJob: Job? = null
     private var upMediaProgressJob: Job? = null
+    private var mediaSessionInitialized = false
     private var lastMediaSessionState = PlaybackStateCompat.STATE_NONE
     private var lastMediaSessionPositionMs = -1L
     private var lastMediaSessionUpdateElapsedMs = 0L
@@ -328,7 +329,7 @@ abstract class BaseReadAloudService : BaseService(),
         // 新朗读会话默认跟随当前显示页（用户手动翻页脱离后由阅读界面负责恢复）
         sessionStore.restoreReadAloudFollow()
         observeLiveBus()
-        initMediaSession()
+        ensureMediaSessionInitialized()
         observeMediaControlSettings()
         initBroadcastReceiver()
         initPhoneStateListener()
@@ -340,6 +341,7 @@ abstract class BaseReadAloudService : BaseService(),
                 .submit()
                 .get()
         }.onSuccess {
+            if (!isAlive || stopRequested) return@onSuccess
             if (it.width > 16 && it.height > 16) {
                 cover = it
                 upMediaMetadata()
@@ -1541,6 +1543,12 @@ abstract class BaseReadAloudService : BaseService(),
     /**
      * 初始化MediaSession, 注册多媒体按钮
      */
+    private fun ensureMediaSessionInitialized() {
+        if (mediaSessionInitialized) return
+        mediaSessionInitialized = true
+        initMediaSession()
+    }
+
     @SuppressLint("UnspecifiedImmutableFlag")
     private fun initMediaSession() {
         mediaSessionCompat.setSessionActivity(readAloudMediaControlActivityPendingIntent())
@@ -1688,7 +1696,10 @@ abstract class BaseReadAloudService : BaseService(),
     }
 
     private fun upReadAloudNotification() {
+        if (!isAlive || stopRequested) return
+        upNotificationJob?.cancel()
         upNotificationJob = lifecycleScope.launch(Main.immediate) {
+            if (!isAlive || stopRequested) return@launch
             try {
                 val notification = createForegroundNotification()
                 notificationManager.notify(NotificationId.ReadAloudService, notification.build())
@@ -1869,6 +1880,10 @@ abstract class BaseReadAloudService : BaseService(),
      */
     override fun startForegroundNotification() {
         try {
+            ensureMediaSessionInitialized()
+            if (lastMediaSessionState == PlaybackStateCompat.STATE_NONE) {
+                upMediaSessionPlaybackState(PlaybackStateCompat.STATE_PLAYING)
+            }
             val notification = createForegroundNotification()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 ServiceCompat.startForeground(
