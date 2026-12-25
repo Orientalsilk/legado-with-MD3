@@ -79,6 +79,7 @@ import io.legado.app.help.readaloud.playback.CharacterPerformanceInstructionBuil
 import io.legado.app.help.readaloud.playback.CloudTtsAudioSynthesizer
 import io.legado.app.help.readaloud.playback.CloudTtsEmotionMapper
 import io.legado.app.help.readaloud.playback.CloudTtsRoleInstructionMapper
+import io.legado.app.help.readaloud.playback.MultiTtsSlaveProtocol
 import io.legado.app.help.readaloud.playback.HttpTtsAudioSynthesizer
 import io.legado.app.help.readaloud.playback.HttpTtsEmotionMapper
 import io.legado.app.help.readaloud.playback.shouldRetryHttpTtsStreamOpen
@@ -889,6 +890,7 @@ class HttpReadAloudService : BaseReadAloudService(),
                         output,
                         config.speechRate ?: 1f,
                         config.pitch ?: 1f,
+                        MultiTtsSlaveProtocol.params(cue),
                     )
                 }
             }
@@ -1097,6 +1099,7 @@ class HttpReadAloudService : BaseReadAloudService(),
                                         cueEmotion = cueEmotion,
                                         characterPerformance = characterPerformance,
                                         cueRoleType = cueRoleType,
+                                        cue = cue,
                                     )
                                 }
 
@@ -1124,6 +1127,7 @@ class HttpReadAloudService : BaseReadAloudService(),
                                             cueEmotion = cueEmotion,
                                             characterPerformance = characterPerformance,
                                             cueRoleType = cueRoleType,
+                                            cue = cue,
                                         )
                                     }
                                     if (attemptResult.isSuccess) {
@@ -1178,6 +1182,7 @@ class HttpReadAloudService : BaseReadAloudService(),
                                                     cueEmotion = cueEmotion,
                                                     characterPerformance = characterPerformance,
                                                     cueRoleType = cueRoleType,
+                                                    cue = cue,
                                                 )
                                             }
                                             if (attemptResult.isFailure) {
@@ -1929,8 +1934,18 @@ class HttpReadAloudService : BaseReadAloudService(),
         val characterPerformance = cue?.characterPerformance
         val cueRoleType = cue?.roleType ?: SpeechRoleType.Unknown
         return when (routedVoice.engineType) {
-            ReadAloudVoice.ENGINE_SYSTEM ->
-                "system:${routedVoice.id}:${routedVoice.revision}:${routedVoice.engineId}:${routedVoice.speakerId}"
+            ReadAloudVoice.ENGINE_SYSTEM -> {
+                // 系统音色经 MultiTTS 从属协议时，角色名/角色类型/情绪/人物设定都会改变
+                // 最终音频；全部进缓存键，避免只换角色却命中上一句的旧文件。
+                val performance = cue?.characterPerformance
+                "system:${routedVoice.id}:${routedVoice.revision}:${routedVoice.engineId}:" +
+                        "${routedVoice.speakerId}:${routedVoice.traitsJson.hashCode()}:" +
+                        "$cueEmotion:${cueRoleType.storageValue}:" +
+                        "${cue?.characterName.orEmpty()}:" +
+                        "${performance?.characterId.orEmpty()}:" +
+                        "${performance?.role.orEmpty()}:" +
+                        "${performance?.personality.orEmpty()}"
+            }
 
             ReadAloudVoice.ENGINE_CLOUD -> {
                 // Editing the engine can change its model, endpoint or MiMo clone reference
@@ -2021,6 +2036,7 @@ class HttpReadAloudService : BaseReadAloudService(),
         cueEmotion: String,
         characterPerformance: CharacterPerformanceProfile?,
         cueRoleType: SpeechRoleType,
+        cue: io.legado.app.domain.model.readaloud.ReadAloudPlaybackCue?,
     ) {
         when (voice.engineType) {
             ReadAloudVoice.ENGINE_SYSTEM -> {
@@ -2039,6 +2055,7 @@ class HttpReadAloudService : BaseReadAloudService(),
                         output,
                         config.speechRate ?: 1f,
                         config.pitch ?: 1f,
+                        MultiTtsSlaveProtocol.params(cue),
                     )
                 }
                 if (!success) {

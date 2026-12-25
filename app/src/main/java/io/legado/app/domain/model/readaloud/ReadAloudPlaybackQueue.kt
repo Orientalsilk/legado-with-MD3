@@ -9,6 +9,7 @@ data class ReadAloudPlaybackCue(
     val fallbackVoices: List<ReadAloudVoice>,
     val roleType: SpeechRoleType,
     val characterId: String?,
+    val characterName: String = "",
     val emotion: String = "",
     /** 这一段的变声器预设名（空 = 跟随角色全局），见 [ChapterSpeechSegment.voiceEffect]。 */
     val voiceEffect: String = "",
@@ -130,6 +131,7 @@ class ReadAloudPlaybackQueue private constructor(
                     fallbackVoices = item.fallbackVoices,
                     roleType = segment.roleType,
                     characterId = segment.characterId,
+                    characterName = segment.characterName,
                     emotion = segment.emotion,
                     voiceEffect = segment.voiceEffect,
                     soundEffect = item.soundEffect,

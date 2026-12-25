@@ -1,6 +1,7 @@
 package io.legado.app.help.readaloud.playback
 
 import android.content.Context
+import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
@@ -19,7 +20,7 @@ import kotlin.coroutines.resume
 import kotlin.uuid.Uuid
 
 /** 单次整句合成文件的等待上限：引擎不按约定回调时用它兜底。 */
-private const val SYNTHESIZE_TIMEOUT_MS = 45_000L
+private const val SYNTHESIZE_TIMEOUT_MS = 30_000L
 
 /**
  * 引擎初始化的等待上限。
@@ -40,6 +41,9 @@ class SystemTtsFileSynthesizer(
     private var tts: TextToSpeech? = null
     private var activeEngine = ""
     private var voiceCatalog: Set<Voice>? = null
+    private var appliedVoiceName = ""
+    private var appliedSpeechRate: Float? = null
+    private var appliedPitch: Float? = null
 
     suspend fun isNetworkVoice(engine: String, voiceName: String): Boolean = mutex.withLock {
         if (voiceName.isBlank()) return@withLock false
@@ -62,6 +66,7 @@ class SystemTtsFileSynthesizer(
         output: File,
         speechRate: Float,
         pitch: Float = 1f,
+        params: Bundle? = null,
     ): Boolean = mutex.withLock {
         var attempt = 0
         while (attempt < 2) {
@@ -73,14 +78,22 @@ class SystemTtsFileSynthesizer(
                 val voice = voices.firstOrNull { it.name == voiceName } ?: return@withLock fail(
                     engine, voiceName, "这个音色不在引擎的音色表里（枚举到 ${voices.size} 个）",
                 )
-                if (instance.setVoice(voice) == TextToSpeech.ERROR) {
-                    if (attempt == 1) {
+                if (appliedVoiceName != voiceName) {
+                    if (instance.setVoice(voice) == TextToSpeech.ERROR) {
+                        if (attempt == 1) {
+                            close()
+                            continue
+                        }
                         close()
-                        continue
+                        return@withLock fail(engine, voiceName, "引擎拒绝切到这个音色")
                     }
-                    close()
-                    return@withLock fail(engine, voiceName, "引擎拒绝切到这个音色")
+                    appliedVoiceName = voiceName
                 }
+            } else if (appliedVoiceName.isNotEmpty()) {
+                // 上一句是显式音色、这一句要引擎默认音色：同一连接必须显式恢复默认，
+                // 否则会继续沿用上一句的角色声音。
+                runCatching { instance.setVoice(null) }
+                appliedVoiceName = ""
             }
             output.parentFile?.mkdirs()
             if (output.exists()) output.delete()
@@ -117,8 +130,12 @@ class SystemTtsFileSynthesizer(
                             }
                         }
                     })
-                    if (instance.setSpeechRate(speechRate) == TextToSpeech.ERROR ||
-                        instance.setPitch(pitch) == TextToSpeech.ERROR
+                    val rateChanged = appliedSpeechRate == null ||
+                        kotlin.math.abs(appliedSpeechRate!! - speechRate) > 0.0001f
+                    val pitchChanged = appliedPitch == null ||
+                        kotlin.math.abs(appliedPitch!! - pitch) > 0.0001f
+                    if ((rateChanged && instance.setSpeechRate(speechRate) == TextToSpeech.ERROR) ||
+                        (pitchChanged && instance.setPitch(pitch) == TextToSpeech.ERROR)
                     ) {
                         binderOrApiError = true
                         if (attempt >= 2) {
@@ -127,7 +144,9 @@ class SystemTtsFileSynthesizer(
                         continuation.resume(false)
                         return@suspendCancellableCoroutine
                     }
-                    val result = instance.synthesizeToFile(text, null, output, utteranceId)
+                    if (rateChanged) appliedSpeechRate = speechRate
+                    if (pitchChanged) appliedPitch = pitch
+                    val result = instance.synthesizeToFile(text, params, output, utteranceId)
                     if (result == TextToSpeech.ERROR && continuation.isActive) {
                         binderOrApiError = true
                         if (attempt >= 2) {
@@ -139,7 +158,7 @@ class SystemTtsFileSynthesizer(
                 }
             }
             if (synthesized == null) {
-                // 45s 超时后主动重置连接，避免坏掉的 Binder 拖死后续所有音色
+                // 超时后主动重置连接，避免坏掉的 Binder 拖死后续所有音色
                 close()
                 return@withLock fail(engine, voiceName, "引擎 ${SYNTHESIZE_TIMEOUT_MS / 1000} 秒没有回调")
             }
@@ -316,6 +335,9 @@ class SystemTtsFileSynthesizer(
         tts = null
         activeEngine = ""
         voiceCatalog = null
+        appliedVoiceName = ""
+        appliedSpeechRate = null
+        appliedPitch = null
     }
 
     private fun catalog(instance: TextToSpeech): Set<Voice> {
