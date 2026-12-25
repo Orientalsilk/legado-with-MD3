@@ -9,6 +9,7 @@ object CharacterPerformanceInstructionBuilder {
 
     private val supportedProviders = setOf(
         CloudTtsProviderType.OpenAiSpeech,
+        CloudTtsProviderType.OpenAiCompat,
         CloudTtsProviderType.GeminiTts,
         CloudTtsProviderType.Mimo,
         CloudTtsProviderType.AlibabaCloud,

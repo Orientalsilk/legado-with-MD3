@@ -10,6 +10,7 @@ object CloudTtsRoleInstructionMapper {
         if (roleType != SpeechRoleType.Thought) return ""
         return when (provider) {
             CloudTtsProviderType.OpenAiSpeech,
+            CloudTtsProviderType.OpenAiCompat,
             CloudTtsProviderType.GeminiTts,
             CloudTtsProviderType.Mimo,
             CloudTtsProviderType.AlibabaCloud ->

@@ -165,6 +165,9 @@ sealed interface CloudTtsIntent {
     data object SaveImportedHttpTts : CloudTtsIntent
     data object ExportHttpTtsFile : CloudTtsIntent
     data class ExportHttpTtsFileSelected(val uri: Uri) : CloudTtsIntent
+    /** 从 MultiTTS 全量备份 JSON 导入云引擎、云音色与声音池。 */
+    data object ImportMultiTtsBackupFile : CloudTtsIntent
+    data class ImportMultiTtsBackupFileSelected(val uri: Uri) : CloudTtsIntent
     data object ExportHttpTtsUrl : CloudTtsIntent
     data object ClearTtsCache : CloudTtsIntent
        data class RequestDeleteVoice(val id: String) : CloudTtsIntent
@@ -212,6 +215,7 @@ sealed interface CloudTtsEffect {
     data class CopyText(val text: String, val message: String) : CloudTtsEffect
     data object OpenHttpTtsImportPicker : CloudTtsEffect
     data object OpenHttpTtsExportPicker : CloudTtsEffect
+    data object OpenMultiTtsImportPicker : CloudTtsEffect
     data class OpenHttpTtsLogin(val engineId: Long) : CloudTtsEffect
 }
 

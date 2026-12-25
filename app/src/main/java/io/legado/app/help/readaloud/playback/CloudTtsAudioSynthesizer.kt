@@ -9,6 +9,7 @@ import io.legado.app.domain.model.readaloud.CharacterPerformanceProfile
 import io.legado.app.domain.model.readaloud.ReadAloudVoice
 import io.legado.app.domain.model.readaloud.SpeechRoleType
 import io.legado.app.utils.GSON
+import splitties.init.appCtx
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -36,8 +37,7 @@ class CloudTtsAudioSynthesizer(
         output: File,
     ): Boolean = withContext(Dispatchers.IO) {
         val audio = registry.get(engine.provider).synthesize(engine, request)
-        output.parentFile?.mkdirs()
-        output.writeBytes(audio.bytes)
+        writeAudio(engine, audio, output)
         output.length() > 0
     }
 
@@ -91,8 +91,22 @@ class CloudTtsAudioSynthesizer(
                 sampleRate = config.sampleRate,
             ),
         )
+        writeAudio(engine, audio, output)
+        output.length() > 0
+    }
+
+    private fun writeAudio(
+        engine: CloudTtsEngine,
+        audio: io.legado.app.domain.model.readaloud.CloudTtsAudio,
+        output: File,
+    ) {
         output.parentFile?.mkdirs()
         output.writeBytes(audio.bytes)
-        output.length() > 0
+        if (audio.format.equals("wav", ignoreCase = true)) {
+            PcmGainProcessor.applyWavGain(
+                output,
+                AudioGainProfile.gainFor(appCtx, engine.provider.storageValue),
+            )
+        }
     }
 }

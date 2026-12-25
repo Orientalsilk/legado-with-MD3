@@ -297,6 +297,9 @@ class SystemTtsFileSynthesizer(
         if (isSilentPcm) {
             return fail(engine, voiceName, "引擎回调成功但写出全静音 WAV（${silentDataBytes} 字节）")
         }
+        runCatching {
+            PcmGainProcessor.applyWavGain(file, AudioGainProfile.gainFor(appContext, engine))
+        }
         return true
     }
 

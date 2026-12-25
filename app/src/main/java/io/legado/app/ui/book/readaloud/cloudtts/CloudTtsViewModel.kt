@@ -7,11 +7,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.legado.app.R
 import io.legado.app.constant.AppConst
+import io.legado.app.constant.AppLog
 import io.legado.app.constant.AppPattern
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.HttpTTS
+import io.legado.app.data.repository.MultiTtsBackupImporter
+import io.legado.app.data.repository.AiCloudLlmDiscovery
 import io.legado.app.data.repository.HttpTtsRepository
 import io.legado.app.data.repository.UploadRepository
+import io.legado.app.domain.gateway.AiProfileGateway
 import io.legado.app.domain.gateway.CloudTtsEngineGateway
 import io.legado.app.domain.gateway.HttpTtsEngineGateway
 import io.legado.app.domain.gateway.ReadAloudSettingsGateway
@@ -76,6 +80,7 @@ class CloudTtsViewModel(
     private val readAloudSettingsGateway: ReadAloudSettingsGateway,
     private val uploadRepository: UploadRepository,
     private val httpTtsRepository: HttpTtsRepository,
+    private val aiProfileGateway: AiProfileGateway,
 ) : ViewModel() {
 
     /** 最近一次解析出的源 → 源自带目录，按源 id 索引，保存导入时取用。 */
@@ -242,6 +247,8 @@ class CloudTtsViewModel(
             is CloudTtsIntent.ImportHttpTtsSource -> importHttpTtsSource(intent.text)
             CloudTtsIntent.ImportHttpTtsFile -> _effects.tryEmit(CloudTtsEffect.OpenHttpTtsImportPicker)
             is CloudTtsIntent.ImportHttpTtsFileSelected -> importHttpTtsFile(intent.uri)
+            CloudTtsIntent.ImportMultiTtsBackupFile -> _effects.tryEmit(CloudTtsEffect.OpenMultiTtsImportPicker)
+            is CloudTtsIntent.ImportMultiTtsBackupFileSelected -> importMultiTtsBackup(intent.uri)
             CloudTtsIntent.CancelHttpTtsImport -> _uiState.update { it.copy(httpTtsImportState = BaseImportUiState.Idle) }
             is CloudTtsIntent.ToggleHttpTtsImportSelection -> toggleHttpTtsImportSelection(intent.index)
             is CloudTtsIntent.ToggleHttpTtsImportAll -> toggleHttpTtsImportAll(intent.selected)
@@ -527,6 +534,9 @@ class CloudTtsViewModel(
     private fun saveEngine() = viewModelScope.launch {
         val engine = buildEngine() ?: return@launch
         engineGateway.upsert(engine)
+        runCatching {
+            AiCloudLlmDiscovery.importEngine(engine, aiProfileGateway)
+        }.onFailure { AppLog.putDebug("云 TTS 自动发现 AI 平台失败: ${it.localizedMessage}") }
         _uiState.update { it.copy(engineEditor = null) }
             toast(application.getString(R.string.cloud_tts_engine_saved))
     }
@@ -655,7 +665,9 @@ class CloudTtsViewModel(
             it.storageValue == editor.provider
         } ?: return null.also { toast(application.getString(R.string.cloud_tts_select_provider)) }
         if (editor.name.isBlank()) return null.also { toast(application.getString(R.string.cloud_tts_engine_name_required)) }
-        if (editor.apiKey.isBlank()) return null.also { toast(application.getString(R.string.cloud_tts_api_key_required)) }
+        if (provider.profile.requiresApiKey && editor.apiKey.isBlank()) {
+            return null.also { toast(application.getString(R.string.cloud_tts_api_key_required)) }
+        }
         if (provider == CloudTtsProviderType.AwsPolly && editor.secretKey.isBlank()) {
             return null.also { toast(application.getString(R.string.cloud_tts_aws_secret_required)) }
         }
@@ -997,6 +1009,34 @@ class CloudTtsViewModel(
         if (isDefaultEngine(ReadAloudVoice.ENGINE_HTTP, engineId)) {
             readAloudSettingsGateway.update { it.copy(ttsEngine = null) }
             ReadAloud.upReadAloudClass()
+        }
+    }
+
+    private fun importMultiTtsBackup(uri: Uri) = viewModelScope.launch {
+        runCatching {
+            val text = withContext(Dispatchers.IO) {
+                application.contentResolver.openInputStream(uri)?.bufferedReader()
+                    ?.use { it.readText() }
+            }.orEmpty()
+            if (text.isBlank()) error("备份文件为空")
+            val summary = withContext(Dispatchers.IO) {
+                MultiTtsBackupImporter.importBackup(
+                    rawJson = text,
+                    cloudGateway = engineGateway,
+                    voiceGateway = voiceGateway,
+                    aiProfileGateway = aiProfileGateway,
+                )
+            }
+            _effects.tryEmit(
+                CloudTtsEffect.ShowToast(
+                    "已导入 MultiTTS：${summary.cloudEngines} 个云引擎、${summary.cloudVoices} 个云音色、" +
+                        "${summary.pools} 个声音池（${summary.poolMembers} 个成员）" +
+                        if (summary.aiProviders > 0) "，AI 平台 ${summary.aiProviders} 个" else ""
+                )
+            )
+        }.onFailure { error ->
+            if (error is CancellationException) throw error
+            _effects.tryEmit(CloudTtsEffect.ShowToast("导入 MultiTTS 备份失败：${formatError(error)}"))
         }
     }
 

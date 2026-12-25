@@ -1745,6 +1745,9 @@ fun MainActivity.mainEntryProvider(
         val exportLauncher = rememberLauncherForActivityResult(
             ActivityResultContracts.CreateDocument("application/json")
         ) { uri -> uri?.let { viewModel.onIntent(CloudTtsIntent.ExportHttpTtsFileSelected(it)) } }
+        val multiTtsBackupLauncher = rememberLauncherForActivityResult(
+            ActivityResultContracts.OpenDocument()
+        ) { uri -> uri?.let { viewModel.onIntent(CloudTtsIntent.ImportMultiTtsBackupFileSelected(it)) } }
         LaunchedEffect(viewModel) {
             viewModel.effects.collectLatest { effect ->
                 when (effect) {
@@ -1753,6 +1756,9 @@ fun MainActivity.mainEntryProvider(
                     )
 
                     CloudTtsEffect.OpenHttpTtsExportPicker -> exportLauncher.launch("httpTTS.json")
+                    CloudTtsEffect.OpenMultiTtsImportPicker -> multiTtsBackupLauncher.launch(
+                        arrayOf("application/json", "text/plain", "*/*")
+                    )
                     is CloudTtsEffect.OpenHttpTtsLogin -> onNavigateToRoute(
                         MainRouteSourceLogin(
                             type = SourceLoginType.HttpTts,

@@ -23,7 +23,14 @@ enum class CloudTtsProviderType(val storageValue: String) {
     AzureSpeech("azure_speech"),
     AlibabaCloud("alibaba_cloud"),
     AwsPolly("aws_polly"),
-    Volcengine("volcengine");
+    Volcengine("volcengine"),
+    OpenAiCompat("openai_compat"),
+    FishAudio("fish_audio"),
+    Zhipu("zhipu"),
+    VolcTranslate("volc_translate"),
+    XfPeiyin("xfpeiyin"),
+    EdgeFree("edge_free"),
+    BdoOnline("bdotts");
 
     companion object {
         fun fromStorage(value: String): CloudTtsProviderType =
@@ -40,6 +47,7 @@ data class CloudTtsProviderProfile(
     val regionOptions: List<String> = emptyList(),
     val audioFormats: List<String> = listOf("mp3"),
     val voiceCatalogType: CloudTtsVoiceCatalogType = CloudTtsVoiceCatalogType.BuiltIn,
+    val requiresApiKey: Boolean = true,
 )
 
 enum class CloudTtsVoiceCatalogType {
@@ -121,6 +129,61 @@ val CloudTtsProviderType.profile: CloudTtsProviderProfile
             modelLabel = "模型（可选）",
             audioFormats = listOf("mp3", "ogg_opus", "wav", "pcm"),
             voiceCatalogType = CloudTtsVoiceCatalogType.Partial,
+        )
+        CloudTtsProviderType.OpenAiCompat -> CloudTtsProviderProfile(
+            displayName = "OpenAI 兼容协议",
+            defaultModel = "default",
+            apiKeyLabel = "API Key（可留空，多 Key 用换行分隔）",
+            modelLabel = "模型",
+            audioFormats = listOf("mp3", "opus", "aac", "flac", "wav", "pcm"),
+        )
+        CloudTtsProviderType.FishAudio -> CloudTtsProviderProfile(
+            displayName = "Fish Audio",
+            defaultModel = "s3-pro-free",
+            modelOptions = listOf("s3-pro-free", "speech-02-hd", "speech-01-hd"),
+            apiKeyLabel = "API Key（多 Key 用换行分隔）",
+            modelLabel = "模型",
+            audioFormats = listOf("wav", "mp3", "opus", "pcm"),
+        )
+        CloudTtsProviderType.Zhipu -> CloudTtsProviderProfile(
+            displayName = "智谱 GLM-TTS",
+            defaultModel = "glm-tts",
+            modelOptions = listOf("glm-tts"),
+            apiKeyLabel = "API Key（多 Key 用换行分隔）",
+            modelLabel = "模型",
+            audioFormats = listOf("wav", "pcm"),
+        )
+        CloudTtsProviderType.VolcTranslate -> CloudTtsProviderProfile(
+            displayName = "火山翻译内置在线",
+            defaultModel = "内置通道",
+            apiKeyLabel = "无需 API Key",
+            modelLabel = "说明",
+            audioFormats = listOf("wav"),
+            requiresApiKey = false,
+        )
+        CloudTtsProviderType.XfPeiyin -> CloudTtsProviderProfile(
+            displayName = "讯飞配音内置在线",
+            defaultModel = "内置通道",
+            apiKeyLabel = "无需 API Key",
+            modelLabel = "说明",
+            audioFormats = listOf("wav"),
+            requiresApiKey = false,
+        )
+        CloudTtsProviderType.EdgeFree -> CloudTtsProviderProfile(
+            displayName = "微软 Edge 内置在线",
+            defaultModel = "内置通道",
+            apiKeyLabel = "无需 API Key",
+            modelLabel = "说明",
+            audioFormats = listOf("wav"),
+            requiresApiKey = false,
+        )
+        CloudTtsProviderType.BdoOnline -> CloudTtsProviderProfile(
+            displayName = "百度在线内置通道",
+            defaultModel = "内置通道",
+            apiKeyLabel = "无需 API Key",
+            modelLabel = "说明",
+            audioFormats = listOf("wav"),
+            requiresApiKey = false,
         )
     }
 

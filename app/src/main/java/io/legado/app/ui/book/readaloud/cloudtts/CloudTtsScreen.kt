@@ -164,6 +164,7 @@ fun CloudTtsScreen(
                 )) }
                 CloudTtsEffect.OpenHttpTtsImportPicker,
                 CloudTtsEffect.OpenHttpTtsExportPicker,
+                CloudTtsEffect.OpenMultiTtsImportPicker,
                 is CloudTtsEffect.OpenHttpTtsLogin -> Unit
             }
         }
@@ -204,6 +205,10 @@ fun CloudTtsScreen(
                                             label = stringResource(R.string.import_tts),
                                         ),
                                         AppAction(
+                                            id = "import_multitts_backup",
+                                            label = "导入 MultiTTS 备份",
+                                        ),
+                                        AppAction(
                                             id = "export_tts_file",
                                             label = stringResource(R.string.export),
                                         ),
@@ -221,6 +226,7 @@ fun CloudTtsScreen(
                             onAction = { id ->
                                 when (id) {
                                     "import_tts" -> showHttpTtsImportSheet = true
+                                    "import_multitts_backup" -> onIntent(CloudTtsIntent.ImportMultiTtsBackupFile)
                                     "export_tts_file" -> onIntent(CloudTtsIntent.ExportHttpTtsFile)
                                     "copy_tts_url" -> onIntent(CloudTtsIntent.ExportHttpTtsUrl)
                                     "clear_tts_cache" -> onIntent(CloudTtsIntent.ClearTtsCache)
@@ -1043,7 +1049,15 @@ private fun CloudTtsEngineEditorContent(
                     { update(editor.copy(baseUrl = it)) },
                     stringResource(R.string.cloud_tts_custom_base_url)
                 )
-                Field(editor.apiKey, { update(editor.copy(apiKey = it)) }, profile.apiKeyLabel)
+                if (profile.requiresApiKey) {
+                    Field(editor.apiKey, { update(editor.copy(apiKey = it)) }, profile.apiKeyLabel)
+                } else {
+                    AppText(
+                        text = "内置在线通道不需要 API Key；语音由已迁移的纯 Java 客户端直连。",
+                        style = LegadoTheme.typography.bodyMedium,
+                        color = LegadoTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 if (provider == CloudTtsProviderType.AwsPolly) {
                     Field(
                         editor.secretKey,
@@ -1138,7 +1152,7 @@ private fun CloudTtsEngineEditorContent(
                 } else {
                     Field(editor.model, { update(editor.copy(model = it)) }, profile.modelLabel)
                 }
-                if (provider == CloudTtsProviderType.Volcengine) {
+                if (provider == CloudTtsProviderType.Volcengine || !profile.requiresApiKey) {
                     Field(
                         editor.optionsJson,
                         { update(editor.copy(optionsJson = it)) },

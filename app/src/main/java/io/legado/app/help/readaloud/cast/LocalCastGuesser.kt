@@ -18,8 +18,6 @@ internal object LocalCastGuesser {
 
     data class Guess(val ordinal: Int, val name: String, val pool: String)
 
-    private enum class Age { YOUTH, ADULT, MIDDLE, ELDER }
-
     private val anchorRegex = Regex("⟦(\\d+)⟧")
     private val closers = mapOf('“' to '”', '「' to '」', '『' to '』', '"' to '"', '‘' to '’')
 
@@ -218,6 +216,9 @@ internal object LocalCastGuesser {
     /** true = 男，false = 女，null = 看不出。 */
     private fun maleOf(subject: String, name: String, context: String): Boolean? {
         val title = subject + name
+        val resolved = VoiceTraitResolver.genderFromText(title)
+        if (resolved == "female") return false
+        if (resolved == "male") return true
         val female = femaleTitle.containsMatchIn(title)
         val male = maleTitle.containsMatchIn(title)
         if (female && !male) return false
@@ -229,13 +230,20 @@ internal object LocalCastGuesser {
         return null
     }
 
-    private fun ageOf(subject: String, name: String): Age {
+    private fun ageOrder(subject: String, name: String): List<String> {
         val title = subject + name
-        return when {
-            youthTitle.containsMatchIn(title) -> Age.YOUTH
-            elderTitle.containsMatchIn(title) -> Age.ELDER
-            middleTitle.containsMatchIn(title) -> Age.MIDDLE
-            else -> Age.ADULT
+        return when (VoiceTraitResolver.ageFromText(title)) {
+            VoiceTraitResolver.AGE_CHILD -> listOf("童", "少")
+            VoiceTraitResolver.AGE_TEEN -> listOf("少", "青", "童")
+            VoiceTraitResolver.AGE_YOUNG -> listOf("青年", "少", "中年")
+            VoiceTraitResolver.AGE_ELDERLY -> listOf("老年", "中年")
+            VoiceTraitResolver.AGE_ADULT -> listOf("中年", "青年", "老年")
+            else -> when {
+                youthTitle.containsMatchIn(title) -> listOf("少", "童", "青年")
+                elderTitle.containsMatchIn(title) -> listOf("老年", "中年")
+                middleTitle.containsMatchIn(title) -> listOf("中年", "青年", "老年")
+                else -> listOf("青年", "中年")
+            }
         }
     }
 
@@ -248,12 +256,7 @@ internal object LocalCastGuesser {
         val male = maleOf(subject, name, context) ?: true
         val sameGender = pools.filter { if (male) it.startsWith("男") else it.startsWith("女") }
         if (sameGender.isEmpty()) return ""
-        val order = when (ageOf(subject, name)) {
-            Age.YOUTH -> listOf("少", "童", "青年")
-            Age.ELDER -> listOf("老年", "中年")
-            Age.MIDDLE -> listOf("中年", "青年", "老年")
-            Age.ADULT -> listOf("青年", "中年")
-        }
+        val order = ageOrder(subject, name)
         for (keyword in order) {
             sameGender.firstOrNull { it.contains(keyword) }?.let { return it }
         }

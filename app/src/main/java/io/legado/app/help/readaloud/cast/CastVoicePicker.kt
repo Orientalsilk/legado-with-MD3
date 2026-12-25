@@ -30,7 +30,18 @@ object CastVoicePicker {
             .filter { it.id != character.id && it.voiceId.isNotBlank() }
             .groupingBy { it.voiceId }
             .eachCount()
-        val voiceId = leastUsedVoices(poolVoices, usage).random()
+        val core = VoiceCastingPolicy.isCoreRole(VoiceCastingPolicy.roleOf(character))
+        val otherCoreVoiceIds = if (core) {
+            VoiceCastingPolicy.coreVoiceIdsForBook(character.bookUrl, character.id)
+        } else {
+            emptySet()
+        }
+        val voiceId = VoiceCastingPolicy.pickCandidates(
+            poolVoices = poolVoices,
+            usage = usage,
+            core = core,
+            otherCoreVoiceIds = otherCoreVoiceIds,
+        ).random()
         val updated = character.copy(voiceId = voiceId, updatedAt = System.currentTimeMillis())
         appDb.castCharacterDao.update(updated)
         syncBinding(updated, force = stale)
@@ -52,12 +63,26 @@ object CastVoicePicker {
         if (character.poolLabel.isBlank()) return null
         val poolVoices = VoicePoolStore.enabledVoiceIdsOfPool(character.poolLabel)
             .filterNot { it in failedVoiceIds || it == character.voiceId }
-        if (poolVoices.isEmpty()) return null
         val usage = appDb.castCharacterDao.getByBook(bookUrl)
             .filter { it.id != character.id && it.voiceId.isNotBlank() }
             .groupingBy { it.voiceId }
             .eachCount()
-        val candidates = leastUsedVoices(poolVoices, usage).shuffled()
+        val core = VoiceCastingPolicy.isCoreRole(VoiceCastingPolicy.roleOf(character))
+        val otherCoreVoiceIds = if (core) {
+            VoiceCastingPolicy.coreVoiceIdsForBook(bookUrl, character.id)
+        } else {
+            emptySet()
+        }
+        val candidates = if (poolVoices.isEmpty()) {
+            emptyList()
+        } else {
+            VoiceCastingPolicy.pickCandidates(
+                poolVoices = poolVoices,
+                usage = usage,
+                core = core,
+                otherCoreVoiceIds = otherCoreVoiceIds,
+            ).shuffled()
+        }
         for (candidateId in candidates) {
             val entity = appDb.readAloudVoiceDao.getVoice(candidateId) ?: continue
             if (persist) {
@@ -78,7 +103,19 @@ object CastVoicePicker {
             }
             return entity.toDomain()
         }
-        return null
+        // 池内在线音色都不行时，再用同池/任意可用的系统离线音色兜底，保证有声音。
+        val offline = OfflineFallbackVoiceResolver.pick(
+            preferredPoolLabel = character.poolLabel,
+            failedVoiceIds = failedVoiceIds,
+            currentVoiceId = character.voiceId,
+        ) ?: return null
+        if (persist) {
+            val now = System.currentTimeMillis()
+            val updated = character.copy(voiceId = offline.id, updatedAt = now)
+            appDb.castCharacterDao.update(updated)
+            syncBinding(updated, force = true)
+        }
+        return offline
     }
 
     /**
@@ -99,6 +136,11 @@ object CastVoicePicker {
                 return entity.toDomain()
             }
         }
+        OfflineFallbackVoiceResolver.candidates(
+            preferredPoolLabel = "",
+            failedVoiceIds = failedVoiceIds,
+            currentVoiceId = currentVoiceId,
+        ).firstOrNull()?.let { return it }
         val allVoices = appDb.readAloudVoiceDao.getVoices()
             .filter {
                 it.enabled && it.available && !it.excluded &&

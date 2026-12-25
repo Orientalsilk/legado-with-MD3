@@ -27,9 +27,18 @@ internal class CloudTtsProviderRegistry(
         AlibabaCloudTtsProvider(),
         AwsPollyCloudTtsProvider(),
         VolcengineCloudTtsProvider(),
+        OpenAiCompatCloudTtsProvider(),
+        FishAudioCloudTtsProvider(),
+        ZhipuCloudTtsProvider(),
+        VolcTranslateOnlineCloudTtsProvider(),
+        XfPeiyinOnlineCloudTtsProvider(),
+        EdgeFreeOnlineCloudTtsProvider(),
+        BdoOnlineCloudTtsProvider(),
     ),
+    private val limiter: CloudTtsConcurrencyLimiter = CloudTtsConcurrencyLimiter(),
 ) {
     private val providersByType = providers.associateBy(CloudTtsProvider::type)
+        .mapValues { (_, provider) -> ResilientCloudTtsProvider(provider, limiter) }
 
     fun get(type: CloudTtsProviderType): CloudTtsProvider =
         providersByType[type] ?: error("不支持的云 TTS 引擎：${type.storageValue}")

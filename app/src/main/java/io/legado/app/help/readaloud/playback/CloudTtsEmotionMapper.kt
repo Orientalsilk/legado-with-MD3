@@ -11,6 +11,7 @@ object CloudTtsEmotionMapper {
         if (emotion == SpeechEmotion.Neutral) return CloudTtsEmotionControl()
         return when (provider) {
             CloudTtsProviderType.OpenAiSpeech,
+            CloudTtsProviderType.OpenAiCompat,
             CloudTtsProviderType.GeminiTts -> CloudTtsEmotionControl(
                 instruction = emotion.toNaturalLanguageInstruction(),
             )
@@ -23,6 +24,12 @@ object CloudTtsEmotionMapper {
             CloudTtsProviderType.Volcengine -> CloudTtsEmotionControl(
                 style = emotion.toVolcengine(),
             )
+            CloudTtsProviderType.FishAudio,
+            CloudTtsProviderType.Zhipu,
+            CloudTtsProviderType.VolcTranslate,
+            CloudTtsProviderType.XfPeiyin,
+            CloudTtsProviderType.EdgeFree,
+            CloudTtsProviderType.BdoOnline -> CloudTtsEmotionControl()
         }
     }
 
