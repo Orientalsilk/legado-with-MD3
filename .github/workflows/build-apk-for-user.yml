@@ -1,6 +1,9 @@
 name: Build APK for User
 
 on:
+  push:
+    paths:
+      - 'offline-tts.patch.gz.b64'
   workflow_dispatch:
     inputs:
       branch:
@@ -22,9 +25,16 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.inputs.branch }}
+          ref: ${{ github.event.inputs.branch || github.ref_name }}
           fetch-depth: 0
           submodules: true
+
+      - name: Apply offline TTS source patch
+        run: |
+          if [ -f offline-tts.patch.gz.b64 ]; then
+            base64 -d offline-tts.patch.gz.b64 | gzip -d > /tmp/offline-tts.patch
+            git apply --whitespace=nowarn /tmp/offline-tts.patch
+          fi
 
       - name: Set up JDK 21
         uses: actions/setup-java@v5
@@ -37,6 +47,11 @@ jobs:
 
       - name: Prepare pinned UI forks
         uses: ./.github/actions/prepare-ui-forks
+
+      - name: Fetch bundled offline TTS assets
+        run: |
+          chmod +x scripts/fetch-offline-tts.sh
+          bash scripts/fetch-offline-tts.sh
 
       - name: Clear 18PlusList.txt
         run: |
@@ -67,6 +82,17 @@ jobs:
           if [ "$APK_COUNT" -ne 1 ]; then
             echo "预期生成 1 个 universal APK，实际生成 $APK_COUNT 个！"
             exit 1
+          fi
+
+      - name: Commit applied offline TTS source
+        if: github.event_name == 'push'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "feat(readaloud): apply bundled offline TTS source"
+            git push
           fi
 
       - name: Rename APK Files
