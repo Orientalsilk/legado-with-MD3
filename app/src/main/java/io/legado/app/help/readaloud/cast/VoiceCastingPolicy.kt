@@ -3,8 +3,10 @@ package io.legado.app.help.readaloud.cast
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.CastCharacter
 import io.legado.app.data.entities.ReadAloudVoiceEntity
+import io.legado.app.domain.model.readaloud.CloudTtsProviderType
 import io.legado.app.domain.model.readaloud.ReadAloudVoice
 import io.legado.app.data.repository.toDomain
+import io.legado.app.help.readaloud.playback.LocalOfflineTtsEngine
 
 /**
  * 从 MultiTTS VoiceCastingPolicy 收敛出的通用选音策略：
@@ -61,27 +63,57 @@ object VoiceCastingPolicy {
  */
 object OfflineFallbackVoiceResolver {
 
-    fun isOfflineVoice(entity: ReadAloudVoiceEntity): Boolean =
-        entity.engineType == ReadAloudVoice.ENGINE_SYSTEM &&
-            entity.enabled && entity.available && !entity.excluded
+    suspend fun isOfflineVoice(entity: ReadAloudVoiceEntity): Boolean {
+        if (!entity.enabled || !entity.available || entity.excluded) return false
+        if (entity.engineType == ReadAloudVoice.ENGINE_SYSTEM) return true
+        if (entity.engineType != ReadAloudVoice.ENGINE_CLOUD) return false
+        val engine = runCatching { appDb.cloudTtsEngineDao.get(entity.engineId) }.getOrNull()
+        return engine?.enabled == true &&
+            engine.provider == CloudTtsProviderType.LocalOffline.storageValue
+    }
 
     suspend fun candidates(
         preferredPoolLabel: String,
         failedVoiceIds: Set<String>,
         currentVoiceId: String,
     ): List<ReadAloudVoice> {
-        val all = appDb.readAloudVoiceDao.getEnabledVoices()
-            .filter(::isOfflineVoice)
+        val entities = appDb.readAloudVoiceDao.getEnabledVoices()
+            .filter { it.enabled && it.available && !it.excluded }
+        val localEngineIds = runCatching {
+            appDb.cloudTtsEngineDao.getAll()
+                .filter { it.enabled && it.provider == CloudTtsProviderType.LocalOffline.storageValue }
+                .mapTo(mutableSetOf()) { it.id }
+        }.getOrDefault(emptySet())
+        val local = entities
+            .filter { it.engineType == ReadAloudVoice.ENGINE_CLOUD && it.engineId in localEngineIds }
             .map { it.toDomain() }
             .filter { it.id !in failedVoiceIds && it.id != currentVoiceId }
-        if (all.isEmpty()) return emptyList()
+        val system = entities
+            .filter { it.engineType == ReadAloudVoice.ENGINE_SYSTEM }
+            .map { it.toDomain() }
+            .filter { it.id !in failedVoiceIds && it.id != currentVoiceId }
+        if (local.isEmpty() && system.isEmpty()) return emptyList()
         val poolMap = runCatching { VoicePoolStore.voicePoolMap() }.getOrDefault(emptyMap())
-        val preferred = if (preferredPoolLabel.isBlank()) {
-            emptyList()
-        } else {
-            all.filter { voice -> poolMap[voice.id]?.contains(preferredPoolLabel) == true }
+        val preferredGender = when {
+            preferredPoolLabel.contains("女") -> "female"
+            preferredPoolLabel.contains("男") -> "male"
+            else -> ""
         }
-        return (preferred + all.filterNot { it in preferred }).distinctBy { it.id }
+        fun ordered(voices: List<ReadAloudVoice>): List<ReadAloudVoice> {
+            val byPool = if (preferredPoolLabel.isBlank()) {
+                emptyList()
+            } else {
+                voices.filter { voice -> poolMap[voice.id]?.contains(preferredPoolLabel) == true }
+            }
+            val byGender = if (preferredGender.isEmpty()) {
+                emptyList()
+            } else {
+                voices.filter { LocalOfflineTtsEngine.genderOfVoiceId(it.speakerId) == preferredGender }
+            }
+            return (byPool + byGender + voices).distinctBy { it.id }
+        }
+        // 本机神经离线引擎优先于系统 TTS；系统 TTS 作为最后兜底。
+        return (ordered(local) + ordered(system)).distinctBy { it.id }
     }
 
     suspend fun pick(

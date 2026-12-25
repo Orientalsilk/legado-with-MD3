@@ -62,6 +62,7 @@ import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.help.http.Cronet
 import io.legado.app.help.http.ObsoleteUrlFactory
 import io.legado.app.help.http.okHttpClient
+import io.legado.app.help.readaloud.playback.LocalOfflineTtsBootstrap
 import io.legado.app.help.rhino.NativeBaseSource
 import io.legado.app.help.source.SourceHelp
 import io.legado.app.help.storage.Backup
@@ -189,6 +190,9 @@ class App : Application(), SingletonImageLoader.Factory {
         // 并发、先后不确定；现在 DefaultData 自己判断是否有待迁移项，不再依赖
         // LocalConfig.versionCode，这里只做只读判断，数据导入仍在内部异步执行。
         DefaultData.upVersion()
+        Coroutine.async {
+            LocalOfflineTtsBootstrap.ensureRegistered(this@App)
+        }
         Coroutine.async {
             get<BackupSettingsGateway>().settings
                 .map {

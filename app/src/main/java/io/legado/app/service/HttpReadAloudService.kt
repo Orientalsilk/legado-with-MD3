@@ -45,6 +45,7 @@ import io.legado.app.data.entities.HttpTTS
 import io.legado.app.data.entities.VoiceEffectPreset
 import io.legado.app.data.repository.HttpTtsRepository
 import io.legado.app.domain.gateway.CloudTtsEngineGateway
+import io.legado.app.domain.model.readaloud.CloudTtsProviderType
 import io.legado.app.domain.gateway.ReadAloudSettingsGateway
 import io.legado.app.domain.model.readaloud.ReadAloudPlaybackCursor
 import io.legado.app.domain.model.readaloud.ReadAloudPlaybackQueue
@@ -1998,7 +1999,12 @@ class HttpReadAloudService : BaseReadAloudService(),
 
     private suspend fun isReplaceableCloudVoice(voice: ReadAloudVoice): Boolean {
         return when (voice.engineType) {
-            ReadAloudVoice.ENGINE_CLOUD, ReadAloudVoice.ENGINE_HTTP -> true
+            ReadAloudVoice.ENGINE_CLOUD -> {
+                // 本机离线引擎失败时不应把它当成云端音色去“恢复/替换”，直接按离线兜底链走。
+                val engine = runCatching { appDb.cloudTtsEngineDao.get(voice.engineId) }.getOrNull()
+                engine?.provider != CloudTtsProviderType.LocalOffline.storageValue
+            }
+            ReadAloudVoice.ENGINE_HTTP -> true
             ReadAloudVoice.ENGINE_SYSTEM -> systemTtsFileSynthesizer.isNetworkVoice(
                 voice.engineId,
                 voice.speakerId,

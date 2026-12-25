@@ -29,7 +29,8 @@ object CloudTtsEmotionMapper {
             CloudTtsProviderType.VolcTranslate,
             CloudTtsProviderType.XfPeiyin,
             CloudTtsProviderType.EdgeFree,
-            CloudTtsProviderType.BdoOnline -> CloudTtsEmotionControl()
+            CloudTtsProviderType.BdoOnline,
+            CloudTtsProviderType.LocalOffline -> CloudTtsEmotionControl()
         }
     }
 

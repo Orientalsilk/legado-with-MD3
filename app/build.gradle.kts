@@ -170,6 +170,11 @@ android {
         resources.excludes.add("META-INF/*")
     }
 
+    // sherpa-onnx 的原生层会直接按 asset 路径读取模型，onnx 不压缩可避免首次加载时整包解压。
+    androidResources {
+        noCompress += "onnx"
+    }
+
     sourceSets {
         getByName("androidTest").assets.directories.add("$projectDir/schemas")
     }
@@ -261,6 +266,8 @@ dependencies {
     implementation(project(":modules:rhino"))
     implementation(libs.okhttp)
     implementation(fileTree(mapOf("dir" to "cronetlib", "include" to listOf("*.jar", "*.aar"))))
+    // 内置离线 TTS：sherpa-onnx Android AAR（已裁掉 x86/x86_64，仅保留 arm64-v8a/armeabi-v7a）。
+    implementation(files("libs/sherpa-onnx-2.0.4.aar"))
     implementation(libs.protobuf.javalite)
     implementation(libs.glide.glide)
     implementation(libs.glide.okhttp)

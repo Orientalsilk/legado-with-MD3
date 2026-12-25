@@ -30,7 +30,8 @@ enum class CloudTtsProviderType(val storageValue: String) {
     VolcTranslate("volc_translate"),
     XfPeiyin("xfpeiyin"),
     EdgeFree("edge_free"),
-    BdoOnline("bdotts");
+    BdoOnline("bdotts"),
+    LocalOffline("local_offline");
 
     companion object {
         fun fromStorage(value: String): CloudTtsProviderType =
@@ -183,6 +184,15 @@ val CloudTtsProviderType.profile: CloudTtsProviderProfile
             apiKeyLabel = "无需 API Key",
             modelLabel = "说明",
             audioFormats = listOf("wav"),
+            requiresApiKey = false,
+        )
+        CloudTtsProviderType.LocalOffline -> CloudTtsProviderProfile(
+            displayName = "内置离线引擎（本机）",
+            defaultModel = "vits-icefall-zh-aishell3",
+            apiKeyLabel = "无需 API Key",
+            modelLabel = "模型",
+            audioFormats = listOf("wav"),
+            voiceCatalogType = CloudTtsVoiceCatalogType.BuiltIn,
             requiresApiKey = false,
         )
     }

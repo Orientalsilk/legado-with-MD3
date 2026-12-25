@@ -30,3 +30,7 @@ replay_pid*.log
 
 # 本地测试书源，不入库
 /resource/
+
+# 内置离线 TTS 的大二进制：由 scripts/fetch-offline-tts.sh 拉取，不入库
+/app/libs/*.aar
+/app/src/main/assets/offline_tts/

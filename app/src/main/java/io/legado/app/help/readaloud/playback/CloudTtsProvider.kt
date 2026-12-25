@@ -34,6 +34,7 @@ internal class CloudTtsProviderRegistry(
         XfPeiyinOnlineCloudTtsProvider(),
         EdgeFreeOnlineCloudTtsProvider(),
         BdoOnlineCloudTtsProvider(),
+        LocalOfflineCloudTtsProvider(),
     ),
     private val limiter: CloudTtsConcurrencyLimiter = CloudTtsConcurrencyLimiter(),
 ) {
