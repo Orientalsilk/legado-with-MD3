@@ -1,5 +1,6 @@
 package io.legado.app.ui.book.manga
 
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
@@ -306,6 +307,11 @@ fun MangaReaderScreen(
         LocalMangaBackgroundColors provides automaticBackgrounds,
     ) {
         val menuBackdrop = rememberLayerBackdrop()
+        // 液态玻璃未开启时不录制背景层：layerBackdrop 会持续把整页漫画内容录进离屏层，
+        // 仅在设置里确实开了菜单液态玻璃（且系统支持 RenderEffect）时才需要。
+        val useMenuBackdrop = (state.settings.menuTopBarLiquidGlass ||
+                state.settings.menuBottomBarLiquidGlass) &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
         Box(
             modifier = modifier
                 .fillMaxSize()
@@ -323,7 +329,13 @@ fun MangaReaderScreen(
                             Modifier
                         }
                     )
-                    .layerBackdrop(menuBackdrop)
+                    .then(
+                        if (useMenuBackdrop) {
+                            Modifier.layerBackdrop(menuBackdrop)
+                        } else {
+                            Modifier
+                        }
+                    )
                     .background(readerBackground)
                     .nestedScroll(chapterBoundaryScroll)
             ) {
@@ -349,7 +361,7 @@ fun MangaReaderScreen(
                 state = state,
                 onIntent = onIntent,
                 onOpenTranslation = onOpenTranslation,
-                backdrop = menuBackdrop,
+                backdrop = if (useMenuBackdrop) menuBackdrop else null,
                 hazeState = hazeState,
                 menuSeedColor = when (state.settings.menuColorSource) {
                     1 -> currentPageColor ?: readerBackground
