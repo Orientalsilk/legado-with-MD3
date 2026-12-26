@@ -1017,15 +1017,14 @@ private fun readMenuTopBarButtonLiquidGlassEnabled(
     backdrop: Backdrop?,
     menuConfig: ReadMenuConfig,
 ): Boolean {
-    return menuConfig.readMenuTopBarLiquidGlassButtons &&
-            readerMenuLiquidGlassAvailable(backdrop)
+    return false
 }
 
 private fun readMenuTopBarHazeEnabled(
     hazeState: HazeState?,
     menuConfig: ReadMenuConfig,
 ): Boolean {
-    return hazeState != null && menuConfig.readMenuTopBarBlurMode == ReadMenuBlurMode.Haze
+    return false
 }
 
 @Composable

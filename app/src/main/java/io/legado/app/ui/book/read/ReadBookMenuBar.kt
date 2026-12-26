@@ -386,7 +386,7 @@ private fun ReadBookMenuSurface(
     // + 两根滑块 + 底部五个动作），沿用官方那 64% 的高度装不下，只能上下滑才看全，
     // 所以只给这一路抬高上限，其它路由的观感保持不变。
     val maxHeight = with(density) {
-        val fraction = if (route == ReadBookMenuRoute.ReadAloud) 0.92f else 0.64f
+        val fraction = if (route == ReadBookMenuRoute.ReadAloud) 0.80f else 0.58f
         windowSize.height.toDp() * fraction
     }
     val screenWidth = with(density) { windowSize.width.toDp() }
@@ -975,8 +975,8 @@ private fun readMenuBottomBarButtonLiquidGlassEnabled(
     backdrop: Backdrop?,
     menuConfig: ReadMenuConfig,
 ): Boolean {
-    return menuConfig.readMenuBottomBarLiquidGlassButtons &&
-            readerMenuLiquidGlassAvailable(backdrop)
+    // 阅读菜单统一为实色表面，避免旧配置重新启用玻璃按钮。
+    return false
 }
 
 private fun readMenuBottomBarEffectiveBlurMode(
@@ -996,12 +996,7 @@ private fun readMenuBottomBarLiquidGlassEnabled(
     menuConfig: ReadMenuConfig,
     isFloating: Boolean,
 ): Boolean {
-    return isFloating &&
-            readMenuBottomBarEffectiveBlurMode(
-                menuConfig,
-                isFloating
-            ) == ReadMenuBlurMode.LiquidGlass &&
-            readerMenuLiquidGlassAvailable(backdrop)
+    return false
 }
 
 private fun readMenuBottomBarHazeEnabled(
@@ -1009,8 +1004,7 @@ private fun readMenuBottomBarHazeEnabled(
     menuConfig: ReadMenuConfig,
     isFloating: Boolean,
 ): Boolean {
-    return hazeState != null &&
-            readMenuBottomBarEffectiveBlurMode(menuConfig, isFloating) == ReadMenuBlurMode.Haze
+    return false
 }
 
 @Composable

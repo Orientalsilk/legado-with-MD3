@@ -37,17 +37,8 @@ val CompactCardCornerRadius: Dp = 12.dp
 @Composable
 @ReadOnlyComposable
 fun resolveBaseCardShape(cornerRadius: Dp = MiuixCardDefaults.CornerRadius): Shape {
-    val themeSettings = LocalAppUiConfiguration.current.theme
-    val resolvedCornerRadius = if (themeSettings.overrideBaseCardCornerRadius) {
-        themeSettings.baseCardCornerRadius.dp
-    } else {
-        cornerRadius
-    }
-    return if (LegadoTheme.composeEngine == ComposeEngine.Mochi) {
-        MochiRoundedRectangle(resolvedCornerRadius)
-    } else {
-        RoundedCornerShape(resolvedCornerRadius)
-    }
+    // 统一使用固定圆角尺度，旧配置里的“覆盖卡片圆角”不再生效。
+    return RoundedCornerShape(cornerRadius)
 }
 
 @Composable
@@ -99,26 +90,13 @@ private fun BaseCard(
     useItemBackground: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val resolvedContainerColor = (containerColor ?: LegadoTheme.colorScheme.surfaceContainer)
+    val resolvedContainerColor = (containerColor ?: LegadoTheme.colorScheme.surfaceContainerLow)
         .let { it.copy(alpha = it.alpha * alpha) }
-    val themeSettings = LocalAppUiConfiguration.current.theme
     val isTransparent = containerColor == Color.Transparent
     val resolvedShape = resolveBaseCardShape(cornerRadius)
-    val resolvedBorder = if (themeSettings.overrideBaseCardBorder) {
-        val configuredColor = if (LegadoTheme.isDark) {
-            themeSettings.baseCardBorderColorNight
-        } else {
-            themeSettings.baseCardBorderColor
-        }
-        BorderStroke(
-            themeSettings.baseCardBorderWidth.dp + forcedBorderWidthExtra,
-            // 调用方点名要的颜色优先（"正在使用"的主色框不能被全局色吃掉）
-            forcedBorderColor
-                ?: configuredColor.takeIf { it != 0 }?.let(::Color)
-                ?: LegadoTheme.colorScheme.outlineVariant
-        )
-    } else {
-        border
+    // 统一走调用方边框；旧主题的全局描边覆盖不再影响卡片外观。
+    val resolvedBorder = border ?: forcedBorderColor?.let { color ->
+        BorderStroke((1.dp + forcedBorderWidthExtra), color)
     }
     val clickableModifier = if (onClick != null || onLongClick != null) {
         modifier

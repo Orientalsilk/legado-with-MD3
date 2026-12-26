@@ -84,8 +84,7 @@ internal fun FloatingIconRow(
                     state.menuConfig.titleBarCustomIcons[iconDef.id]
                 }
                 val isCustom = !customPath.isNullOrBlank()
-                val glassEnabled = !isCustom && state.menuConfig.readMenuFloatingIconLiquidGlass &&
-                        readerMenuLiquidGlassAvailable(backdrop)
+                val glassEnabled = false
                 var expandedMenu by remember { mutableStateOf(false) }
                 Box {
                     ReadMenuGlassButtonSurface(

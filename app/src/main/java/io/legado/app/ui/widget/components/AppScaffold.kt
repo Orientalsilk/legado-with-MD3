@@ -96,7 +96,18 @@ fun AppScaffold(
 ) {
     val isDark = LegadoTheme.isDark
     val configuration = LocalAppUiConfiguration.current
-    val themeSettings = configuration.theme
+    val rawTheme = configuration.theme
+    // 主题精简后应用 UI 固定为实色表面：旧配置中的模糊、液态玻璃、背景图不再生效。
+    val themeSettings = rawTheme.copy(
+        enableBlur = false,
+        enableProgressiveBlur = false,
+        topBarButtonStyle = "plain",
+        mochiTopBarLiquidGlass = false,
+        mochiScrollEdgeBlurEnabled = false,
+        useHyperOs4Components = false,
+        backgroundImageLight = null,
+        backgroundImageDark = null,
+    )
     val hasImageBg = themeSettings.hasBackgroundImage(isDark)
     val composeEngine = LegadoTheme.composeEngine
     val hasBars = topBar != null || bottomBar != null

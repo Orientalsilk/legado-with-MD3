@@ -63,14 +63,11 @@ fun ReadBookFloatingActionBar(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                if (readAloudDetached) {
-                    ReadAloudDetachedCapsule(onIntent = onIntent)
-                }
-                if (anchorVisible) {
-                    ReadingAnchorCapsule(onIntent = onIntent)
-                }
-                if (reminder != null) {
-                    ThemeReminderCapsule(reminder = reminder, onIntent = onIntent)
+                // 同一时间只展示一个优先级最高的提示，避免底部堆叠多个胶囊遮挡正文。
+                when {
+                    readAloudDetached -> ReadAloudDetachedCapsule(onIntent = onIntent)
+                    reminder != null -> ThemeReminderCapsule(reminder = reminder, onIntent = onIntent)
+                    anchorVisible -> ReadingAnchorCapsule(onIntent = onIntent)
                 }
             }
         }
