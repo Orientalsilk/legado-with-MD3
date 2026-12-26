@@ -13,6 +13,8 @@ import io.legado.app.help.readaloud.playback.CloudTtsAudioSynthesizer
 import io.legado.app.help.readaloud.playback.SystemTtsFileSynthesizer
 import io.legado.app.ui.config.readConfig.ReadConfig
 import io.legado.app.utils.GSON
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import org.koin.core.context.GlobalContext
 import java.io.File
 
@@ -39,14 +41,20 @@ object VoiceAudition {
                 val config = runCatching {
                     GSON.fromJson(voice.traitsJson, SystemTtsVoiceConfig::class.java)
                 }.getOrNull() ?: SystemTtsVoiceConfig()
-                SystemTtsFileSynthesizer(context).synthesize(
-                    engine = voice.engineId,
-                    voiceName = voice.speakerId,
-                    text = text,
-                    output = output,
-                    speechRate = config.speechRate ?: globalSpeechRate(),
-                    pitch = config.pitch ?: 1f,
-                )
+                val synthesizer = SystemTtsFileSynthesizer(context)
+                try {
+                    synthesizer.synthesize(
+                        engine = voice.engineId,
+                        voiceName = voice.speakerId,
+                        text = text,
+                        output = output,
+                        speechRate = config.speechRate ?: globalSpeechRate(),
+                        pitch = config.pitch ?: 1f,
+                    )
+                } finally {
+                    // 即使试听协程被取消，也要把 TextToSpeech 服务连接关掉。
+                    withContext(NonCancellable) { synthesizer.close() }
+                }
             }
 
             ReadAloudVoice.ENGINE_HTTP ->

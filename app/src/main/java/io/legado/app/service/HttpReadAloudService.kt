@@ -849,7 +849,7 @@ class HttpReadAloudService : BaseReadAloudService(),
     }
 
     /**
-     * 预合成那份分派不认系统引擎（系统音色是直读的），下载必须认，否则用系统音色的书一句都下不来。
+     * 系统音色统一落到缓存文件：章节下载与非流式自动预合成共用这一入口。
      */
     private suspend fun synthesizeCueWithSystemFile(
         routedVoice: ReadAloudVoice,
@@ -1392,19 +1392,23 @@ class HttpReadAloudService : BaseReadAloudService(),
                 semaphore.acquire()
                 try {
                     val routedVoice = voiceForCue(prepared.queue, index, httpTts)
-                    if (routedVoice.engineType == ReadAloudVoice.ENGINE_SYSTEM) {
-                        return@async
-                    }
                     val cue = prepared.queue.cues.getOrNull(index)
                     val sourceKey = sourceKeyForCue(routedVoice, cue, httpTts)
                     val fileName = md5SpeakFileName(
                         content, prepared.chapterTitle, sourceKey = sourceKey,
                     )
-                    if (hasSpeakFile(fileName)) return@async
-
-                    val success = synthesizeSingleCueWithRetry(
-                        routedVoice, cue, content, prepared.chapterTitle, httpTts,
-                    )
+                    // 系统音色（含 MultiTTS）也走落盘缓存；复用章节下载那条已验证的入口，
+                    // 不再像以前那样静默跳过，导致预下载看起来成功但缓存里一句都没有。
+                    val success = if (routedVoice.engineType == ReadAloudVoice.ENGINE_SYSTEM) {
+                        synthesizeCueWithSystemFile(
+                            routedVoice, cue, content, prepared.chapterTitle, httpTts, fileName,
+                        )
+                    } else {
+                        if (hasSpeakFile(fileName)) return@async
+                        synthesizeSingleCueWithRetry(
+                            routedVoice, cue, content, prepared.chapterTitle, httpTts,
+                        )
+                    }
                     if (!success) {
                         createSilentSoundIfMissing(fileName)
                         failedCount.incrementAndGet()
@@ -1937,8 +1941,10 @@ class HttpReadAloudService : BaseReadAloudService(),
                 // 系统音色经 MultiTTS 从属协议时，角色名/角色类型/情绪/人物设定都会改变
                 // 最终音频；全部进缓存键，避免只换角色却命中上一句的旧文件。
                 val performance = cue?.characterPerformance
-                "system:${routedVoice.id}:${routedVoice.revision}:${routedVoice.engineId}:" +
-                        "${routedVoice.speakerId}:${routedVoice.traitsJson.hashCode()}:" +
+                // 协议字段/语义变化（例如新增 legado.style）必须让旧缓存失效，
+                // 否则升级后仍会命中旧版本合成的音频，新协议要到清缓存才生效。
+                "system:${MultiTtsSlaveProtocol.VERSION}:${routedVoice.id}:${routedVoice.revision}:" +
+                        "${routedVoice.engineId}:${routedVoice.speakerId}:${routedVoice.traitsJson.hashCode()}:" +
                         "$cueEmotion:${cueRoleType.storageValue}:" +
                         "${cue?.characterName.orEmpty()}:" +
                         "${performance?.characterId.orEmpty()}:" +

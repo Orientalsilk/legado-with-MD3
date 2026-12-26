@@ -41,6 +41,7 @@ class SystemTtsFileSynthesizer(
     private var tts: TextToSpeech? = null
     private var activeEngine = ""
     private var voiceCatalog: Set<Voice>? = null
+    private var voiceIsDefault = true
 
     suspend fun isNetworkVoice(engine: String, voiceName: String): Boolean = mutex.withLock {
         if (voiceName.isBlank()) return@withLock false
@@ -83,6 +84,19 @@ class SystemTtsFileSynthesizer(
                     close()
                     return@withLock fail(engine, voiceName, "引擎拒绝切到这个音色")
                 }
+                voiceIsDefault = false
+            } else if (!voiceIsDefault) {
+                // 引擎在相邻句子之间复用；前一句用过命名音色后，这里必须显式恢复默认，
+                // 否则旁白会继续沿用上一个角色的音色。
+                if (instance.setVoice(null) == TextToSpeech.ERROR) {
+                    if (attempt == 1) {
+                        close()
+                        continue
+                    }
+                    close()
+                    return@withLock fail(engine, voiceName, "引擎拒绝恢复默认音色")
+                }
+                voiceIsDefault = true
             }
             output.parentFile?.mkdirs()
             if (output.exists()) output.delete()
@@ -169,16 +183,19 @@ class SystemTtsFileSynthesizer(
         }
         var isSilentPcm = false
         var silentDataBytes = 0L
-        runCatching {
+        var malformedReason: String? = null
+        try {
             RandomAccessFile(file, "rw").use { raf ->
                 val riff = ByteArray(12)
                 raf.readFully(riff)
-                if (riff[0] != 'R'.code.toByte() || riff[1] != 'I'.code.toByte() ||
-                    riff[2] != 'F'.code.toByte() || riff[3] != 'F'.code.toByte() ||
-                    riff[8] != 'W'.code.toByte() || riff[9] != 'A'.code.toByte() ||
-                    riff[10] != 'V'.code.toByte() || riff[11] != 'E'.code.toByte()
-                ) return@runCatching
+                val isRiffWave = riff[0] == 'R'.code.toByte() && riff[1] == 'I'.code.toByte() &&
+                    riff[2] == 'F'.code.toByte() && riff[3] == 'F'.code.toByte() &&
+                    riff[8] == 'W'.code.toByte() && riff[9] == 'A'.code.toByte() &&
+                    riff[10] == 'V'.code.toByte() && riff[11] == 'E'.code.toByte()
+                // 非 RIFF/WAVE 输出交给播放器按真实格式处理，这里只校验 WAV。
+                if (!isRiffWave) return@use
 
+                var sawFmt = false
                 var audioFormat = 0
                 var channels = 0
                 var sampleRate = 0
@@ -194,9 +211,16 @@ class SystemTtsFileSynthesizer(
                     val chunkId = String(chunkHeader, 0, 4, Charsets.US_ASCII)
                     val chunkSize = bb.getInt(4).toLong() and 0xFFFFFFFFL
                     val payloadPos = raf.filePointer
-                    if (payloadPos + chunkSize > fileLen) break
+                    if (payloadPos + chunkSize > fileLen) {
+                        malformedReason = "WAV chunk $chunkId 超出文件长度（${chunkSize} > ${fileLen - payloadPos}）"
+                        return@use
+                    }
                     when (chunkId) {
-                        "fmt " -> if (chunkSize >= 16) {
+                        "fmt " -> {
+                            if (chunkSize < 16) {
+                                malformedReason = "WAV fmt chunk 长度异常（$chunkSize）"
+                                return@use
+                            }
                             val fmt = ByteArray(16)
                             raf.readFully(fmt)
                             val fbb = ByteBuffer.wrap(fmt).order(ByteOrder.LITTLE_ENDIAN)
@@ -204,6 +228,7 @@ class SystemTtsFileSynthesizer(
                             channels = fbb.getShort(2).toInt() and 0xFFFF
                             sampleRate = fbb.getInt(4)
                             bitsPerSample = fbb.getShort(14).toInt() and 0xFFFF
+                            sawFmt = true
                         }
                         "data" -> {
                             dataOffset = payloadPos
@@ -212,25 +237,32 @@ class SystemTtsFileSynthesizer(
                         }
                     }
                     val nextPos = payloadPos + chunkSize + (chunkSize and 1L)
-                    if (nextPos <= payloadPos || nextPos > fileLen) break
+                    if (nextPos <= payloadPos || nextPos > fileLen) {
+                        malformedReason = "WAV chunk 偏移异常：$chunkId"
+                        return@use
+                    }
                     raf.seek(nextPos)
                 }
 
-                if (dataOffset >= 0L && dataSize == 0L) {
+                if (!sawFmt || dataOffset < 0L) {
+                    malformedReason = "WAV 缺少 fmt 或 data chunk"
+                    return@use
+                }
+                if (dataSize == 0L) {
                     isSilentPcm = true
                     silentDataBytes = 0L
-                    return@runCatching
+                    return@use
                 }
                 if (audioFormat != 1 || bitsPerSample != 16 || channels !in 1..2 ||
-                    sampleRate !in 8_000..192_000 || dataOffset < 0L
-                ) return@runCatching
+                    sampleRate !in 8_000..192_000
+                ) return@use
 
                 val frameBytes = channels * 2
                 val totalFrames = (dataSize / frameBytes).toInt()
                 if (totalFrames < 4) {
                     isSilentPcm = true
                     silentDataBytes = dataSize
-                    return@runCatching
+                    return@use
                 }
 
                 raf.seek(dataOffset)
@@ -257,7 +289,7 @@ class SystemTtsFileSynthesizer(
                 if (!hasAudio) {
                     isSilentPcm = true
                     silentDataBytes = dataSize
-                    return@runCatching
+                    return@use
                 }
                 val fadeFrames = minOf(((sampleRate * 5L) / 1000L).toInt().coerceAtLeast(1), totalFrames / 2)
                 val fadeBytes = fadeFrames * frameBytes
@@ -295,6 +327,11 @@ class SystemTtsFileSynthesizer(
                 raf.seek(tailOffset)
                 raf.write(tail)
             }
+        } catch (e: Exception) {
+            malformedReason = "WAV 解析失败：${e.javaClass.simpleName} ${e.localizedMessage.orEmpty()}"
+        }
+        if (malformedReason != null) {
+            return fail(engine, voiceName, malformedReason ?: "WAV 损坏")
         }
         if (isSilentPcm) {
             return fail(engine, voiceName, "引擎回调成功但写出全静音 WAV（${silentDataBytes} 字节）")
@@ -315,6 +352,7 @@ class SystemTtsFileSynthesizer(
         tts = null
         activeEngine = ""
         voiceCatalog = null
+        voiceIsDefault = true
     }
 
     private fun catalog(instance: TextToSpeech): Set<Voice> {
@@ -337,6 +375,7 @@ class SystemTtsFileSynthesizer(
                             tts = creating
                             activeEngine = engine
                             voiceCatalog = null
+                            voiceIsDefault = true
                             continuation.resume(creating)
                         } else {
                             creating.shutdown()
