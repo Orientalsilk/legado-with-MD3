@@ -11,14 +11,12 @@ import androidx.compose.ui.text.TextStyle
 import com.kyant.backdrop.Backdrop
 import com.materialkolor.PaletteStyle
 import dev.chrisbanes.haze.HazeState
-import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 
 data class LegadoThemeMode(
     val colorScheme: ColorScheme,
     val isDark: Boolean,
     val seedColor: Color,
     val paletteStyle: PaletteStyle,
-    val themeMode: ColorSchemeMode,
     val useDynamicColor: Boolean,
     val composeEngine: ComposeEngine,
 )
@@ -128,7 +126,6 @@ val LocalLegadoThemeColors = staticCompositionLocalOf {
         isDark = false,
         seedColor = Color.Unspecified,
         paletteStyle = PaletteStyle.TonalSpot,
-        themeMode = ColorSchemeMode.System,
         useDynamicColor = true,
         composeEngine = ComposeEngine.Material
     )
@@ -160,11 +157,6 @@ object LegadoTheme {
         @Composable
         @ReadOnlyComposable
         get() = LocalLegadoThemeColors.current.paletteStyle
-
-    val themeMode: ColorSchemeMode
-        @Composable
-        @ReadOnlyComposable
-        get() = LocalLegadoThemeColors.current.themeMode
 
     val composeEngine: ComposeEngine
         @Composable

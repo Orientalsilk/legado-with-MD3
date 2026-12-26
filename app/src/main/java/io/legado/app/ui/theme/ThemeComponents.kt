@@ -2,11 +2,7 @@ package io.legado.app.ui.theme
 
 import android.content.Context
 import android.net.Uri
-import android.os.Build
 import android.util.LruCache
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
@@ -19,24 +15,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.text.font.FontFamily
-import io.legado.app.domain.model.settings.customColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
-import io.legado.app.ui.widget.components.AppGlassOverlayLayer
-import io.legado.app.ui.widget.components.AppGlassOverlayState
-import io.legado.app.ui.widget.components.LocalAppGlassOverlay
-import top.yukonga.miuix.kmp.theme.ColorSchemeMode
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.theme.ThemeController
-import top.yukonga.miuix.kmp.theme.defaultTextStyles
 import java.io.File
 
 @Composable
@@ -93,208 +78,6 @@ internal fun loadCustomFont(context: Context, fontPath: String): FontFamily? =
         }
         FontFamily(Font(fontFile))
     }.getOrNull()
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-fun MiuixThemeWrapper(
-    themeColors: LegadoThemeMode,
-    customFontFamily: FontFamily?,
-    applyBackground: Boolean = true,
-    content: @Composable () -> Unit
-) {
-    val configuration = LocalAppUiConfiguration.current
-    val themeSettings = configuration.theme
-    val useMiuixMonet = themeSettings.useMiuixMonet
-    val paletteStyleValue = themeSettings.paletteStyle
-    val materialVersion = themeSettings.materialVersion
-    val darkTheme = themeColors.isDark
-
-    // AppTheme has already resolved system mode to an explicit light/dark value.
-    // Do not pass System/MonetSystem to Miuix here: MainActivity handles uiMode
-    // changes without recreation, so Miuix must not read a second, stale system mode.
-    // Miuix only applies keyColor in Monet modes. Keep its built-in Light/Dark
-    // palette until the user explicitly enables useMiuixMonet.
-    val miuixColorSchemeMode = remember(darkTheme, useMiuixMonet) {
-        when {
-            useMiuixMonet && darkTheme -> ColorSchemeMode.MonetDark
-            useMiuixMonet -> ColorSchemeMode.MonetLight
-            darkTheme -> ColorSchemeMode.Dark
-            else -> ColorSchemeMode.Light
-        }
-    }
-    val miuixPaletteStyle = remember(paletteStyleValue) {
-        ThemeResolver.resolveMiuixPaletteStyle(paletteStyleValue)
-    }
-    val miuixColorSpec = remember(materialVersion, paletteStyleValue) {
-        ThemeResolver.resolveMiuixColorSpec(materialVersion, paletteStyleValue)
-    }
-
-    val keyColor = themeColors.seedColor
-
-    val controller = remember(
-        miuixColorSchemeMode,
-        useMiuixMonet,
-        keyColor,
-        miuixPaletteStyle,
-        miuixColorSpec,
-        darkTheme
-    ) {
-        if (useMiuixMonet) {
-            ThemeController(
-                colorSchemeMode = miuixColorSchemeMode,
-                keyColor = keyColor,
-                paletteStyle = miuixPaletteStyle,
-                colorSpec = miuixColorSpec,
-                isDark = darkTheme
-            )
-        } else {
-            ThemeController(
-                colorSchemeMode = miuixColorSchemeMode,
-                isDark = darkTheme
-            )
-        }
-    }
-
-    val miuixTextStyles = remember(customFontFamily) {
-        defaultTextStyles()
-            .withFont(customFontFamily)
-            .withMaterialLineHeights()
-    }
-
-    MiuixTheme(
-        controller = controller,
-        textStyles = miuixTextStyles,
-    ) {
-        val miuixStyles = MiuixTheme.textStyles
-        val legadoTypography = remember(miuixStyles, customFontFamily) {
-            miuixStylesToM3Typography(miuixStyles)
-                .toLegadoTypography()
-                .withFont(customFontFamily)
-        }
-
-        val miuixColorScheme = MiuixTheme.colorScheme
-        val customColors = themeSettings.customColors(darkTheme)
-        val isDeepPersonalizationActive =
-            themeSettings.appTheme == "12" && themeSettings.enableDeepPersonalization
-        // MiuixTheme keeps one Colors instance and updates its state-backed fields in place.
-        // Caching by miuixColorScheme would therefore retain an obsolete LegadoColorScheme
-        // after a light/dark change.
-        val mappedColorScheme = run {
-            val customBgColor = if (isDeepPersonalizationActive && customColors.background != 0) {
-                Color(customColors.background)
-            } else {
-                miuixColorScheme.background
-            }
-            val customFontColor = if (isDeepPersonalizationActive && customColors.primaryText != 0) {
-                Color(customColors.primaryText)
-            } else {
-                miuixColorScheme.onSurface
-            }
-
-            LegadoColorScheme(
-                primary = miuixColorScheme.primary,
-                onPrimary = miuixColorScheme.onPrimary,
-                primaryContainer = miuixColorScheme.primaryContainer,
-                onPrimaryContainer = miuixColorScheme.onPrimaryContainer,
-                inversePrimary = miuixColorScheme.primaryVariant,
-
-                secondary = miuixColorScheme.secondary,
-                onSecondary = miuixColorScheme.onSecondary,
-                secondaryContainer = miuixColorScheme.secondaryContainer,
-                onSecondaryContainer = miuixColorScheme.onSecondaryContainer,
-
-                tertiary = miuixColorScheme.primary,
-                onTertiary = miuixColorScheme.onPrimary,
-                tertiaryContainer = miuixColorScheme.primaryContainer,
-                onTertiaryContainer = miuixColorScheme.primaryVariant,
-
-                background = customBgColor,
-                onBackground = customFontColor,
-
-                surface = miuixColorScheme.surface,
-                onSurface = customFontColor,
-                surfaceVariant = miuixColorScheme.surfaceVariant,
-                onSurfaceVariant = customFontColor,
-                surfaceTint = miuixColorScheme.primary,
-                inverseSurface = miuixColorScheme.onSurface,
-                inverseOnSurface = miuixColorScheme.surface,
-
-                error = miuixColorScheme.error,
-                onError = miuixColorScheme.onError,
-                errorContainer = miuixColorScheme.errorContainer,
-                onErrorContainer = miuixColorScheme.onErrorContainer,
-
-                outline = miuixColorScheme.outline,
-                outlineVariant = miuixColorScheme.secondary.copy(alpha = 0.32f),
-                scrim = miuixColorScheme.windowDimming,
-
-                surfaceBright = miuixColorScheme.surface,
-                surfaceDim = miuixColorScheme.background,
-                surfaceContainer = miuixColorScheme.surfaceContainer,
-                surfaceContainerHigh = miuixColorScheme.surfaceContainerHigh,
-                surfaceContainerHighest = miuixColorScheme.surfaceContainerHighest,
-                surfaceContainerLow = miuixColorScheme.surfaceContainer,
-                surfaceContainerLowest = miuixColorScheme.background,
-
-                primaryFixed = miuixColorScheme.primaryContainer,
-                primaryFixedDim = miuixColorScheme.primary,
-                onPrimaryFixed = miuixColorScheme.onPrimaryContainer,
-                onPrimaryFixedVariant = miuixColorScheme.onPrimary,
-                secondaryFixed = miuixColorScheme.secondaryContainer,
-                secondaryFixedDim = miuixColorScheme.secondary,
-                onSecondaryFixed = miuixColorScheme.onSecondaryContainer,
-                onSecondaryFixedVariant = miuixColorScheme.onSecondary,
-                tertiaryFixed = miuixColorScheme.tertiaryContainer,
-                tertiaryFixedDim = miuixColorScheme.tertiaryContainerVariant,
-                onTertiaryFixed = miuixColorScheme.onTertiaryContainer,
-                onTertiaryFixedVariant = miuixColorScheme.onTertiaryContainer,
-
-                cardContainer = miuixColorScheme.surfaceContainer,
-                onCardContainer = miuixColorScheme.onSurface,
-                onSheetContent = miuixColorScheme.surface.copy(alpha = 0.5f),
-                cardPrimaryContainer = miuixColorScheme.primary.copy(alpha = 0.1f)
-                    .compositeOver(miuixColorScheme.surface),
-                surfaceInput = if (themeSettings.bookInfoInputColor != 0) {
-                    Color(themeSettings.bookInfoInputColor)
-                } else {
-                    Color.Unspecified
-                }
-            )
-        }
-
-        val glassOverlay = if (themeSettings.useHyperOs4Components && applyBackground &&
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-        ) {
-            remember { AppGlassOverlayState() }
-        } else null
-
-        CompositionLocalProvider(
-            LocalLegadoTypography provides legadoTypography,
-            LocalLegadoColorScheme provides mappedColorScheme,
-            LocalHasMiuixPopupHost provides (glassOverlay != null),
-            LocalMiuixBarBackdrop provides glassOverlay?.backdrop,
-            LocalAppGlassOverlay provides glassOverlay,
-        ) {
-            if (glassOverlay != null) {
-                Box(Modifier.fillMaxSize()) {
-                    MiuixScaffold(
-                        modifier = Modifier.fillMaxSize(),
-                        containerColor = Color.Transparent,
-                        contentWindowInsets = WindowInsets(0),
-                    ) {
-                        AppBackground(darkTheme = darkTheme) { content() }
-                    }
-                    // Menus opened inside a native sheet or dialog must draw above that surface.
-                    AppGlassOverlayLayer(glassOverlay)
-                }
-            } else if (applyBackground) {
-                AppBackground(darkTheme = darkTheme) { content() }
-            } else {
-                content()
-            }
-        }
-    }
-}
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

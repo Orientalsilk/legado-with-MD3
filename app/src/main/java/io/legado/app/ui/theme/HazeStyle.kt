@@ -20,7 +20,7 @@ fun Modifier.responsiveHazeEffect(
     val themeSettings = LocalAppUiConfiguration.current.theme
     val enableBlur = themeSettings.enableBlur
     val enableProgressiveBlur = themeSettings.enableProgressiveBlur
-    if (!enableBlur || LegadoTheme.composeEngine != ComposeEngine.Material) return this
+    if (!enableBlur) return this
     val containerColor = GlassDefaults.secondaryColorOr { MaterialTheme.colorScheme.surface }
 
     val style = HazeLegado.custom(
@@ -51,7 +51,7 @@ fun Modifier.responsiveHazeEffectFixedStyle(
     state: HazeState
 ): Modifier {
     val enableBlur = LocalAppUiConfiguration.current.theme.enableBlur
-    if (!enableBlur || LegadoTheme.composeEngine != ComposeEngine.Material) return this
+    if (!enableBlur) return this
     val containerColor = GlassDefaults.secondaryColorOr { MaterialTheme.colorScheme.surface }
 
     val style = HazeLegado.ultraThinPlus(containerColor = containerColor)
@@ -75,7 +75,7 @@ fun Modifier.responsiveHazeEffectFixedStyle(
 @Composable
 fun Modifier.regularHazeEffect(state: HazeState): Modifier {
     val enableBlur = LocalAppUiConfiguration.current.theme.enableBlur
-    if (!enableBlur || LegadoTheme.composeEngine != ComposeEngine.Material) return this
+    if (!enableBlur) return this
     val containerColor = GlassDefaults.secondaryColorOr { MaterialTheme.colorScheme.surface }
 
     return this.hazeBlur(

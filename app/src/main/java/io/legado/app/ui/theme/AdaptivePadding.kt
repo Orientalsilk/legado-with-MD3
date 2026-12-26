@@ -7,21 +7,20 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.legado.app.ui.theme.LegadoTheme.composeEngine
 
 /** Space occupied by a host's bottom overlay, including its remaining system inset. */
 internal val LocalBottomOverlayPadding = compositionLocalOf { 0.dp }
 
 @Composable
 fun Modifier.adaptiveHorizontalPadding(): Modifier {
-    val horizontal = if (composeEngine == ComposeEngine.Miuix) 12.dp else 16.dp
+    val horizontal = 16.dp
     return this.padding(horizontal = horizontal)
 }
 
 @Composable
 fun Modifier.adaptiveHorizontalPaddingTab(): Modifier {
-    val start = if (composeEngine == ComposeEngine.Miuix) 12.dp else 0.dp
-    val end = if (composeEngine == ComposeEngine.Miuix) 12.dp else 16.dp
+    val start = 0.dp
+    val end = 16.dp
     return this.padding(start = start, end = end)
 }
 
@@ -29,19 +28,19 @@ fun Modifier.adaptiveHorizontalPaddingTab(): Modifier {
 fun Modifier.adaptiveHorizontalPadding(
     vertical: Dp,
 ): Modifier {
-    val horizontal = if (composeEngine == ComposeEngine.Miuix) 12.dp else 16.dp
+    val horizontal = 16.dp
     return this.padding(horizontal = horizontal, vertical = vertical)
 }
 
 @Composable
 fun Modifier.adaptiveVerticalPadding(): Modifier {
-    val horizontal = if (composeEngine == ComposeEngine.Miuix) 12.dp else 8.dp
+    val horizontal = 8.dp
     return this.padding(horizontal = horizontal)
 }
 
 @Composable
 fun adaptiveHorizonalPadding(): PaddingValues {
-    val horizontal = if (composeEngine == ComposeEngine.Miuix) 12.dp else 16.dp
+    val horizontal = 16.dp
     return PaddingValues(
         horizontal = horizontal
     )
@@ -52,7 +51,7 @@ fun adaptiveContentPaddingOnlyVertical(
     top: Dp,
     bottom: Dp
 ): PaddingValues {
-    val adjustedTop = if (composeEngine == ComposeEngine.Miuix) top + 8.dp else top
+    val adjustedTop = top
     return PaddingValues(
         top = adjustedTop,
         bottom = bottom,
@@ -66,8 +65,8 @@ fun adaptiveContentPadding(
     top: Dp,
     bottom: Dp
 ): PaddingValues {
-    val horizontal = if (composeEngine == ComposeEngine.Miuix) 12.dp else 16.dp
-    val adjustedTop = if (composeEngine == ComposeEngine.Miuix) top + 12.dp else top + 16.dp
+    val horizontal = 16.dp
+    val adjustedTop = top + 16.dp
     return PaddingValues(
         top = adjustedTop,
         bottom = bottom,
@@ -83,9 +82,8 @@ fun adaptiveContentPadding(
     miuixHorizontal: Dp,
     m3Horizontal: Dp
 ): PaddingValues {
-    val horizontal =
-        if (composeEngine == ComposeEngine.Miuix) miuixHorizontal else m3Horizontal
-    val adjustedTop = if (composeEngine == ComposeEngine.Miuix) top + 12.dp else top + 16.dp
+    val horizontal = m3Horizontal
+    val adjustedTop = top + 16.dp
     return PaddingValues(
         top = adjustedTop,
         bottom = bottom,
@@ -100,7 +98,7 @@ fun adaptiveContentPadding(
     bottom: Dp,
     horizontal: Dp
 ): PaddingValues {
-    val adjustedTop = if (composeEngine == ComposeEngine.Miuix) top + 12.dp else top + 16.dp
+    val adjustedTop = top + 16.dp
     return PaddingValues(
         top = adjustedTop,
         bottom = bottom,
@@ -115,9 +113,8 @@ fun adaptiveContentPaddingBookshelf(
     bottom: Dp,
     horizontal: Dp
 ): PaddingValues {
-    val adjustedTop = if (composeEngine == ComposeEngine.Miuix) top + 12.dp else top + 8.dp
-    val horizontal =
-        if (composeEngine == ComposeEngine.Miuix) 6.dp + horizontal else 4.dp + horizontal
+    val adjustedTop = top + 8.dp
+    val horizontal = 4.dp + horizontal
     return PaddingValues(
         top = adjustedTop,
         bottom = bottom,

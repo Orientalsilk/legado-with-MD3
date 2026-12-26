@@ -18,7 +18,6 @@ import io.legado.app.domain.model.settings.AppUiConfiguration
 import io.legado.app.ui.theme.AppTheme
 import io.legado.app.ui.theme.ThemeResolver
 import io.legado.app.ui.theme.LocalLegadoThemeColors
-import io.legado.app.ui.theme.MiuixThemeWrapper
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -46,11 +45,8 @@ class AiReasoningModeButtonTest {
                 Box(Modifier.width(controlWidth.value.dp)) {
                     AppTheme(AppUiConfiguration(appShell = AppShellSettings(composeEngine = engine))) {
                         val colors = LocalLegadoThemeColors.current.copy(composeEngine = ThemeResolver.resolveComposeEngine(engine))
-                        // Inspection previews always choose Material; explicitly exercise Miuix.
                         CompositionLocalProvider(LocalLegadoThemeColors provides colors) {
-                            if (engine == "miuix") MiuixThemeWrapper(colors, null, applyBackground = false) {
-                                AiReasoningLevelControl(level.value) { level.value = it }
-                            } else AiReasoningLevelControl(level.value) { level.value = it }
+                            AiReasoningLevelControl(level.value) { level.value = it }
                         }
                     }
                 }
@@ -76,9 +72,4 @@ class AiReasoningModeButtonTest {
 
     @Test @Config(qualifiers = "w1001dp-h700dp")
     fun `wide Material dragging reaches all seven levels`() = dragEveryLevel("material", (380..430).toList())
-
-    @Test fun `Miuix dragging reaches all seven levels in both directions`() = dragEveryLevel("miuix")
-
-    @Test @Config(qualifiers = "w1001dp-h700dp")
-    fun `wide Miuix dragging reaches all seven levels`() = dragEveryLevel("miuix", (380..430).toList())
 }

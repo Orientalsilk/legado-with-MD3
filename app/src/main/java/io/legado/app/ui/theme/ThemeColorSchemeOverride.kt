@@ -11,9 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import top.yukonga.miuix.kmp.theme.ColorSchemeMode
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.theme.ThemeController
 
 fun ColorScheme.toLegadoColorScheme(
     customBgColor: Color = background,
@@ -112,40 +109,7 @@ fun ProvideColorSchemeOverride(
             isDark = resolvedIsDark,
         )
     }
-    val composeEngine = overrideThemeMode.composeEngine
-    val miuixColorSchemeMode = remember(overrideThemeMode.themeMode) {
-        overrideThemeMode.themeMode.toMiuixMonetMode()
-    }
-    val miuixPaletteStyle = remember(themeSettings.paletteStyle) {
-        ThemeResolver.resolveMiuixPaletteStyle(themeSettings.paletteStyle)
-    }
-    val miuixColorSpec = remember(themeSettings.materialVersion, themeSettings.paletteStyle) {
-        ThemeResolver.resolveMiuixColorSpec(
-            themeSettings.materialVersion,
-            themeSettings.paletteStyle,
-        )
-    }
-    val miuixController = remember(
-        composeEngine,
-        miuixColorSchemeMode,
-        overrideThemeMode.isDark,
-        seedColor,
-        miuixPaletteStyle,
-        miuixColorSpec
-    ) {
-        when (composeEngine) {
-            ComposeEngine.Oxygen, ComposeEngine.Material, ComposeEngine.Mochi, ComposeEngine.Coui -> null
-            ComposeEngine.Miuix -> ThemeController(
-                colorSchemeMode = miuixColorSchemeMode,
-                keyColor = seedColor,
-                paletteStyle = miuixPaletteStyle,
-                colorSpec = miuixColorSpec,
-                isDark = overrideThemeMode.isDark
-            )
-        }
-    }
-
-    // 记录本次覆盖，供玻璃 sheet / dialog 把色板带进 root popup host 的独立 composition。
+    // 记录本次覆盖，供弹层把色板带进 root popup host 的独立 composition。
     val overrideState = remember(colorScheme, seedColor, resolvedIsDark) {
         ThemeOverrideState(
             seedColor = seedColor,
@@ -158,49 +122,13 @@ fun ProvideColorSchemeOverride(
         LocalLegadoColorScheme provides legadoColorScheme,
         LocalThemeOverride provides overrideState
     ) {
-        when (composeEngine) {
-            ComposeEngine.Miuix -> {
-                MiuixTheme(controller = requireNotNull(miuixController)) {
-                    content()
-                }
-            }
-            ComposeEngine.Mochi -> {
-                MaterialTheme(
-                    colorScheme = colorScheme,
-                    typography = MaterialTheme.typography,
-                    shapes = MaterialTheme.shapes
-                ) {
-                    ProvideMochiTheme(colorScheme, resolvedIsDark, content = content)
-                }
-            }
-            ComposeEngine.Oxygen, ComposeEngine.Material, ComposeEngine.Coui -> {
-                MaterialTheme(
-                    colorScheme = colorScheme,
-                    typography = MaterialTheme.typography,
-                    shapes = MaterialTheme.shapes
-                ) {
-                    if (composeEngine == ComposeEngine.Oxygen) {
-                        ProvideOxygenTheme(colorScheme, resolvedIsDark, content = content)
-                    } else if (composeEngine == ComposeEngine.Coui && ThemeResolver.isCouiSupported()) {
-                        ProvideCouiTheme(resolvedIsDark, content = content)
-                    } else {
-                        content()
-                    }
-                }
-            }
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = MaterialTheme.typography,
+            shapes = MaterialTheme.shapes
+        ) {
+            content()
         }
-    }
-}
-
-private fun ColorSchemeMode.toMiuixMonetMode(): ColorSchemeMode {
-    return when (this) {
-        ColorSchemeMode.Light,
-        ColorSchemeMode.MonetLight -> ColorSchemeMode.MonetLight
-
-        ColorSchemeMode.Dark,
-        ColorSchemeMode.MonetDark -> ColorSchemeMode.MonetDark
-
-        else -> ColorSchemeMode.MonetSystem
     }
 }
 

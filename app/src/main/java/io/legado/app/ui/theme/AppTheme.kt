@@ -15,7 +15,6 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.Density
 import com.materialkolor.PaletteStyle
 import io.legado.app.domain.model.settings.AppUiConfiguration
-import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -49,7 +48,6 @@ private fun AppThemePreview(
         isDark = darkTheme,
         seedColor = Color.Unspecified,
         paletteStyle = PaletteStyle.TonalSpot,
-        themeMode = if (darkTheme) ColorSchemeMode.Dark else ColorSchemeMode.Light,
         useDynamicColor = false,
         composeEngine = ComposeEngine.Material
     )
@@ -89,7 +87,6 @@ private fun AppThemeActual(
             isDark = darkTheme,
             seedColor = colorScheme.primary,
             paletteStyle = PaletteStyle.TonalSpot,
-            themeMode = ColorSchemeMode.System,
             useDynamicColor = false,
             composeEngine = ComposeEngine.Material
         )

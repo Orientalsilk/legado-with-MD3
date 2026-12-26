@@ -43,7 +43,7 @@ class PopupThemeOverrideContractTest {
             )
         }
 
-        val locals = sheet.substringAfter("private fun MiuixSheetLocals(")
+        val locals = sheet.substringAfter("private fun SheetLocals(")
             .substringBefore("enum class MochiSheetLayout")
         val overrideIndex = locals.indexOf("ProvidePopupThemeOverride")
         val contentColorIndex = locals.indexOf("ProvideAppContentColor")
