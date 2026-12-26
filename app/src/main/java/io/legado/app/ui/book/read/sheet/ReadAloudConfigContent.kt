@@ -362,28 +362,31 @@ fun ReadAloudConfigContent(
                         },
                         onValueChange = { onIntent(ReadBookIntent.SetSpeechAnalysisMode(it)) },
                     )
-                    TinyDropdownSettingItem(
-                        title = stringResource(R.string.speech_analysis_reasoning_level),
-                        selectedValue = state.speechAnalysisReasoningLevel,
-                        displayEntries = arrayOf(
-                            stringResource(R.string.ai_thinking_off),
-                            stringResource(R.string.ai_thinking_auto),
-                            stringResource(R.string.ai_reasoning_level_low),
-                            stringResource(R.string.ai_reasoning_level_medium),
-                            stringResource(R.string.ai_reasoning_level_high),
-                            stringResource(R.string.ai_reasoning_level_xhigh),
-                            stringResource(R.string.ai_reasoning_level_max),
-                        ),
-                        entryValues = AiReasoningLevel.entries
-                            .map { it.storageValue }
-                            .toTypedArray(),
-                        description = stringResource(
-                            R.string.speech_analysis_reasoning_level_summary
-                        ),
-                        onValueChange = {
-                            onIntent(ReadBookIntent.SetSpeechAnalysisReasoningLevel(it))
-                        },
-                    )
+                    // 纯规则分析不使用大模型，推理档位没有意义；只在启用 AI 时露出。
+                    if (state.speechAnalysisMode != "rule") {
+                        TinyDropdownSettingItem(
+                            title = stringResource(R.string.speech_analysis_reasoning_level),
+                            selectedValue = state.speechAnalysisReasoningLevel,
+                            displayEntries = arrayOf(
+                                stringResource(R.string.ai_thinking_off),
+                                stringResource(R.string.ai_thinking_auto),
+                                stringResource(R.string.ai_reasoning_level_low),
+                                stringResource(R.string.ai_reasoning_level_medium),
+                                stringResource(R.string.ai_reasoning_level_high),
+                                stringResource(R.string.ai_reasoning_level_xhigh),
+                                stringResource(R.string.ai_reasoning_level_max),
+                            ),
+                            entryValues = AiReasoningLevel.entries
+                                .map { it.storageValue }
+                                .toTypedArray(),
+                            description = stringResource(
+                                R.string.speech_analysis_reasoning_level_summary
+                            ),
+                            onValueChange = {
+                                onIntent(ReadBookIntent.SetSpeechAnalysisReasoningLevel(it))
+                            },
+                        )
+                    }
                     TinyDropdownSettingItem(
                         title = stringResource(R.string.read_aloud_content_split_mode),
                         selectedValue = state.readAloudContentSplitMode,

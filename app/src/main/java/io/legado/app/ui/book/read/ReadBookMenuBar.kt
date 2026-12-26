@@ -874,6 +874,12 @@ private fun ReadBookMenuSurface(
                                 onShowReadAloudConfig = {
                                     onIntent(ReadBookIntent.ShowReadAloudConfig)
                                 },
+                                onOpenEngineSettings = {
+                                    // 打开设置后直接落到「引擎与音色」页；先开再切 tab，
+                                    // 因为 openConfigSheet 会先把 tab 归零。
+                                    onIntent(ReadBookIntent.ShowReadAloudConfig)
+                                    onIntent(ReadBookIntent.SetReadAloudConfigTab(1))
+                                },
                                 onShowTimerSettings = { readAloudTimerSheetOpen = true },
                                 modifier = Modifier.padding(horizontal = 16.dp)
                             )

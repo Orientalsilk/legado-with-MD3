@@ -27,16 +27,46 @@ object MultiTtsSlaveProtocol {
      * 句间停顿由 Legado 播放/排队层统一控制，所以这里显式传 0，让 MultiTTS 不再
      * 追加自己的标点尾停顿；否则同一段静音会被两边各加一次。
      */
-    fun params(cue: ReadAloudPlaybackCue?): Bundle = Bundle().apply {
+    fun params(
+        cue: ReadAloudPlaybackCue?,
+        styleOverride: String? = null,
+    ): Bundle = Bundle().apply {
         putString(KEY_SLAVE, "1")
         putString(KEY_ROLE_NAME, cue?.characterName.orEmpty())
         putString(KEY_ROLE_TYPE, roleTypeValue(cue))
         putString(KEY_EMOTION, cue?.emotion.orEmpty())
         putInt(KEY_PAUSE_AFTER_MS, 0)
+        styleFor(cue, styleOverride)?.let {
+            putString(KEY_STYLE, it)
+        }
         instructionFor(cue?.characterPerformance)?.let {
             putString(KEY_INSTRUCTION, it)
         }
     }
+
+    /**
+     * 把阅读器的情绪值显式映射成 MultiTTS 的 provider style。
+     *
+     * MultiTTS 的接收侧仍会按 [KEY_EMOTION] 推导默认 styleHint；这里额外写
+     * [KEY_STYLE] 是为了让显式风格和情绪语义解耦，后续阅读器新增风格时无需改协议。
+     * 只映射两边已达成一致的英文 style，不认识的情绪不写，避免把未知值透传给
+     * provider 或覆盖掉 MultiTTS 自己的中性配置。
+     */
+    private fun styleFor(cue: ReadAloudPlaybackCue?, styleOverride: String?): String? {
+        styleOverride?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+        val emotion = cue?.emotion?.trim()?.lowercase().orEmpty()
+        return STYLE_BY_EMOTION[emotion]
+    }
+
+    private val STYLE_BY_EMOTION = mapOf(
+        "cheerful" to "cheerful",
+        "sad" to "sad",
+        "angry" to "angry",
+        "fearful" to "fearful",
+        "surprised" to "surprised",
+        "whispering" to "whisper",
+        "calm" to "calm",
+    )
 
     private fun roleTypeValue(cue: ReadAloudPlaybackCue?): String {
         if (cue == null) return SpeechRoleType.Narrator.storageValue

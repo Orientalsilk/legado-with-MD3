@@ -43,7 +43,7 @@ class MultiTtsSlaveProtocolTest {
         assertNotNull(instruction)
         assertTrue(instruction!!.contains("女主角"))
         assertTrue(instruction.contains("敏感细腻"))
-        assertFalse(params.containsKey(MultiTtsSlaveProtocol.KEY_STYLE))
+        assertEquals("cheerful", params.getString(MultiTtsSlaveProtocol.KEY_STYLE))
     }
 
     @Test
@@ -83,6 +83,7 @@ class MultiTtsSlaveProtocolTest {
         assertEquals("", params.getString(MultiTtsSlaveProtocol.KEY_ROLE_NAME))
         assertEquals(0, params.getInt(MultiTtsSlaveProtocol.KEY_PAUSE_AFTER_MS, -1))
         assertNull(params.getString(MultiTtsSlaveProtocol.KEY_INSTRUCTION))
+        assertFalse(params.containsKey(MultiTtsSlaveProtocol.KEY_STYLE))
     }
 
     @Test
@@ -96,6 +97,30 @@ class MultiTtsSlaveProtocolTest {
             "thought",
             MultiTtsSlaveProtocol.params(thought).getString(MultiTtsSlaveProtocol.KEY_ROLE_TYPE),
         )
+    }
+
+    @Test
+    fun `explicit style override wins and neutral emotion omits style`() {
+        val neutral = cue(
+            roleType = SpeechRoleType.Narrator,
+            characterId = null,
+            characterName = "",
+            emotion = "neutral",
+        )
+        assertFalse(
+            MultiTtsSlaveProtocol.params(neutral).containsKey(MultiTtsSlaveProtocol.KEY_STYLE)
+        )
+
+        val overridden = MultiTtsSlaveProtocol.params(
+            cue(
+                roleType = SpeechRoleType.Character,
+                characterId = "c-1",
+                characterName = "宝玉",
+                emotion = "sad",
+            ),
+            styleOverride = "gentle",
+        )
+        assertEquals("gentle", overridden.getString(MultiTtsSlaveProtocol.KEY_STYLE))
     }
 
     private fun cue(

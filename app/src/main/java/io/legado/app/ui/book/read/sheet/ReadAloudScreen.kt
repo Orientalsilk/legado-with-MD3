@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
@@ -56,10 +57,17 @@ fun ReadAloudContent(
     onGoToBackground: () -> Unit,
     onOpenMainMenu: () -> Unit,
     onShowReadAloudConfig: () -> Unit,
+    onOpenEngineSettings: () -> Unit,
     onShowTimerSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val ttsSpeechRate = state.readAloudTtsSpeechRate
+    val narratorLabel = state.readAloudCharacterName.ifBlank {
+        stringResource(R.string.voice_role_narrator)
+    }
+    val engineLabel = state.readAloudEngineName.ifBlank {
+        stringResource(R.string.read_aloud_default_tts)
+    }
     var speechRatePreview by remember(ttsSpeechRate) { mutableFloatStateOf(ttsSpeechRate.toFloat()) }
     // 总音量同样只在松手时提交：拖动中每像素写 prefs 并回灌会让滑块来回跳
     var bgmVolumePreview by remember(state.bgmVolume) {
@@ -107,6 +115,21 @@ fun ReadAloudContent(
 
         Spacer(Modifier.height(12.dp))
 
+        // 朗读中只留一个直达「引擎与音色」的入口：不用先进设置再滑到第二页。
+        // 从属模式下角色/情绪/停顿由这边统一控制，这里也能一眼确认当前播的是谁。
+        TinyClickableSettingItem(
+            title = stringResource(R.string.read_aloud_engines_and_voices),
+            description = stringResource(
+                R.string.read_aloud_speaker_engine,
+                narratorLabel,
+                engineLabel,
+            ),
+            imageVector = Icons.Default.RecordVoiceOver,
+            onClick = onOpenEngineSettings,
+        )
+
+        Spacer(Modifier.height(12.dp))
+
         TinyClickableSettingItem(
             title = stringResource(R.string.set_timer),
             description = readAloudTimerSummary(state),
@@ -139,18 +162,21 @@ fun ReadAloudContent(
         //
         // 总音量：朗读设置里的这一根是「背景音乐相对人声整体多响」，
         // 与配乐库每条曲子的音量、段内音量相乘
-        TinySliderSettingItem(
-            title = stringResource(R.string.cast_bgm_master_volume),
-            value = state.bgmVolume * 100f,
-            valueRange = 0f..100f,
-            steps = 19,
-            valueFormat = { "${it.toInt()}%" },
-            onValueChange = { bgmVolumePreview = it },
-            onValueChangeFinished = {
-                onIntent(ReadBookIntent.SetBgmVolume(bgmVolumePreview / 100f))
-            },
-        )
-        Spacer(Modifier.height(12.dp))
+        // 未启用背景音乐分配时，总音量滑块只会占地方。
+        if (state.bgmAssign) {
+            TinySliderSettingItem(
+                title = stringResource(R.string.cast_bgm_master_volume),
+                value = state.bgmVolume * 100f,
+                valueRange = 0f..100f,
+                steps = 19,
+                valueFormat = { "${it.toInt()}%" },
+                onValueChange = { bgmVolumePreview = it },
+                onValueChangeFinished = {
+                    onIntent(ReadBookIntent.SetBgmVolume(bgmVolumePreview / 100f))
+                },
+            )
+            Spacer(Modifier.height(12.dp))
+        }
         TinySwitchSettingItem(
             title = stringResource(R.string.flow_sys),
             checked = state.readAloudTtsFollowSys,
