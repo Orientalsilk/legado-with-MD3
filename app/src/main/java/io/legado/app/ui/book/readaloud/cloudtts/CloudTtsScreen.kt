@@ -1053,11 +1053,7 @@ private fun CloudTtsEngineEditorContent(
                     Field(editor.apiKey, { update(editor.copy(apiKey = it)) }, profile.apiKeyLabel)
                 } else {
                     AppText(
-                        text = if (provider == CloudTtsProviderType.LocalOffline) {
-                            "本机离线引擎已内嵌模型，不需要网络和 API Key；会作为云端/在线失败时的离线兜底。"
-                        } else {
-                            "内置在线通道不需要 API Key；语音由已迁移的纯 Java 客户端直连。"
-                        },
+                        text = "内置在线通道不需要 API Key；语音由已迁移的纯 Java 客户端直连。",
                         style = LegadoTheme.typography.bodyMedium,
                         color = LegadoTheme.colorScheme.onSurfaceVariant,
                     )
