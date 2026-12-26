@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - .github/readaloud-fixes.patch.gz.b64
+      - .github/workflows/apply-readaloud-fixes.yml
 
 permissions:
   contents: write
@@ -16,6 +17,7 @@ jobs:
         with:
           ref: feat/multitts-slave-protocol-clean
           fetch-depth: 0
+          submodules: recursive
       - name: Apply readaloud fixes patch
         run: |
           git config user.name 'github-actions[bot]'
