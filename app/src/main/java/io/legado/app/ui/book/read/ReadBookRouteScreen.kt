@@ -5,7 +5,6 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import android.os.Build
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
@@ -47,7 +46,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -92,7 +90,6 @@ import io.legado.app.ui.main.AndroidPlatformCapabilities
 import io.legado.app.ui.main.MainActivity
 import io.legado.app.ui.main.readerSharedBounds
 import io.legado.app.ui.replace.ReplaceEditRoute
-import io.legado.app.ui.theme.ComposeEngine
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.theme.LocalAppUiConfiguration
 import io.legado.app.ui.widget.components.text.AppText
@@ -210,13 +207,6 @@ fun ReadBookRouteScreen(
         endTime = state.eyeProtection.endTime,
     )
     val effectsReady = remember(viewModel) { CompletableDeferred<Unit>() }
-    val selectionBackdrop = if (LegadoTheme.composeEngine == ComposeEngine.Miuix &&
-        appUiConfiguration.theme.useHyperOs4Components &&
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-    ) {
-        val layer = rememberGraphicsLayer()
-        remember(layer) { ReaderSelectionBackdrop(layer) }
-    } else null
     val selectionMenuState = controller.textMenuState.collectAsStateWithLifecycle()
     val canHandleBack = isTopRoute
 
@@ -721,11 +711,6 @@ fun ReadBookRouteScreen(
                         if (displayedReaderPageWindow?.current?.isPlaceholder == false) {
                             Modifier.testTag("reader_content")
                         } else Modifier
-                    )
-                    .then(
-                        if (selectionBackdrop != null) {
-                            with(selectionBackdrop) { Modifier.recordReaderWhileSelecting(selectionMenuState) }
-                        } else Modifier,
                     ),
                 onPreviousPage = { controller.completeComposePageTurn(PageDirection.PREV) },
                 onNextPage = { controller.completeComposePageTurn(PageDirection.NEXT) },
@@ -987,21 +972,17 @@ fun ReadBookRouteScreen(
                 }
             }
             ReaderPerfTrace.marker("compose.selection.begin")
-            CompositionLocalProvider(
-                LocalReaderSelectionBackdrop provides selectionBackdrop.takeIf { hasReadablePage },
-            ) {
-                ReaderTextSelectionOverlay(
-                    controller = controller,
-                    viewModel = viewModel,
-                    textMenuState = selectionMenuState,
-                    expandTextMenu = readPreferences.expandTextMenu,
-                    showSelectMenuIcon = readPreferences.showSelectMenuIcon,
-                    lastMarkingStyle = readPreferences.lastMarkingStyle,
-                    onOpenManage = {
-                        viewModel.onIntent(ReadBookIntent.ShowSheet(ReadBookSheet.TextSelectMenuConfig))
-                    },
-                )
-            }
+            ReaderTextSelectionOverlay(
+                controller = controller,
+                viewModel = viewModel,
+                textMenuState = selectionMenuState,
+                expandTextMenu = readPreferences.expandTextMenu,
+                showSelectMenuIcon = readPreferences.showSelectMenuIcon,
+                lastMarkingStyle = readPreferences.lastMarkingStyle,
+                onOpenManage = {
+                    viewModel.onIntent(ReadBookIntent.ShowSheet(ReadBookSheet.TextSelectMenuConfig))
+                },
+            )
             ReaderPerfTrace.marker("compose.selection.end")
         }
         ReaderPerfTrace.marker("compose.chrome.end")
