@@ -38,13 +38,9 @@ fun AppText(
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
     style: TextStyle? = null,
 ) {
-    val baseStyle = style ?: if (LegadoTheme.composeEngine == io.legado.app.ui.theme.ComposeEngine.Oxygen) {
-        androidx.compose.material3.LocalTextStyle.current
-    } else LegadoTheme.typography.bodyMedium
+    val baseStyle = style ?: LegadoTheme.typography.bodyMedium
 
-    val defaultTextColor = if (LegadoTheme.composeEngine == io.legado.app.ui.theme.ComposeEngine.Oxygen) {
-        androidx.compose.material3.LocalContentColor.current
-    } else LegadoTheme.colorScheme.onSurface
+    val defaultTextColor = LegadoTheme.colorScheme.onSurface
 
     val finalTextColor = color.takeOrElse {
         baseStyle.color.takeOrElse { defaultTextColor }
@@ -93,13 +89,9 @@ fun AppText(
     style: TextStyle? = null,
 ) {
     // Oxygen bridges its slot locals into M3; nearer retained M3 controls still win.
-    val baseStyle = style ?: if (LegadoTheme.composeEngine == io.legado.app.ui.theme.ComposeEngine.Oxygen) {
-        androidx.compose.material3.LocalTextStyle.current
-    } else LegadoTheme.typography.bodyMedium
+    val baseStyle = style ?: LegadoTheme.typography.bodyMedium
 
-    val defaultTextColor = if (LegadoTheme.composeEngine == io.legado.app.ui.theme.ComposeEngine.Oxygen) {
-        androidx.compose.material3.LocalContentColor.current
-    } else LegadoTheme.colorScheme.onSurface
+    val defaultTextColor = LegadoTheme.colorScheme.onSurface
 
     // 3. 颜色降级逻辑：传入的 color -> style 中的 color -> 主题默认色
     val finalTextColor = color.takeOrElse {

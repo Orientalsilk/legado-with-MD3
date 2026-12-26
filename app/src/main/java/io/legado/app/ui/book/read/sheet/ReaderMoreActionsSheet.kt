@@ -61,7 +61,6 @@ import io.legado.app.ui.book.read.ReadBookSheet
 import io.legado.app.ui.book.read.ReadBookUiState
 import io.legado.app.ui.book.read.isReadMenuActionApplicable
 import io.legado.app.ui.book.read.readMenuActionScopeLabelRes
-import io.legado.app.ui.theme.ComposeEngine
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.ConfigListEntry
 import io.legado.app.ui.widget.components.ReorderableConfigList
@@ -155,12 +154,7 @@ private fun MoreActionsPager(
 ) {
     val pages = actions.chunked(8).ifEmpty { listOf(emptyList()) }
     val pagerState = rememberPagerState { pages.size }
-    val scrollModifier = if (LegadoTheme.composeEngine == ComposeEngine.Mochi) {
-        Modifier.verticalScroll(rememberScrollState())
-    } else {
-        Modifier
-    }
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth().then(scrollModifier)) {
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val itemSize = (maxWidth - 56.dp) / 4
         val rowCount = if (actions.size > 4) 2 else 1
         HorizontalPager(

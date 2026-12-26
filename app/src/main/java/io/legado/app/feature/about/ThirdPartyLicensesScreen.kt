@@ -34,7 +34,6 @@ import com.mikepenz.aboutlibraries.Libs
 import com.mikepenz.aboutlibraries.entity.License
 import com.mikepenz.aboutlibraries.util.withJson
 import io.legado.app.R
-import io.legado.app.ui.theme.ComposeEngine
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.AppScaffold
 import io.legado.app.ui.widget.components.modalBottomSheet.AppModalBottomSheet
@@ -123,13 +122,12 @@ private fun LibrariesContainer(
     padding: PaddingValues,
     onSelect: (String) -> Unit,
 ) {
-    val useMiuix = LegadoTheme.composeEngine == ComposeEngine.Miuix
     LazyColumn(
         modifier = Modifier.fillMaxSize()
             .consumeWindowInsets(padding)
-            .padding(horizontal = if (useMiuix) 0.dp else 16.dp),
+            .padding(horizontal = 16.dp),
         contentPadding = padding,
-        verticalArrangement = Arrangement.spacedBy(if (useMiuix) 0.dp else 4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         items(libraries, key = LicenseLibrary::id) { library ->
             ClickableSettingItem(

@@ -22,7 +22,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.legado.app.data.entities.rule.ExploreKind
 import io.legado.app.domain.usecase.ExploreKindUiUseCase
-import io.legado.app.ui.theme.ComposeEngine
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.card.GlassCard
 import io.legado.app.ui.widget.components.explore.ExploreKindMultiTypeItem
@@ -48,7 +47,6 @@ fun ButtonGroupModule(
     val context = LocalContext.current
     val activity = context as? AppCompatActivity
     val useCase: ExploreKindUiUseCase = koinInject()
-    val isMiuix = LegadoTheme.composeEngine == ComposeEngine.Miuix
 
     // 解析图标映射表和默认图标
     val (iconMap, defaultIcon) = remember(layoutConfig) {
@@ -97,7 +95,7 @@ fun ButtonGroupModule(
                             onRefreshKinds(globalId)
                         },
                         useCase = useCase,
-                        isMiuix = isMiuix,
+                        isMiuix = false,
                         modifier = Modifier.weight(1f),
                         content = { displayName, isSelected, onClick, trailingIcon ->
                             GlassCard(

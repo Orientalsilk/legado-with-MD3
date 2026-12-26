@@ -30,7 +30,6 @@ import io.legado.app.R
 import io.legado.app.data.entities.rule.ExploreKind
 import io.legado.app.data.repository.ExploreRepository
 import io.legado.app.domain.usecase.ExploreKindUiUseCase
-import io.legado.app.ui.theme.ComposeEngine
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.SearchBar
 import io.legado.app.ui.widget.components.button.series.MediumTonalButton
@@ -57,7 +56,6 @@ fun ExploreKindSelectSheet(
     var query by remember { mutableStateOf("") }
     val context = LocalContext.current
     val activity = context as? AppCompatActivity
-    val isMiuix = LegadoTheme.composeEngine == ComposeEngine.Miuix
     var refreshRequest by remember(sourceUrl) { mutableIntStateOf(0) }
     var handledRefreshRequest by remember(sourceUrl) { mutableIntStateOf(0) }
     var kindsRevision by remember(sourceUrl) { mutableIntStateOf(0) }
@@ -150,7 +148,7 @@ fun ExploreKindSelectSheet(
                                         }
                                     }),
                                     backgroundColor = LegadoTheme.colorScheme.surface.copy(alpha = 0.5f),
-                                    isMiuix = isMiuix,
+                                    isMiuix = false,
                                     useCase = useCase
                                 )
                             }

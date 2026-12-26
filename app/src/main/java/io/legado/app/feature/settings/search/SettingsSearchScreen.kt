@@ -1,6 +1,5 @@
 package io.legado.app.feature.settings.search
 
-import android.os.Build
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
@@ -27,7 +26,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import io.legado.app.R
 import io.legado.app.feature.settings.reading.ReadSetting
-import io.legado.app.ui.theme.ComposeEngine
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.theme.adaptiveContentPadding
 import io.legado.app.ui.theme.adaptiveHorizontalPadding
@@ -49,11 +47,7 @@ fun SettingsSearchRouteScreen(
 ) {
     val resources = LocalResources.current
     val configuration = LocalConfiguration.current
-    val hasProgressiveBlurSetting = when (LegadoTheme.composeEngine) {
-        ComposeEngine.Material -> true
-        ComposeEngine.Miuix -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-        ComposeEngine.Oxygen, ComposeEngine.Mochi, ComposeEngine.Coui -> false
-    }
+    val hasProgressiveBlurSetting = true
     // 按当前配置解析文案，并在主题能力变化时更新可搜索条目。
     val index = remember(resources, configuration, hasProgressiveBlurSetting) {
         val reading = ReadSetting.entries.map { setting ->

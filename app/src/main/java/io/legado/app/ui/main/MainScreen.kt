@@ -83,8 +83,7 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.Backdrop
 import io.legado.app.R
 import io.legado.app.feature.explore.ExploreMainRoute
 import io.legado.app.ui.book.readaloud.ReadAloudBarCapsuleEndPadding
@@ -99,7 +98,6 @@ import io.legado.app.ui.main.home.HomeRouteScreen
 import io.legado.app.ui.main.my.MyRouteScreen
 import io.legado.app.ui.main.my.PrefClickEvent
 import io.legado.app.ui.main.rss.RssRouteScreen
-import io.legado.app.ui.theme.ComposeEngine
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.theme.LocalAppUiConfiguration
 import io.legado.app.ui.theme.LocalBottomOverlayPadding
@@ -218,11 +216,6 @@ fun MainScreen(
     } else {
         mainUiState.secondaryThemeColor
     }
-    val floatingBarSurfaceColor = if (mainUiState.deepPersonalizationActive && customSecondaryColor != 0) {
-        Color(customSecondaryColor)
-    } else {
-        LegadoTheme.colorScheme.surface
-    }
     val destinations = mainUiState.destinations
 
     val initialPage = remember(destinations, mainUiState.defaultHomePage) {
@@ -269,25 +262,18 @@ fun MainScreen(
     }
     val labelVisibilityMode = mainUiState.labelVisibilityMode
     val isUnlabeled = labelVisibilityMode == "unlabeled"
-    val engine = LegadoTheme.composeEngine
     val isCoui = false
     val useFloatingBottomBar =
         shouldUseHomePlaybackCapsule(
             onMainRoute = true, showBottomView = mainUiState.showBottomView,
-            useFloatingBottomBar = ThemeResolver.useFloatingBottomBar(engine, mainUiState.useFloatingBottomBar),
+            useFloatingBottomBar = ThemeResolver.useFloatingBottomBar(LegadoTheme.composeEngine, mainUiState.useFloatingBottomBar),
             useRail = useRail,
         )
     // 单一 Material 主题下底栏保持实色胶囊，不再叠加液态玻璃/模糊。
-    val useLiquidGlass = false
     var floatingFooterHeight by remember { mutableStateOf(0.dp) }
     val alwaysShowLabel = labelVisibilityMode == "labeled"
     val showLabel = !isUnlabeled
-    val floatingBarBackdrop = if (engine == ComposeEngine.Material && useLiquidGlass) {
-        rememberLayerBackdrop {
-            drawRect(floatingBarSurfaceColor)
-            drawContent()
-        }
-    } else null
+    val floatingBarBackdrop: Backdrop? = null
     val navState = rememberWideNavigationRailState(
         initialValue = if (mainUiState.navExtended)
             WideNavigationRailValue.Expanded
@@ -467,9 +453,7 @@ fun MainScreen(
                     .consumeWindowInsets(padding)
             ) {
                 Box(
-                    modifier = Modifier.then(
-                        if (floatingBarBackdrop != null) Modifier.layerBackdrop(floatingBarBackdrop) else Modifier
-                    ),
+                    modifier = Modifier,
                 ) {
                     HorizontalPager(
                         state = pagerState,
@@ -676,7 +660,7 @@ fun MainScreen(
                                 },
                                 backdrop = floatingBarBackdrop,
                                 tabsCount = destinations.size,
-                                isBlurEnabled = useLiquidGlass,
+                                isBlurEnabled = false,
                                 hasCustomIcons = hasCustomIcons,
                             ) {
                                 destinations.forEachIndexed { index, destination ->
@@ -729,7 +713,7 @@ fun MainScreen(
                                 anchorPreview = capsuleAnchorPreview,
                                 // 与悬浮底栏共用同一份 backdrop，液态玻璃开关一致。
                                 backdrop = floatingBarBackdrop,
-                                isBlurEnabled = useLiquidGlass,
+                                isBlurEnabled = false,
                                 controlsExpanded = playbackControlsExpanded,
                                 expansion = expansion,
                                 width = capsuleWidth,

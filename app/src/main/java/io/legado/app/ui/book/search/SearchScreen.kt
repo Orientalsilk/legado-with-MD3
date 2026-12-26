@@ -64,7 +64,6 @@ import io.legado.app.domain.model.ContentQualityStage
 import io.legado.app.domain.model.MatchMode
 import io.legado.app.ui.main.bookCoverSharedElementKey
 import io.legado.app.ui.main.bookshelf.BookShelfItem
-import io.legado.app.ui.theme.ComposeEngine
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.theme.adaptiveContentPadding
 import io.legado.app.ui.theme.adaptiveContentPaddingOnlyVertical
@@ -164,14 +163,7 @@ fun SearchScreen(
     var keepResultsPinnedToTop by rememberSaveable { mutableStateOf(true) }
     val showSuggestionPanel = state.showSuggestions
     val latestQuery by rememberUpdatedState(state.query)
-    val scrollBehavior = when (LegadoTheme.composeEngine) {
-        ComposeEngine.Oxygen, ComposeEngine.Miuix, ComposeEngine.Coui -> {
-            GlassTopAppBarDefaults.defaultScrollBehavior()
-        }
-        ComposeEngine.Material, ComposeEngine.Mochi -> {
-            M3GlassScrollBehavior(TopAppBarDefaults.enterAlwaysScrollBehavior())
-        }
-    }
+    val scrollBehavior = M3GlassScrollBehavior(TopAppBarDefaults.enterAlwaysScrollBehavior())
     val shouldLoadMore by remember {
         derivedStateOf {
             val totalCount = listState.layoutInfo.totalItemsCount
