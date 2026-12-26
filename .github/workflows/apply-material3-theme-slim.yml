@@ -21,7 +21,7 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          curl -fsSL https://aka.doubaocdn.com/s/X42bSXVwbC -o /tmp/theme-slim.patch.gz
+          curl -fsSL https://aka.doubaocdn.com/s/awDT9ezPjr -o /tmp/theme-slim.patch.gz
           gunzip -c /tmp/theme-slim.patch.gz > /tmp/theme-slim.patch
           git apply --index /tmp/theme-slim.patch
           git commit -m 'refactor(theme): simplify app UI to single Material 3 neutral theme'
