@@ -37,14 +37,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.legado.app.R
 import io.legado.app.ui.theme.LegadoTheme
+import io.legado.app.ui.widget.components.AppSlider
 import io.legado.app.ui.widget.components.AppTextField
 import io.legado.app.ui.widget.components.button.series.MediumTonalButton
 import io.legado.app.ui.widget.components.modalBottomSheet.AppModalBottomSheet
 import io.legado.app.ui.widget.components.text.AppText
 import io.legado.app.utils.isHex
-import top.yukonga.miuix.kmp.basic.ColorPalette
-import top.yukonga.miuix.kmp.basic.ColorPicker
-import top.yukonga.miuix.kmp.basic.ColorSpace
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -102,17 +100,13 @@ fun ColorPickerSheet(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            ColorPalette(
+            ColorRgbSliders(
                 color = currentColor,
                 onColorChanged = { color ->
                     currentColor = color
                     hexInput = color.toArgb().asHexColorString()
                     isHexInputError = false
                 },
-                rows = 8,
-                hueColumns = 12,
-                modifier = Modifier.fillMaxWidth(),
-                showPreview = false
             )
 
             Spacer(modifier = Modifier.height(32.dp))
@@ -180,3 +174,36 @@ private fun parseHexColor(input: String): Int? {
 
 private fun Int.asHexColorString(): String =
     "#${Integer.toHexString(this).uppercase().padStart(8, '0')}"
+
+@Composable
+private fun ColorRgbSliders(
+    color: Color,
+    onColorChanged: (Color) -> Unit,
+) {
+    fun update(red: Float = color.red, green: Float = color.green, blue: Float = color.blue, alpha: Float = color.alpha) {
+        onColorChanged(Color(red, green, blue, alpha))
+    }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        AppSlider(
+            value = color.red,
+            onValueChange = { update(red = it) },
+            modifier = Modifier.fillMaxWidth(),
+            accessibilityLabel = "R",
+            accessibilityValue = (color.red * 255).toInt().toString(),
+        )
+        AppSlider(
+            value = color.green,
+            onValueChange = { update(green = it) },
+            modifier = Modifier.fillMaxWidth(),
+            accessibilityLabel = "G",
+            accessibilityValue = (color.green * 255).toInt().toString(),
+        )
+        AppSlider(
+            value = color.blue,
+            onValueChange = { update(blue = it) },
+            modifier = Modifier.fillMaxWidth(),
+            accessibilityLabel = "B",
+            accessibilityValue = (color.blue * 255).toInt().toString(),
+        )
+    }
+}

@@ -1,17 +1,10 @@
 package io.legado.app.ui.widget.components.settingItem
 
-import android.os.Build
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import io.legado.app.ui.widget.components.AppSlider
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,26 +20,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
-import io.legado.app.ui.theme.ComposeEngine
 import io.legado.app.ui.theme.LegadoTheme
-import io.legado.app.ui.theme.LegadoTheme.composeEngine
-import io.legado.app.ui.theme.LocalAppUiConfiguration
-import io.legado.app.ui.theme.LocalHasMiuixPopupHost
-import io.legado.app.ui.theme.LocalMiuixBarBackdrop
-import io.legado.app.ui.widget.components.TinySwitch
+import io.legado.app.ui.widget.components.AppSlider
 import io.legado.app.ui.widget.components.ValueStepper
 import io.legado.app.ui.widget.components.card.TextCard
 import io.legado.app.ui.widget.components.menu.AppChoiceOption
 import io.legado.app.ui.widget.components.sliderAccessibility
 import kotlinx.collections.immutable.toImmutableList
-import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
-import top.yukonga.miuix.kmp.preference.WindowDropdownPreference
-import top.yukonga.miuix.kmp.basic.Slider as MiuixSlider
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -61,82 +41,35 @@ fun CompactDropdownSettingItem(
     cornerRadius: androidx.compose.ui.unit.Dp = 8.dp,
     onValueChange: (String) -> Unit
 ) {
-    when (composeEngine) {
-        ComposeEngine.Miuix -> {
-            val selectedIndex = entryValues.indexOf(selectedValue).coerceAtLeast(0)
-            val spinnerItems = displayEntries.toList()
-            val startAction: (@Composable () -> Unit)? = if (imageVector != null) {
-                { Icon(imageVector = imageVector, contentDescription = null) }
-            } else null
-            val onSelectedIndexChange: (Int) -> Unit = { index ->
-                onValueChange(entryValues[index])
-            }
-            val hasPopupHost = LocalHasMiuixPopupHost.current
-            val useGlass = hasPopupHost && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                LocalAppUiConfiguration.current.theme.useHyperOs4Components
-            when {
-                useGlass -> GlassDropdownPreference(
-                    title = title,
-                    summary = description,
-                    items = spinnerItems,
-                    selectedIndex = selectedIndex,
-                    backdrop = LocalMiuixBarBackdrop.current,
-                    startAction = startAction,
-                    onSelectedIndexChange = onSelectedIndexChange,
-                )
-                // Scaffold 页面用同 host 的 Miuix 普通 dropdown；window 级弹层没有 host，
-                // 只能用 window 级 dropdown。两条回落都保留 Miuix 视觉，不退回 M3。
-                hasPopupHost -> OverlayDropdownPreference(
-                    title = title,
-                    summary = description,
-                    items = spinnerItems,
-                    selectedIndex = selectedIndex,
-                    startAction = startAction,
-                    onSelectedIndexChange = onSelectedIndexChange,
-                )
-                else -> WindowDropdownPreference(
-                    title = title,
-                    summary = description,
-                    items = spinnerItems,
-                    selectedIndex = selectedIndex,
-                    startAction = startAction,
-                    onSelectedIndexChange = onSelectedIndexChange,
-                )
-            }
-        }
-        ComposeEngine.Oxygen, ComposeEngine.Material, ComposeEngine.Mochi, ComposeEngine.Coui -> {
-            val currentEntry =
-                displayEntries.getOrNull(entryValues.indexOf(selectedValue)) ?: selectedValue
+    val currentEntry =
+        displayEntries.getOrNull(entryValues.indexOf(selectedValue)) ?: selectedValue
 
-            val valueChip: @Composable () -> Unit = {
-                TextCard(
-                    cornerRadius = 8.dp,
-                    horizontalPadding = 8.dp,
-                    verticalPadding = 4.dp,
-                    text = currentEntry,
-                    backgroundColor = LegadoTheme.colorScheme.surfaceContainer,
-                    contentColor = LegadoTheme.colorScheme.onSurface,
-                )
-            }
-            // COUI 也走统一路径：`CouiSettingMenu` 的 `Menu` 拿的是整行 bounds，弹层会从
-            // 行左端展开；受控弹层的锚点落在右侧取值 Chip 上。
-            SettingItem(
-                title = title,
-                description = description,
-                imageVector = imageVector,
-                color = color,
-                cornerRadius = cornerRadius,
-                trailingContent = valueChip,
-                choiceOptions = remember(displayEntries, entryValues) {
-                    displayEntries.mapIndexed { index, display ->
-                        AppChoiceOption(id = entryValues[index], label = display)
-                    }.toImmutableList()
-                },
-                choiceSelectedId = selectedValue,
-                onChoiceSelect = onValueChange,
-            )
-        }
+    val valueChip: @Composable () -> Unit = {
+        TextCard(
+            cornerRadius = 8.dp,
+            horizontalPadding = 8.dp,
+            verticalPadding = 4.dp,
+            text = currentEntry,
+            backgroundColor = LegadoTheme.colorScheme.surfaceContainer,
+            contentColor = LegadoTheme.colorScheme.onSurface,
+        )
     }
+    // 受控弹层的锚点落在右侧取值 Chip 上，避免弹层从整行左端展开。
+    SettingItem(
+        title = title,
+        description = description,
+        imageVector = imageVector,
+        color = color,
+        cornerRadius = cornerRadius,
+        trailingContent = valueChip,
+        choiceOptions = remember(displayEntries, entryValues) {
+            displayEntries.mapIndexed { index, display ->
+                AppChoiceOption(id = entryValues[index], label = display)
+            }.toImmutableList()
+        },
+        choiceSelectedId = selectedValue,
+        onChoiceSelect = onValueChange,
+    )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -158,91 +91,43 @@ fun CompactSliderSettingItem(
     var displayValue by remember(value) { mutableFloatStateOf(value) }
     val sliderAccessibilityValue = description ?: displayValue.toString()
 
-    when (composeEngine) {
-        ComposeEngine.Miuix -> {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                BasicComponent(
-                    title = title,
-                    summary = description,
-                    onClick = { expanded = !expanded },
-                    endActions = {
-                        ValueStepper(
-                            value = value,
-                            displayValue = displayValue,
-                            valueRange = valueRange,
-                            onValueChange = onValueChange
-                        )
-                    }
-                )
-
-                AnimatedVisibility(visible = expanded) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                    ) {
-                        MiuixSlider(
-                            value = sliderValue,
-                            onValueChange = {
-                                sliderValue = it
-                                displayValue = it
-                            },
-                            onValueChangeFinished = {
-                                onValueChange(sliderValue)
-                            },
-                            valueRange = valueRange,
-                            steps = steps,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .sliderAccessibility(
-                                    label = title,
-                                    value = sliderAccessibilityValue,
-                                )
-                        )
-                    }
-                }
-            }
-        }
-        ComposeEngine.Oxygen, ComposeEngine.Material, ComposeEngine.Mochi, ComposeEngine.Coui -> {
-            SettingItem(
-                title = title,
-                description = description,
-                imageVector = imageVector,
-                color = color,
-                cornerRadius = cornerRadius,
-                expanded = expanded,
-                onExpandChange = { expanded = it },
-                trailingContent = {
-                    ValueStepper(
-                        value = value,
-                        displayValue = displayValue,
-                        valueRange = valueRange,
-                        onValueChange = onValueChange
-                    )
+    SettingItem(
+        title = title,
+        description = description,
+        imageVector = imageVector,
+        color = color,
+        cornerRadius = cornerRadius,
+        expanded = expanded,
+        onExpandChange = { expanded = it },
+        trailingContent = {
+            ValueStepper(
+                value = value,
+                displayValue = displayValue,
+                valueRange = valueRange,
+                onValueChange = onValueChange
+            )
+        },
+        expandContent = {
+            AppSlider(
+                value = sliderValue,
+                onValueChange = {
+                    sliderValue = it
+                    displayValue = it
                 },
-                expandContent = {
-                    AppSlider(
-                        value = sliderValue,
-                        onValueChange = {
-                            sliderValue = it
-                            displayValue = it
-                        },
-                        onValueChangeFinished = {
-                            onValueChange(sliderValue)
-                        },
-                        valueRange = valueRange,
-                        steps = steps,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .sliderAccessibility(
-                                label = title,
-                                value = sliderAccessibilityValue,
-                            )
+                onValueChangeFinished = {
+                    onValueChange(sliderValue)
+                },
+                valueRange = valueRange,
+                steps = steps,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .sliderAccessibility(
+                        label = title,
+                        value = sliderAccessibilityValue,
                     )
-                }
             )
         }
-    }
+    )
 
     LaunchedEffect(value) {
         if (!expanded) {
@@ -263,50 +148,27 @@ fun CompactSwitchSettingItem(
     enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    when (composeEngine) {
-        ComposeEngine.Miuix -> {
-            SwitchPreference(
-                title = title,
-                summary = description,
+    SettingItem(
+        title = title,
+        description = description,
+        imageVector = imageVector,
+        color = color,
+        cornerRadius = cornerRadius,
+        enabled = enabled,
+        semanticRole = Role.Switch,
+        semanticToggleState = checked,
+        onClick = { if (enabled) onCheckedChange(!checked) },
+        trailingContent = {
+            Switch(
+                modifier = Modifier
+                    .scale(0.8f)
+                    .clearAndSetSemantics { },
                 checked = checked,
                 onCheckedChange = onCheckedChange,
-                modifier = Modifier,
                 enabled = enabled,
             )
         }
-        ComposeEngine.Oxygen, ComposeEngine.Material, ComposeEngine.Mochi, ComposeEngine.Coui -> {
-            SettingItem(
-                title = title,
-                description = description,
-                imageVector = imageVector,
-                color = color,
-                cornerRadius = cornerRadius,
-                enabled = enabled,
-                semanticRole = Role.Switch,
-                semanticToggleState = checked,
-                onClick = { if (enabled) onCheckedChange(!checked) },
-                trailingContent = {
-                    if (composeEngine == ComposeEngine.Mochi || composeEngine == ComposeEngine.Coui) {
-                        TinySwitch(
-                            checked = checked,
-                            onCheckedChange = onCheckedChange,
-                            enabled = enabled,
-                            includeStateSemantics = false,
-                        )
-                    } else {
-                        Switch(
-                            modifier = Modifier
-                                .scale(0.8f)
-                                .clearAndSetSemantics { },
-                            checked = checked,
-                            onCheckedChange = onCheckedChange,
-                            enabled = enabled,
-                        )
-                    }
-                }
-            )
-        }
-    }
+    )
 }
 
 @Composable
@@ -319,31 +181,19 @@ fun CompactClickableSettingItem(
     trailingContent: (@Composable () -> Unit)? = null,
     onClick: () -> Unit
 ) {
-    when (composeEngine) {
-        ComposeEngine.Miuix -> {
-            ArrowPreference(
-                title = title,
-                summary = description,
-                insideMargin = BasicComponentDefaults.InsideMargin,
-                onClick = onClick
+    SettingItem(
+        title = title,
+        description = description,
+        imageVector = imageVector,
+        color = color,
+        cornerRadius = cornerRadius,
+        trailingContent = trailingContent ?: {
+            Icon(
+                imageVector = Icons.Default.ChevronRight,
+                contentDescription = null,
+                tint = LegadoTheme.colorScheme.onSurfaceVariant
             )
-        }
-        ComposeEngine.Oxygen, ComposeEngine.Material, ComposeEngine.Mochi, ComposeEngine.Coui -> {
-            SettingItem(
-                title = title,
-                description = description,
-                imageVector = imageVector,
-                color = color,
-                cornerRadius = cornerRadius,
-                trailingContent = trailingContent ?: {
-                    Icon(
-                        imageVector = Icons.Default.ChevronRight,
-                        contentDescription = null,
-                        tint = LegadoTheme.colorScheme.onSurfaceVariant
-                    )
-                },
-                onClick = onClick
-            )
-        }
-    }
+        },
+        onClick = onClick
+    )
 }

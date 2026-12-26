@@ -56,7 +56,6 @@ import io.legado.app.ui.widget.components.text.AppText
 import io.legado.app.ui.widget.components.topbar.GlassMediumFlexibleTopAppBar
 import io.legado.app.ui.widget.components.topbar.GlassTopAppBarDefaults
 import io.legado.app.ui.widget.components.topbar.TopBarActionButton
-import io.legado.app.ui.theme.isMiuixHyperOs4Enabled
 import io.legado.app.ui.widget.components.topbar.TopBarNavigationButton
 import io.legado.app.ui.widget.components.variable.VariableEditorSheet
 import io.legado.app.ui.widget.components.variable.VariableEditorUiState
@@ -120,7 +119,7 @@ fun RssSortScreen(
     val selectedTabIndex = pagerState.currentPage.coerceIn(0, (sortList.size - 1).coerceAtLeast(0))
     val tabTitles = sortList.map { it.first }
 
-    val alwaysShowSearch = isMiuixHyperOs4Enabled()
+    val alwaysShowSearch = false
     var showSearchSheet by remember { mutableStateOf(false) }
     var searchQuery by remember(searchKey) { mutableStateOf(searchKey.orEmpty()) }
     var showGroupMenu by remember { mutableStateOf(false) }

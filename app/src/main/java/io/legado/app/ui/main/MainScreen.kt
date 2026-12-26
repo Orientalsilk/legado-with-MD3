@@ -103,31 +103,15 @@ import io.legado.app.ui.theme.ComposeEngine
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.theme.LocalAppUiConfiguration
 import io.legado.app.ui.theme.LocalBottomOverlayPadding
-import io.legado.app.ui.theme.LocalMiuixBarBackdrop
 import io.legado.app.ui.theme.ProvideAppContentColor
-import io.legado.app.ui.widget.components.mochi.AppMochiNavigationBar
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
-import ui.feice.mochi.basic.MochiTabItem
-import ui.feice.mochi.effect.glass.LocalMochiBackdrop
-import ui.feice.mochi.effect.glass.rememberMochiBackdrop
-import ui.feice.mochi.effect.glass.mochiBackdropSource
-import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
-import top.yukonga.miuix.kmp.glass.GlassNavigationBar
-import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
-import top.yukonga.miuix.kmp.glass.GlassNavigationItem
-import com.itos.coui.backdrop.couiBackdrop
-import com.itos.coui.backdrop.rememberCouiBackdrop
 import io.legado.app.ui.theme.ThemeResolver
 import io.legado.app.ui.widget.components.AppScaffold
 import io.legado.app.ui.widget.components.FloatingBottomBar
 import io.legado.app.ui.widget.components.FloatingBottomBarItem
 import io.legado.app.ui.widget.components.GlassDefaults
 import io.legado.app.ui.widget.components.button.series.MediumTonalButton
-import io.legado.app.ui.widget.components.coui.CouiFloatingNavigation
-import io.legado.app.ui.widget.components.coui.LocalCouiFloatingNavigation
-import io.legado.app.ui.widget.components.coui.rememberCouiCapsuleRenderer
 import io.legado.app.ui.widget.components.icon.AppIcon
 import io.legado.app.ui.widget.components.icon.AppIcons
 import io.legado.app.ui.widget.components.menu.AppAction
@@ -143,12 +127,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
-import top.yukonga.miuix.kmp.basic.FloatingActionButton
-import top.yukonga.miuix.kmp.basic.NavigationRailDefaults
-import top.yukonga.miuix.kmp.basic.NavigationRailValue
-import top.yukonga.miuix.kmp.basic.rememberNavigationRailState
-import top.yukonga.miuix.kmp.basic.NavigationRail as MiuixNavigationRail
-import top.yukonga.miuix.kmp.basic.NavigationRailItem as MiuixNavigationRailItem
 
 private val MainNavigationTabMinWidth = 76.dp
 
@@ -292,7 +270,7 @@ fun MainScreen(
     val labelVisibilityMode = mainUiState.labelVisibilityMode
     val isUnlabeled = labelVisibilityMode == "unlabeled"
     val engine = LegadoTheme.composeEngine
-    val isCoui = engine == ComposeEngine.Coui
+    val isCoui = false
     val useFloatingBottomBar =
         shouldUseHomePlaybackCapsule(
             onMainRoute = true, showBottomView = mainUiState.showBottomView,
@@ -304,54 +282,12 @@ fun MainScreen(
     var floatingFooterHeight by remember { mutableStateOf(0.dp) }
     val alwaysShowLabel = labelVisibilityMode == "labeled"
     val showLabel = !isUnlabeled
-    val isMochi = engine == ComposeEngine.Mochi
-    val themeSettings = LocalAppUiConfiguration.current.theme
-    val useMiuixGlassNavigation = engine == ComposeEngine.Miuix && useLiquidGlass &&
-        themeSettings.useHyperOs4Components
-    val mochiPageBackdrop = if (isMochi && useLiquidGlass) rememberMochiBackdrop(LegadoTheme.colorScheme.background) else null
-    val pageBackground = LegadoTheme.colorScheme.background
-    val couiNavigation = if (isCoui && useLiquidGlass &&
-        pageBackground.alpha == 1f && ThemeResolver.isCouiSupported()
-    ) {
-        val renderer = rememberCouiCapsuleRenderer()
-        if (renderer != null) {
-            val pageBackdrop = rememberCouiBackdrop {
-                drawRect(pageBackground)
-                drawContent()
-            }
-            remember(pageBackdrop, renderer) { CouiFloatingNavigation(pageBackdrop, renderer) }
-        } else null
-    } else null
-    val miuixPageBackdrop = if (engine == ComposeEngine.Miuix && useLiquidGlass) {
-        rememberMiuixLayerBackdrop {
-            drawRect(floatingBarSurfaceColor)
-            drawContent()
-        }
-    } else null
     val floatingBarBackdrop = if (engine == ComposeEngine.Material && useLiquidGlass) {
         rememberLayerBackdrop {
             drawRect(floatingBarSurfaceColor)
             drawContent()
         }
     } else null
-    val mochiTabs = destinations.map { destination ->
-        val label = stringResource(destination.labelId)
-        val iconPath = mainUiState.customIconPath(destination)
-        val selectedPath = mainUiState.selectedCustomIconPath(destination).ifEmpty { iconPath }
-        MochiTabItem(
-            label = label,
-            selectedIcon = { tint -> ProvideAppContentColor(tint) {
-                NavigationIcon(destination, true, selectedPath, tint = tint)
-            } },
-            icon = { tint -> ProvideAppContentColor(tint) {
-                NavigationIcon(destination, false, iconPath, tint = tint)
-            } },
-        )
-    }.toImmutableList()
-    val onMochiTabSelect: (Int) -> Unit = { index ->
-        destinations.getOrNull(index)?.let { handleMainDestinationClick(index, it) }
-    }
-
     val navState = rememberWideNavigationRailState(
         initialValue = if (mainUiState.navExtended)
             WideNavigationRailValue.Expanded
@@ -365,86 +301,7 @@ fun MainScreen(
             .windowInsetsPadding(mainAdaptiveInsets.only(WindowInsetsSides.Horizontal))
     ) {
         if (useRail && mainUiState.showBottomView) {
-            if (LegadoTheme.composeEngine == ComposeEngine.Miuix) {
-                val miuixNavState = rememberNavigationRailState(
-                    initialValue = if (mainUiState.navExtended) {
-                        NavigationRailValue.Expanded
-                    } else {
-                        NavigationRailValue.Collapsed
-                    }
-                )
-                LaunchedEffect(miuixNavState.currentValue) {
-                    onIntent(MainUiIntent.SetNavigationRailExpanded(miuixNavState.isExpanded))
-                }
-                MiuixNavigationRail(
-                    modifier = Modifier.onSizeChanged {
-                        onNavigationRailWidthChanged(with(density) { it.width.toDp() })
-                    },
-                    state = miuixNavState,
-                    header = {
-                        FloatingActionButton(
-                            modifier = Modifier
-                                .align(Alignment.Start)
-                                .padding(start = NavigationRailDefaults.ExpandedItemHorizontalMargin),
-                            onClick = { onNavigateToSearch(null) },
-                        ) {
-                            AppIcon(
-                                Icons.Default.Search,
-                                contentDescription = null,
-                                tint = Color.White
-                            )
-                        }
-                    }
-                ) {
-                    destinations.forEachIndexed { index, destination ->
-                        val selected = pagerState.targetPage == index
-                        var showGroupMenu by remember { mutableStateOf(false) }
-                        val haptic = LocalHapticFeedback.current
-                        val destinationLabel = stringResource(destination.labelId)
-                        Box {
-                            // 标签文本由 MiuixNavigationRailItem 自行渲染并随合并语义读出；
-                            // 这里再写 contentDescription 会让 TalkBack 把同一名称念两遍。
-                            MiuixNavigationRailItem(
-                                modifier = Modifier.semantics(mergeDescendants = true) {}
-                                    .then(
-                                        if (destination == MainDestination.Bookshelf) {
-                                            Modifier.combinedClickable(
-                                                interactionSource = remember { MutableInteractionSource() },
-                                                indication = null,
-                                                onClick = {
-                                                    handleMainDestinationClick(
-                                                        index,
-                                                        destination
-                                                    )
-                                                },
-                                                onLongClick = {
-                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                    showGroupMenu = true
-                                                }
-                                            )
-                                        } else Modifier
-                                    ),
-                                selected = selected,
-                                onClick = { handleMainDestinationClick(index, destination) },
-                                icon = AppIcons.mainDestination(destination, selected),
-                                label = destinationLabel,
-                            )
-                            if (destination == MainDestination.Bookshelf && showGroupMenu) {
-                                BookshelfRailGroupMenuRoute(
-                                    scope = coroutineScope,
-                                    modifier = Modifier.matchParentSize(),
-                                    onDismissRequest = { showGroupMenu = false },
-                                    onBeforeSelectGroup = {
-                                        if (pagerState.currentPage != index) {
-                                            pagerState.scrollToPage(index)
-                                        }
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-            } else WideNavigationRail(
+            WideNavigationRail(
                 modifier = Modifier.onSizeChanged {
                     onNavigationRailWidthChanged(with(density) { it.width.toDp() })
                 },
@@ -546,10 +403,7 @@ fun MainScreen(
             modifier = Modifier.weight(1f),
             bottomBar = if (!useRail && mainUiState.showBottomView && !useFloatingBottomBar) {
                 {
-                    if (isMochi) AppMochiNavigationBar(
-                        mochiTabs, pagerState.targetPage, onMochiTabSelect,
-                        showLabel = showLabel, alwaysShowLabel = alwaysShowLabel,
-                    ) else {
+                    run {
                         AppNavigationBar(
                             showLabel = showLabel,
                             alwaysShowLabel = alwaysShowLabel
@@ -613,13 +467,8 @@ fun MainScreen(
                     .consumeWindowInsets(padding)
             ) {
                 Box(
-                    modifier = Modifier.mochiBackdropSource(mochiPageBackdrop).then(
-                        when {
-                            floatingBarBackdrop != null -> Modifier.layerBackdrop(floatingBarBackdrop)
-                            miuixPageBackdrop != null -> Modifier.miuixLayerBackdrop(miuixPageBackdrop)
-                            couiNavigation != null -> Modifier.couiBackdrop(couiNavigation.backdrop)
-                            else -> Modifier
-                        },
+                    modifier = Modifier.then(
+                        if (floatingBarBackdrop != null) Modifier.layerBackdrop(floatingBarBackdrop) else Modifier
                     ),
                 ) {
                     HorizontalPager(
@@ -768,11 +617,7 @@ fun MainScreen(
                         ),
                         label = "homePlaybackControls",
                     )
-                    CompositionLocalProvider(
-                        LocalMochiBackdrop provides mochiPageBackdrop,
-                        LocalMiuixBarBackdrop provides miuixPageBackdrop,
-                        LocalCouiFloatingNavigation provides couiNavigation,
-                    ) {
+                    run {
                         FloatingNavigationContainer(
                             modifier = Modifier.align(Alignment.BottomCenter),
                             onHeightChanged = { floatingFooterHeight = it },
@@ -790,11 +635,9 @@ fun MainScreen(
                             val navigationAvailableWidth =
                                 (maxWidth - capsuleReserve).coerceAtLeast(0.dp)
                             // 保留原导航项的自然宽度和居中位置，不把没有胶囊的底栏拉满。
-                            val normalNavigationWidth = (if (isCoui) {
-                                78.dp * destinations.size + 16.dp
-                            } else {
-                                MainNavigationTabMinWidth * destinations.size + 8.dp
-                            }).coerceAtMost(navigationAvailableWidth)
+                            val normalNavigationWidth =
+                                (MainNavigationTabMinWidth * destinations.size + 8.dp)
+                                    .coerceAtMost(navigationAvailableWidth)
                             val navigationStartInset =
                                 (navigationAvailableWidth - normalNavigationWidth) / 2
                             val expandedCapsuleWidth = (maxWidth - ReadAloudBarCapsuleSize - gap)
@@ -807,52 +650,13 @@ fun MainScreen(
                                 mainUiState.customIconPath(destination).isNotEmpty() ||
                                     mainUiState.selectedCustomIconPath(destination).isNotEmpty()
                             }
-                            if (isMochi && !playbackControlsExpanded && expansion <= 0f) {
-                                AppMochiNavigationBar(
-                                    mochiTabs, pagerState.targetPage, onMochiTabSelect,
-                                    Modifier.align(Alignment.BottomStart)
-                                        .offset(x = navigationStartInset).width(navigationWidth),
-                                    showLabel = showLabel, alwaysShowLabel = alwaysShowLabel,
-                                    floating = true, glass = useLiquidGlass,
-                                )
-                            } else if (useMiuixGlassNavigation && !hasCustomIcons &&
-                                !playbackControlsExpanded && expansion <= 0f
-                            ) {
-                                val selectedIndex = pagerState.targetPage
-                                GlassNavigationBar(
-                                    items = destinations.mapIndexed { index, destination ->
-                                        val label = stringResource(destination.labelId)
-                                        val selected = selectedIndex == index
-                                        GlassNavigationItem(
-                                            icon = AppIcons.mainDestination(destination, selected),
-                                            label = label.takeIf { showLabel && (alwaysShowLabel || selected) },
-                                            contentDescription = label,
-                                        )
-                                    },
-                                    selectedIndex = selectedIndex,
-                                    onSelect = { index ->
-                                        destinations.getOrNull(index)?.let { handleMainDestinationClick(index, it) }
-                                    },
-                                    backdrop = miuixPageBackdrop,
-                                    modifier = Modifier.align(Alignment.BottomStart)
-                                        .offset(x = navigationStartInset).width(navigationWidth),
-                                    defaultWindowInsetsPadding = false,
-                                    height = 64.dp,
-                                    alpha = themeSettings.bottomBarBlurAlpha.coerceIn(0, 100) / 100f,
-                                    material = GlassNavigationBarDefaults.material().copy(
-                                        blurRadius = themeSettings.bottomBarBlurRadius.coerceAtLeast(0).dp,
-                                    ),
-                                    selectedColor = LegadoTheme.colorScheme.primary,
-                                )
-                            } else FloatingBottomBar(
+                            FloatingBottomBar(
                                 modifier = Modifier
                                     .align(Alignment.BottomStart)
                                     .offset {
                                         IntOffset(
                                             x = (navigationStartInset * (1f - expansion)).roundToPx(),
-                                            y = if (isCoui && readAloudCapsuleShown) {
-                                                (-4.dp * (1f - expansion)).roundToPx()
-                                            } else 0,
+                                            y = 0,
                                         )
                                     }
                                     .width(navigationWidth),
@@ -881,10 +685,7 @@ fun MainScreen(
                                     val selectedCustomIconPath =
                                         mainUiState.selectedCustomIconPath(destination)
                                     val destinationLabel = stringResource(destination.labelId)
-                                    val tint = if (isCoui) {
-                                        (if (LegadoTheme.isDark) Color.White else Color.Black)
-                                            .copy(alpha = if (selected) 230f / 255f else 184f / 255f)
-                                    } else Color.Unspecified
+                                    val tint = Color.Unspecified
                                     FloatingBottomBarItem(
                                         enabled = !playbackControlsExpanded && expansion <= 0.05f,
                                         selected = selected,
@@ -892,9 +693,7 @@ fun MainScreen(
                                             handleMainDestinationClick(index, destination)
                                         },
                                         modifier = Modifier
-                                            .defaultMinSize(
-                                                minWidth = if (isCoui) 48.dp else MainNavigationTabMinWidth
-                                            )
+                                            .defaultMinSize(minWidth = MainNavigationTabMinWidth)
                                             .semantics(mergeDescendants = true) {
                                                 contentDescription = destinationLabel
                                             }
@@ -914,11 +713,7 @@ fun MainScreen(
                                             AppText(
                                                 text = destinationLabel,
                                                 color = tint,
-                                                style = if (isCoui) LegadoTheme.typography.labelSmall.copy(
-                                                    fontSize = 10.sp,
-                                                    lineHeight = 12.sp,
-                                                    fontWeight = FontWeight.Medium,
-                                                ) else LegadoTheme.typography.labelSmall,
+                                                style = LegadoTheme.typography.labelSmall,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )

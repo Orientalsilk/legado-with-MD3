@@ -2,9 +2,11 @@ package io.legado.app.ui.widget.components.effect
 
 import android.os.Build
 import androidx.annotation.RequiresApi
+import android.graphics.RuntimeShader
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import top.yukonga.miuix.kmp.material.RuntimeShader
-import top.yukonga.miuix.kmp.material.asBrush
+import androidx.compose.ui.graphics.Shader
+import androidx.compose.ui.graphics.ShaderBrush
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -20,7 +22,9 @@ internal class BgEffectPainter(
         }
     }
 
-    val brush: Brush get() = runtimeShader.asBrush()
+    val brush: Brush = object : ShaderBrush() {
+        override fun createShader(size: Size): Shader = runtimeShader
+    }
 
     private val resolution = FloatArray(2)
     private val bound = FloatArray(4)

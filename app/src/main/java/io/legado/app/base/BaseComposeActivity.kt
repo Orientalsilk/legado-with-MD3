@@ -32,7 +32,6 @@ import io.legado.app.domain.model.settings.diffFrom
 import io.legado.app.help.config.ThemeConfigStore
 import io.legado.app.ui.book.read.eyeProtectionColorFilter
 import io.legado.app.ui.book.read.rememberEyeProtectionActive
-import io.legado.app.ui.theme.ComposeEngine
 import io.legado.app.ui.theme.AppTheme
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.utils.LogUtils
@@ -45,7 +44,6 @@ import io.legado.app.utils.toggleSystemBar
 import io.legado.app.utils.windowSize
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 abstract class BaseComposeActivity(
     private val toolBarTheme: Theme = Theme.Auto,
@@ -178,14 +176,7 @@ abstract class BaseComposeActivity(
     @Composable
     private fun SyncWindowBackground() {
         if (transparent) return
-        val backgroundColor = when (LegadoTheme.composeEngine) {
-            ComposeEngine.Miuix -> {
-                MiuixTheme.colorScheme.surface
-            }
-            ComposeEngine.Oxygen, ComposeEngine.Material, ComposeEngine.Mochi, ComposeEngine.Coui -> {
-                LegadoTheme.colorScheme.background
-            }
-        }
+        val backgroundColor = LegadoTheme.colorScheme.background
         SideEffect {
             if (!hasWindowBgImage) {
                 val colorInt = backgroundColor.toArgb()

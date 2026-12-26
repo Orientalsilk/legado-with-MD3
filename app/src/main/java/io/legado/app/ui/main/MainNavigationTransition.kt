@@ -17,6 +17,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.mutableFloatStateOf
@@ -49,8 +50,6 @@ import androidx.navigationevent.NavigationEvent
 import io.legado.app.domain.model.settings.NavigationAnimationStyle
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.theme.LocalAppUiConfiguration
-import ui.feice.mochi.anim.MochiMotions
-import ui.feice.mochi.shape.MochiRoundedRectangle
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -60,7 +59,7 @@ private const val ScaleDurationMillis = 320
 private const val ScaleFadeMillis = 100
 private const val PageCornerSteps = 56
 private val PageCornerShapes = List(PageCornerSteps + 1) { step ->
-    if (step == 0) RectangleShape else MochiRoundedRectangle((step / 2f).dp)
+    if (step == 0) RectangleShape else RoundedCornerShape((step / 2f).dp)
 }
 
 internal fun AnimatedContentTransitionScope<Scene<NavKey>>.navigationPreset(
@@ -86,7 +85,7 @@ private fun sidePushTransform(forward: Boolean, direction: Int, predictive: Bool
     } else {
         spring(
             dampingRatio = 1f,
-            stiffness = MochiMotions.stiffnessFor(SidePushResponseSeconds),
+            stiffness = 200f,
             visibilityThreshold = IntOffset(1, 1),
         )
     }

@@ -68,7 +68,6 @@ import io.legado.app.ui.widget.components.text.AppText
 import io.legado.app.ui.widget.components.topbar.GlassMediumFlexibleTopAppBar
 import io.legado.app.ui.widget.components.topbar.GlassTopAppBarDefaults
 import io.legado.app.ui.widget.components.topbar.TopBarActionButton
-import io.legado.app.ui.theme.isMiuixHyperOs4Enabled
 import io.legado.app.ui.widget.components.topbar.TopBarNavigationButton
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.collectLatest
@@ -136,7 +135,7 @@ fun AllBookmarkScreen(
 ) {
     val selectedBook = state.selectedBook
     var showSearch by remember(selectedBook?.key) { mutableStateOf(false) }
-    val alwaysShowSearch = isMiuixHyperOs4Enabled()
+    val alwaysShowSearch = false
     val overviewListState = rememberLazyListState()
     val bookmarkListState = rememberLazyListState()
     val noteListState = rememberLazyListState()

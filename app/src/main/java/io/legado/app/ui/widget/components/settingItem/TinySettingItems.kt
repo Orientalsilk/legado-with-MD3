@@ -62,7 +62,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.legado.app.R
-import io.legado.app.ui.theme.ComposeEngine
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.AccentColorButton
 import io.legado.app.ui.widget.components.AppSlider
@@ -76,9 +75,6 @@ import io.legado.app.ui.widget.components.menu.AppChoiceDropdown
 import io.legado.app.ui.widget.components.menu.AppChoiceOption
 import kotlinx.collections.immutable.toImmutableList
 import io.legado.app.ui.widget.components.text.AppText
-import ui.feice.mochi.effect.elastic.mochiPressDeform
-import ui.feice.mochi.shape.MochiCapsule
-import ui.feice.mochi.shape.MochiRoundedRectangle
 
 /**
  * 滑块拖拽状态：宿主（如阅读菜单）可在任意滑块拖动时据此降低自身透明度。
@@ -128,20 +124,12 @@ fun TinySettingItem(
         else -> onClick
     }
     val rowLongClick = onLongClick.takeIf { enabled }
-    val pressModifier = if (
-        LegadoTheme.composeEngine == ComposeEngine.Mochi && (rowClick != null || rowLongClick != null)
-    ) {
-        Modifier.mochiPressDeform(scale = 0.98f, follow = 0.dp)
-    } else {
-        Modifier
-    }
 
     NormalCard(
         onClick = rowClick,
         onLongClick = rowLongClick,
         modifier = modifier
             .padding(bottom = 4.dp)
-            .then(pressModifier)
             .heightIn(min = 56.dp)
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {
@@ -550,11 +538,7 @@ private fun ColorModePill(
     val modeLabel = stringResource(R.string.day_night_switch)
     val mode = stringResource(if (isNightMode) R.string.night else R.string.day)
     val colorLabel = stringResource(R.string.select_color)
-    val pillShape = if (LegadoTheme.composeEngine == ComposeEngine.Mochi) {
-        MochiCapsule
-    } else {
-        RoundedCornerShape(pillHeight)
-    }
+    val pillShape = RoundedCornerShape(pillHeight)
 
     Box(
         modifier = Modifier
@@ -790,11 +774,7 @@ private fun BgImageCard(
     modifier: Modifier = Modifier,
 ) {
     val hasImage = !bgImage.isNullOrBlank()
-    val shape = if (LegadoTheme.composeEngine == ComposeEngine.Mochi) {
-        MochiRoundedRectangle(8.dp)
-    } else {
-        RoundedCornerShape(8.dp)
-    }
+    val shape = RoundedCornerShape(8.dp)
 
     Box(
         modifier = modifier

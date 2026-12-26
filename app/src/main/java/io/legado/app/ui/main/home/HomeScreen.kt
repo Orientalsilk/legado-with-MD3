@@ -3,6 +3,7 @@ package io.legado.app.ui.main.home
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
@@ -35,7 +36,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
-import io.legado.app.ui.widget.components.coui.appVerticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Book
@@ -537,7 +537,7 @@ fun HomeScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .appVerticalScroll(dashboardScrollState),
+                        .verticalScroll(dashboardScrollState),
                 ) {
                     Spacer(
                         modifier = Modifier
@@ -642,7 +642,7 @@ fun HomeScreen(
                         style = LegadoTheme.typography.bodyMedium,
                         modifier = Modifier
                             .heightIn(max = 400.dp)
-                            .appVerticalScroll(rememberScrollState()),
+                            .verticalScroll(rememberScrollState()),
                     )
                 }
             },

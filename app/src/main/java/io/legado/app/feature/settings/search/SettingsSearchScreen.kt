@@ -32,7 +32,6 @@ import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.theme.adaptiveContentPadding
 import io.legado.app.ui.theme.adaptiveHorizontalPadding
 import io.legado.app.ui.widget.components.AppScaffold
-import io.legado.app.ui.widget.components.coui.rememberAppVerticalOverscrollEffect
 import io.legado.app.ui.widget.components.SearchBar
 import io.legado.app.ui.widget.components.SplicedColumnGroup
 import io.legado.app.ui.widget.components.settingItem.ClickableSettingItem
@@ -133,7 +132,6 @@ fun SettingsSearchScreen(
         )
     }) { padding ->
         LazyColumn(
-            overscrollEffect = rememberAppVerticalOverscrollEffect(),
             modifier = Modifier.fillMaxSize().consumeWindowInsets(padding).imePadding(),
             contentPadding = adaptiveContentPadding(
                 top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp,

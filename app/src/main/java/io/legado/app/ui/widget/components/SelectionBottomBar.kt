@@ -1,7 +1,5 @@
 package io.legado.app.ui.widget.components
 
-import android.os.Build
-import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -38,18 +36,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.itos.coui.backdrop.CouiBackdrop
-import com.itos.coui.floatingtoolbar.CouiFloatingToolbarDefaults
-import com.itos.coui.floatingtoolbar.FloatingToolbar
-import com.itos.coui.floatingtoolbar.FloatingToolbarItem
 import io.legado.app.R
-import io.legado.app.ui.theme.ComposeEngine
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.theme.ProvideAppDensity
-import io.legado.app.ui.theme.ThemeResolver
 import io.legado.app.ui.widget.components.button.series.MediumPlainButton
-import io.legado.app.ui.widget.components.coui.LocalCouiPageBackdrop
-import io.legado.app.ui.widget.components.coui.rememberCouiCapsuleRenderer
 import io.legado.app.ui.widget.components.icon.AppIcon
 import io.legado.app.ui.widget.components.icon.AppIcons
 import io.legado.app.ui.widget.components.menu.AppAction
@@ -60,11 +50,6 @@ import io.legado.app.ui.widget.components.menu.AppMenuTriggerScope
 import io.legado.app.ui.widget.components.text.AppText
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.basic.FloatingToolbar as MiuixFloatingToolbar
-import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
-import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
-import top.yukonga.miuix.kmp.basic.IconButtonDefaults as MiuixIconButtonDefaults
 
 data class SelectionActions(
     val primaryAction: ActionItem,
@@ -107,220 +92,13 @@ fun SelectionBottomBar(
         )
         .scale(if (compact) 0.85f else 1f)
 
-    // COUI：走原生胶囊操作栏。玻璃材质会把采样源图层画进自己的 patch，所以采样源必须**不含本栏**：
-    // 唯一合法的来源是 AppScaffold 的浮层槽位（`overlay`）提供的正文源——本栏画在该源之外，
-    // 二者是兄弟节点。若改用窗口级菜单源（AppTheme 的 ProvideCouiMenuBackdrop，录的是整页内容，
-    // 本栏就在其中），源图层会成为自己的子节点，hwui 的 prepareTree 会无限递归直到 RenderThread
-    // 栈溢出（native 闪退，Java 层拦不到）。弹层（ModalBottomSheet / Dialog）里没有这个槽位，
-    // 保持 M3 工具栏。
-    if (LegadoTheme.composeEngine == ComposeEngine.Coui) {
-        val backdrop = LocalCouiPageBackdrop.current
-        if (backdrop != null && ThemeResolver.isCouiSupported()) {
-            CouiSelectionBottomBar(
-                modifier = safeModifier,
-                backdrop = backdrop,
-                onSelectAll = onSelectAll,
-                onSelectInvert = onSelectInvert,
-                primaryAction = primaryAction,
-                secondaryActions = secondaryActions,
-                leadingAction = leadingAction,
-            )
-            return
-        }
-    }
-
-    when (LegadoTheme.composeEngine) {
-        ComposeEngine.Miuix -> MiuixSelectionBottomBar(
-            modifier = safeModifier,
-            onSelectAll = onSelectAll,
-            onSelectInvert = onSelectInvert,
-            primaryAction = primaryAction,
-            secondaryActions = secondaryActions,
-            leadingAction = leadingAction,
-        )
-        ComposeEngine.Oxygen, ComposeEngine.Material, ComposeEngine.Mochi, ComposeEngine.Coui -> MaterialSelectionBottomBar(
-            modifier = safeModifier,
-            onSelectAll = onSelectAll,
-            onSelectInvert = onSelectInvert,
-            primaryAction = primaryAction,
-            secondaryActions = secondaryActions,
-            leadingAction = leadingAction,
-        )
-    }
-}
-
-/** Miuix 栏的胶囊圆角：组件库 catalog 示例（`AppContent` 里的 FloatingToolbar）用 20dp。 */
-private val MiuixSelectionBarCornerRadius = 20.dp
-
-/**
- * Miuix 原生浮动操作栏，形态对齐组件库 catalog：`primary` 实色胶囊 + `onPrimary` 图标，
- * 内容区 8dp padding、动作间 8dp，每个动作都是原生 [MiuixIconButton]（40dp、无底色）。
- *
- * 与其它引擎的差异是刻意的：这里不再借 M3 的 series 按钮 —— 那套按钮会在这条 primary 胶囊上
- * 保留自己的底色/强调色，观感就退回成「和 M3 差不多」；栏内也不区分主次，主操作不再用
- * `secondaryContainer` 强调。点击顺序与无障碍名称和其它引擎一致。
- */
-@Composable
-private fun MiuixSelectionBottomBar(
-    modifier: Modifier,
-    onSelectAll: () -> Unit,
-    onSelectInvert: () -> Unit,
-    primaryAction: ActionItem,
-    secondaryActions: List<ActionItem>,
-    leadingAction: ActionItem?,
-) {
-    val selectAllDescription = stringResource(R.string.select_all)
-    val invertSelectionDescription = stringResource(R.string.invert_selection)
-    val moreActionsDescription = stringResource(R.string.more_menu)
-    val iconTint = MiuixTheme.colorScheme.onPrimary
-    MiuixFloatingToolbar(
-        modifier = modifier,
-        color = MiuixTheme.colorScheme.primary,
-        cornerRadius = MiuixSelectionBarCornerRadius,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(8.dp)
-        ) {
-            MiuixSelectionAction(onSelectAll, Icons.Default.SelectAll, selectAllDescription, iconTint)
-            MiuixSelectionAction(onSelectInvert, Icons.Default.Refresh, invertSelectionDescription, iconTint)
-
-            // 前导动作（可选）：反选之后、主操作之前
-            leadingAction?.let { action ->
-                MiuixSelectionAction(action.onClick, action.icon, action.text, iconTint)
-            }
-
-            MiuixSelectionAction(primaryAction.onClick, primaryAction.icon, primaryAction.text, iconTint)
-
-            if (secondaryActions.isNotEmpty()) {
-                SelectionMoreMenu(
-                    secondaryActions = secondaryActions,
-                    title = moreActionsDescription,
-                    trigger = {
-                        // 纯展示：唯一可点节点由 AppActionMenu(Row) 提供，这里只画图标；
-                        // 尺寸对齐原生 IconButton，和左右动作同高。
-                        Box(
-                            modifier = this.modifier.defaultMinSize(
-                                MiuixIconButtonDefaults.MinWidth,
-                                MiuixIconButtonDefaults.MinHeight,
-                            ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            MiuixIcon(
-                                imageVector = AppIcons.MoreVert,
-                                contentDescription = moreActionsDescription,
-                                tint = iconTint,
-                            )
-                        }
-                    },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun MiuixSelectionAction(
-    onClick: () -> Unit,
-    icon: ImageVector,
-    contentDescription: String,
-    tint: Color,
-) {
-    MiuixIconButton(onClick = onClick) {
-        MiuixIcon(imageVector = icon, contentDescription = contentDescription, tint = tint)
-    }
-}
-
-/**
- * COUI 原生胶囊操作栏：整条栏共享一个玻璃表面、一个跟手高光与一次形变，操作项只承担点击。
- *
- * 与 M3 分支的差异是 COUI 组件的既有形态，不是遗漏：栏高 48dp、每项最小 48dp，且浮动栏内部
- * 不区分主次配色，因此主操作不再用 `secondaryContainer` 强调；点击顺序（全选 / 反选 / 前导 /
- * 主操作 / 更多）与无障碍名称和其它引擎一致。
- *
- * 原生材质创建失败（Shader 初始化异常）时不留下一条空栏，直接退回 M3 工具栏。
- */
-@RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-@Composable
-private fun CouiSelectionBottomBar(
-    modifier: Modifier,
-    backdrop: CouiBackdrop,
-    onSelectAll: () -> Unit,
-    onSelectInvert: () -> Unit,
-    primaryAction: ActionItem,
-    secondaryActions: List<ActionItem>,
-    leadingAction: ActionItem?,
-) {
-    val renderer = rememberCouiCapsuleRenderer()
-    if (renderer == null) {
-        MaterialSelectionBottomBar(
-            modifier = modifier,
-            onSelectAll = onSelectAll,
-            onSelectInvert = onSelectInvert,
-            primaryAction = primaryAction,
-            secondaryActions = secondaryActions,
-            leadingAction = leadingAction,
-        )
-        return
-    }
-    val selectAllDescription = stringResource(R.string.select_all)
-    val invertSelectionDescription = stringResource(R.string.invert_selection)
-    val moreActionsDescription = stringResource(R.string.more_menu)
-    val style = CouiFloatingToolbarDefaults.style()
-    FloatingToolbar(
-        modifier = modifier,
-        backdrop = backdrop,
-        style = style,
-        renderer = renderer,
-    ) {
-        FloatingToolbarItem(onClick = onSelectAll) {
-            CouiToolbarActionIcon(Icons.Default.SelectAll, selectAllDescription)
-        }
-        FloatingToolbarItem(onClick = onSelectInvert) {
-            CouiToolbarActionIcon(Icons.Default.Refresh, invertSelectionDescription)
-        }
-
-        // 前导动作（可选）：反选之后、主操作之前
-        leadingAction?.let { action ->
-            FloatingToolbarItem(onClick = action.onClick) {
-                CouiToolbarActionIcon(action.icon, action.text)
-            }
-        }
-
-        FloatingToolbarItem(onClick = primaryAction.onClick) {
-            CouiToolbarActionIcon(primaryAction.icon, primaryAction.text)
-        }
-
-        if (secondaryActions.isNotEmpty()) {
-            SelectionMoreMenu(
-                secondaryActions = secondaryActions,
-                title = moreActionsDescription,
-                trigger = {
-                    // 纯展示：锚点修饰符已由 AppActionMenu 的外层可点节点承担，这里不能再挂一次
-                    // （COUI 的 couiMenuAnchor 内含 pointerInput，重复挂载会抢在点击之前命中）。
-                    Box(
-                        Modifier.size(CouiFloatingToolbarDefaults.itemSize),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        AppIcon(
-                            imageVector = AppIcons.MoreVert,
-                            contentDescription = moreActionsDescription,
-                            modifier = Modifier.size(CouiFloatingToolbarDefaults.iconSize),
-                        )
-                    }
-                },
-            )
-        }
-    }
-}
-
-@Composable
-private fun CouiToolbarActionIcon(icon: ImageVector, contentDescription: String) {
-    AppIcon(
-        imageVector = icon,
-        contentDescription = contentDescription,
-        modifier = Modifier.size(CouiFloatingToolbarDefaults.iconSize),
+    MaterialSelectionBottomBar(
+        modifier = safeModifier,
+        onSelectAll = onSelectAll,
+        onSelectInvert = onSelectInvert,
+        primaryAction = primaryAction,
+        secondaryActions = secondaryActions,
+        leadingAction = leadingAction,
     )
 }
 

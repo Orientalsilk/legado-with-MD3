@@ -88,7 +88,6 @@ import io.legado.app.ui.book.readaloud.ReadAloudTimerSheet
 import io.legado.app.ui.book.readaloud.ReadAloudVoiceSheet
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.theme.hazeStyle.HazeLegado
-import io.legado.app.ui.util.rememberBlurBackdrop
 import io.legado.app.ui.widget.components.AppScaffold
 import io.legado.app.ui.widget.components.button.series.MediumPlainButton
 import io.legado.app.ui.widget.components.button.series.MediumTonalButton
@@ -105,11 +104,6 @@ import io.legado.app.ui.widget.components.text.AppText
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.blur.BlendColorEntry
-import top.yukonga.miuix.kmp.blur.BlurBlendMode
-import top.yukonga.miuix.kmp.blur.BlurDefaults
-import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.textureBlur
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
@@ -128,25 +122,7 @@ fun ReadAloudPlayerScreenContent(
     val pagerHazeState = remember { HazeState() }
     val hazeEnabled =
         state.bgMode != ReadAloudBgMode.Solid && state.bgMode != ReadAloudBgMode.Transparent
-    val textBackdrop = rememberBlurBackdrop()
-    val flowingLightActive = state.bgMode == ReadAloudBgMode.FlowingLight
-    val flowingTextModifier = if (flowingLightActive && textBackdrop != null) {
-        // textureBlur 每次调用都会新建内部 effects lambda，元素 equals 必然失败，
-        // 节点会对每次重组重跑一遍效果管线。这里用 remembered 的颜色与 Modifier，
-        // 让所有引用它的文本共用同一个元素实例，重组时直接命中 equals 短路。
-        val flowingTextColors = BlurDefaults.blurColors(blendColors = flowingTextBlend())
-        remember(textBackdrop, flowingTextColors) {
-            Modifier.textureBlur(
-                backdrop = textBackdrop,
-                shape = RoundedCornerShape(4.dp),
-                blurRadius = 150f,
-                colors = flowingTextColors,
-                contentBlendMode = ComposeBlendMode.DstIn,
-            )
-        }
-    } else {
-        Modifier
-    }
+    val flowingTextModifier: Modifier = Modifier
     LaunchedEffect(horizontalPagerState.currentPage) {
         if (horizontalPagerState.currentPage != 2) isTextPageUserScrolling = false
     }
@@ -387,11 +363,7 @@ fun ReadAloudPlayerScreenContent(
                 path = state.coverPath,
                 sourceOrigin = state.sourceOrigin,
                 bgMode = state.bgMode,
-                modifier = if (flowingLightActive && textBackdrop != null) {
-                    Modifier.layerBackdrop(textBackdrop)
-                } else {
-                    Modifier
-                },
+                modifier = Modifier,
             )
             HorizontalPager(
                 state = horizontalPagerState,
@@ -747,27 +719,4 @@ private fun formatPosition(value: Int): String = if (value < 1000) {
 }
 
 private const val BOTTOM_BAR_RESTORE_DELAY_MILLIS = 650L
-
-@Composable
-private fun flowingTextBlend(): List<BlendColorEntry> {
-    val isDark = LegadoTheme.isDark
-    return remember(isDark) {
-        if (isDark) {
-            listOf(
-                BlendColorEntry(Color(0xe6a1a1a1), BlurBlendMode.ColorDodge),
-                BlendColorEntry(Color(0x4de6e6e6), BlurBlendMode.LinearLight),
-                BlendColorEntry(Color(0xff1af500), BlurBlendMode.Lab),
-            )
-        } else {
-            listOf(
-                BlendColorEntry(Color(0xcc4a4a4a), BlurBlendMode.ColorBurn),
-                BlendColorEntry(Color(0xff4f4f4f), BlurBlendMode.LinearLight),
-                BlendColorEntry(Color(0xff1af200), BlurBlendMode.Lab),
-            )
-        }
-    }
-}
-
-
-
 

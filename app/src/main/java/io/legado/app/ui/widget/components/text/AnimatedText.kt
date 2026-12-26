@@ -29,9 +29,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import io.legado.app.domain.model.settings.TextAnimationLevel
 import io.legado.app.ui.theme.LocalAppUiConfiguration
-import ui.feice.mochi.effect.content.MochiBlurCrossfade
-import ui.feice.mochi.effect.content.MochiBlurTransition
-import ui.feice.mochi.effect.content.MochiBlurTransitions
 
 @Composable
 fun AnimatedText(
@@ -54,7 +51,6 @@ fun AnimatedText(
     style: TextStyle = LocalTextStyle.current
 ) {
     val level = LocalAppUiConfiguration.current.appShell.textAnimationLevel
-    val transition = remember(level) { level.blurTransition(MochiBlurTransitions.Counter) }
     Row(
         modifier = modifier.clearAndSetSemantics { this.text = AnnotatedString(text) },
         verticalAlignment = Alignment.CenterVertically,
@@ -64,7 +60,6 @@ fun AnimatedText(
             AnimatedTextReplacement(
                 text = character,
                 level = level,
-                transition = transition,
                 direction = 1,
             ) { target ->
                 AppText(
@@ -116,7 +111,6 @@ fun AnimatedTextLine(
     style: TextStyle = LocalTextStyle.current
 ) {
     val level = LocalAppUiConfiguration.current.appShell.textAnimationLevel
-    val transition = remember(level) { level.blurTransition(MochiBlurTransitions.Replace) }
     val alignment = when (textAlign ?: style.textAlign) {
         TextAlign.Center -> Alignment.Center
         TextAlign.End -> Alignment.CenterEnd
@@ -128,7 +122,6 @@ fun AnimatedTextLine(
         text = text,
         modifier = modifier,
         level = level,
-        transition = transition,
         alignment = alignment,
     ) { targetText ->
         val isCurrent = targetText == text
@@ -158,27 +151,10 @@ fun AnimatedTextLine(
     }
 }
 
-private fun TextAnimationLevel.blurTransition(base: MochiBlurTransition): MochiBlurTransition? =
-    when (this) {
-        TextAnimationLevel.Slide, TextAnimationLevel.Off -> null
-        TextAnimationLevel.Subtle -> base.copy(
-            blur = base.blur * 0.5f,
-            scale = 1f - (1f - base.scale) * 0.5f,
-            slide = base.slide * 0.5f,
-        )
-        TextAnimationLevel.Standard -> base
-        TextAnimationLevel.Strong -> base.copy(
-            blur = base.blur * 1.5f,
-            scale = 1f - (1f - base.scale) * 1.5f,
-            slide = base.slide * 1.25f,
-        )
-    }
-
 @Composable
 private fun AnimatedTextReplacement(
     text: String,
     level: TextAnimationLevel,
-    transition: MochiBlurTransition?,
     modifier: Modifier = Modifier,
     direction: Int = 0,
     alignment: Alignment = Alignment.CenterStart,
@@ -186,14 +162,6 @@ private fun AnimatedTextReplacement(
 ) {
     when {
         level == TextAnimationLevel.Off -> Box(modifier, contentAlignment = alignment) { content(text) }
-        transition != null -> MochiBlurCrossfade(
-            targetState = text,
-            modifier = modifier,
-            transition = transition,
-            direction = direction,
-            contentAlignment = alignment,
-            content = content,
-        )
         else -> AnimatedContent(
             targetState = text,
             modifier = modifier,

@@ -46,7 +46,6 @@ import io.legado.app.data.entities.rule.ExploreKind
 import io.legado.app.help.http.handleRenderProcessGone
 import io.legado.app.ui.widget.components.modalBottomSheet.MarkdownSheet
 import io.legado.app.ui.rss.read.VisibleWebViewCompose
-import io.legado.app.ui.theme.ComposeEngine
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.AppTextField
 import io.legado.app.ui.widget.components.button.series.MediumTonalButton
@@ -61,7 +60,6 @@ import io.legado.app.ui.widget.components.menu.AppActionGroup
 import io.legado.app.ui.widget.components.menu.AppActionMenu
 import io.legado.app.ui.widget.components.modalBottomSheet.AppModalBottomSheet
 import kotlinx.collections.immutable.persistentListOf
-import top.yukonga.miuix.kmp.squircle.LocalSquircleEnabled
 
 @Composable
 fun SourceLoginSheetHost(
@@ -244,7 +242,7 @@ private fun SourceLoginRow(
                 modifier = modifier,
                 backgroundColor = LegadoTheme.colorScheme.surface,
                 minHeight = 44.dp,
-                isMiuix = LegadoTheme.composeEngine == ComposeEngine.Miuix,
+                isMiuix = false,
                 displayNameOverride = row.title,
                 valueOverride = value,
                 onValueChange = onValueChange,
@@ -286,10 +284,6 @@ private fun SourceLoginWebSheet(
     onIntent: (SourceLoginIntent) -> Unit,
     onOpenExternalUrl: (String) -> Unit,
 ) {
-    // Miuix 的超椭圆遮罩会把 WebView 包进离屏图层，部分 Android 13 设备可能在
-    // HWUI GLFunctorDrawable 绘制时原生崩溃（#2546）。在整个弹层外回退普通圆角，
-    // 避免仅包住 WebView 内容而遗漏 WindowBottomSheet 自身的遮罩。
-    CompositionLocalProvider(LocalSquircleEnabled provides false) {
         AppModalBottomSheet(
             show = state.mode == SourceLoginMode.Web && !state.loading,
             onDismissRequest = { onIntent(SourceLoginIntent.Back) },
@@ -316,7 +310,7 @@ private fun SourceLoginWebSheet(
                 )
             }
         }
-    }
+    
 }
 
 // MissingOnRenderProcessGone：该规则按 Java PSI 查构造调用，看不到 Kotlin 匿名对象里的 override。

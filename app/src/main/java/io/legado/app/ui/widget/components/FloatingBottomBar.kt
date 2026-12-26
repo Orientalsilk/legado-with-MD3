@@ -78,23 +78,11 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import com.kyant.capsule.ContinuousCapsule
-import com.itos.coui.shape.CouiCapsuleShape
-import com.itos.coui.theme.CouiTheme
-import com.itos.coui.effect.couiNavigationFeedback
 import io.legado.app.domain.model.settings.customColors
 import io.legado.app.ui.animation.DampedDragAnimation
 import io.legado.app.ui.animation.InteractiveHighlight
 import io.legado.app.ui.theme.LegadoTheme
-import io.legado.app.ui.theme.ComposeEngine
 import io.legado.app.ui.theme.LocalAppUiConfiguration
-import io.legado.app.ui.theme.LocalMiuixBarBackdrop
-import io.legado.app.ui.theme.ThemeResolver
-import io.legado.app.ui.theme.miuixCapsuleGlass
-import io.legado.app.ui.widget.components.coui.LocalCouiFloatingNavigation
-import io.legado.app.ui.widget.components.coui.couiFloatingCapsule
-import ui.feice.mochi.effect.glass.LocalMochiBackdrop
-import ui.feice.mochi.effect.glass.MochiGlassSurface
-import ui.feice.mochi.theme.MochiTheme
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -114,18 +102,12 @@ fun RowScope.FloatingBottomBarItem(
 ) {
     val scale = LocalFloatingBottomBarTabScale.current
     val interactive = enabled && LocalFloatingBottomBarTabInteractive.current
-    val isCoui = LegadoTheme.composeEngine == ComposeEngine.Coui
-    val interaction = if (isCoui && interactive) {
-        val source = remember { MutableInteractionSource() }
-        Modifier
-            .couiNavigationFeedback(LegadoTheme.isDark, source)
-            .selectable(selected, source, indication = null, role = Role.Tab, onClick = onClick)
-    } else if (interactive) {
+    val interaction = if (interactive) {
         Modifier.clickable(interactionSource = null, indication = null, role = Role.Tab, onClick = onClick)
     } else Modifier
     Column(
         modifier
-            .clip(if (isCoui) CouiCapsuleShape else ContinuousCapsule)
+            .clip(ContinuousCapsule)
             // 背景采样副本与隐藏的导航项不能保留触摸节点，alpha=0 不会取消命中。
             .then(interaction)
             .fillMaxHeight()
@@ -135,7 +117,7 @@ fun RowScope.FloatingBottomBarItem(
                 scaleX = currentScale
                 scaleY = currentScale
             },
-        verticalArrangement = Arrangement.spacedBy(if (isCoui) 2.dp else 1.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
         content = content
     )
@@ -160,18 +142,13 @@ fun FloatingBottomBar(
     val menuAlpha = ((compactProgress - 0.35f) / 0.65f).coerceIn(0f, 1f)
     val isInLightTheme = !LegadoTheme.isDark
     val themeSettings = LocalAppUiConfiguration.current.theme
-    val engine = LegadoTheme.composeEngine
-    val isCoui = engine == ComposeEngine.Coui
-    val couiNavigation = LocalCouiFloatingNavigation.current
-    val capsuleShape = if (isCoui) CouiCapsuleShape else ContinuousCapsule
-    val horizontalPadding = if (isCoui) 12.dp else 4.dp
-    val barHeight = if (isCoui) lerp(56f, 64f, compactProgress).dp else 64.dp
-    val materialBackdrop = backdrop.takeIf { engine == ComposeEngine.Material && isBlurEnabled }
-    val miuixGlass = engine == ComposeEngine.Miuix && isBlurEnabled && LocalMiuixBarBackdrop.current != null
-    val mochiBackdrop = if (engine == ComposeEngine.Mochi && isBlurEnabled) LocalMochiBackdrop.current else null
+    val capsuleShape = ContinuousCapsule
+    val horizontalPadding = 4.dp
+    val barHeight = 64.dp
+    val materialBackdrop = backdrop.takeIf { isBlurEnabled }
     val customColors = themeSettings.customColors(LegadoTheme.isDark)
     val hasCustomColors = themeSettings.appTheme == "12" &&
-        themeSettings.enableDeepPersonalization && (engine != ComposeEngine.Oxygen || themeSettings.useMiuixMonet)
+        themeSettings.enableDeepPersonalization
     val accentColor = if (hasCustomColors && customColors.primary != 0) {
         Color(customColors.primary)
     } else {
@@ -181,8 +158,6 @@ fun FloatingBottomBar(
         Color(customColors.secondary).copy(
             alpha = if (isBlurEnabled) themeSettings.bottomBarBlurAlpha / 100f else 1f
         )
-    } else if (engine == ComposeEngine.Coui) {
-        CouiTheme.colorScheme.surface
     } else if (isBlurEnabled) {
         LegadoTheme.colorScheme.surfaceContainer.copy(
             alpha = themeSettings.bottomBarBlurAlpha / 100f
@@ -192,10 +167,10 @@ fun FloatingBottomBar(
     }
 
     val tabsBackdrop = if (materialBackdrop != null) rememberLayerBackdrop() else null
-    val indicatorColor = when {
-        isCoui -> Color.Transparent
-        isInLightTheme -> Color.Black.copy(alpha = 0.1f)
-        else -> Color.White.copy(alpha = 0.1f)
+    val indicatorColor = if (isInLightTheme) {
+        Color.Black.copy(alpha = 0.1f)
+    } else {
+        Color.White.copy(alpha = 0.1f)
     }
     val density = LocalDensity.current
     val totalPaddingPx = with(density) { (horizontalPadding * 2).toPx() }
@@ -321,14 +296,6 @@ fun FloatingBottomBar(
                 )
                 .then(
                     when {
-                        engine == ComposeEngine.Coui && isBlurEnabled && couiNavigation != null &&
-                            ThemeResolver.isCouiSupported() -> couiFloatingCapsule(
-                                backdrop = couiNavigation.backdrop,
-                                renderer = couiNavigation.renderer,
-                            ) { size ->
-                                val scale = with(density) { 16.dp.toPx() } / size.width.coerceAtLeast(1f)
-                                1f + scale * dampedDragAnimation.pressProgress
-                            }
                         materialBackdrop != null -> Modifier.drawBackdrop(
                             backdrop = materialBackdrop,
                             shape = { ContinuousCapsule },
@@ -352,12 +319,6 @@ fun FloatingBottomBar(
                             },
                             onDrawSurface = { drawRect(containerColor) },
                         )
-                        miuixGlass -> Modifier.miuixCapsuleGlass(
-                            tint = containerColor,
-                            blurRadius = themeSettings.bottomBarBlurRadius.dp,
-                            lensRadius = themeSettings.bottomBarLensRadius.dp,
-                        )
-                        mochiBackdrop != null -> Modifier
                         else -> Modifier.shadow(4.dp, capsuleShape, clip = false)
                             .background(containerColor.copy(alpha = 1f), capsuleShape)
                     },
@@ -372,9 +333,6 @@ fun FloatingBottomBar(
                 .height(barHeight)
                 .then(if (compactProgress > 0f) Modifier.clip(capsuleShape) else Modifier),
         ) {
-            if (mochiBackdrop != null) {
-                MochiGlassSurface(Modifier.matchParentSize(), material = MochiTheme.materials.bar, backdrop = mochiBackdrop) {}
-            }
             Row(
                 Modifier
                     .then(
@@ -392,7 +350,6 @@ fun FloatingBottomBar(
                     }
                     .graphicsLayer { alpha = navigationAlpha }
                     .then(if (compactProgress > 0f) Modifier.clearAndSetSemantics {} else Modifier)
-                    .then(if (isCoui) Modifier.selectableGroup() else Modifier)
                     .padding(horizontal = horizontalPadding, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 content = content,

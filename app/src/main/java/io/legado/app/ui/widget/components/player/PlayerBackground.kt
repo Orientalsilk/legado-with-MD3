@@ -1,5 +1,6 @@
 package io.legado.app.ui.widget.components.player
 
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,7 +16,6 @@ import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.effect.BgEffectBackground
 import io.legado.app.ui.widget.components.effect.BgEffectConfig
 import io.legado.app.ui.widget.components.image.cover.CoverBlurBackdrop
-import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 
 /**
  * 播放器通用背景：纯色 / 封面模糊 / 流动光 / 透明 四种模式。
@@ -38,7 +38,7 @@ fun PlayerBackground(
         }
 
         ReadAloudBgMode.FlowingLight -> {
-            val shaderSupported = remember { isRuntimeShaderSupported() }
+            val shaderSupported = remember { Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU }
             if (shaderSupported) {
                 val coverPreset = rememberCoverDerivedPreset()
                 Box(modifier.fillMaxSize()) {

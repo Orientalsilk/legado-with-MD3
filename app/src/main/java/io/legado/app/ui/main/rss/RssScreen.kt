@@ -56,7 +56,6 @@ import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.theme.adaptiveContentPadding
 import io.legado.app.ui.theme.LocalBottomOverlayPadding
 import io.legado.app.ui.widget.components.alert.AppAlertDialog
-import io.legado.app.ui.widget.components.coui.rememberAppVerticalOverscrollEffect
 import io.legado.app.ui.widget.components.card.GlassCard
 import io.legado.app.ui.widget.components.menu.AppAction
 import io.legado.app.ui.widget.components.menu.AppActionGroup
@@ -199,7 +198,6 @@ fun RssScreen(
             contentWindowInsets = WindowInsets(0)
         ) { paddingValues ->
             LazyVerticalGrid(
-                overscrollEffect = rememberAppVerticalOverscrollEffect(),
                 columns = GridCells.Adaptive(minSize = 72.dp),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = adaptiveContentPadding(

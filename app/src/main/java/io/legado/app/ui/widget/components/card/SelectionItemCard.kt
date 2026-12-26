@@ -42,9 +42,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import io.legado.app.R
-import io.legado.app.ui.theme.ComposeEngine
 import io.legado.app.ui.theme.LegadoTheme
-import io.legado.app.ui.theme.LegadoTheme.composeEngine
 import io.legado.app.ui.widget.components.AdaptiveSwitch
 import io.legado.app.ui.widget.components.reorderAccessibility
 import io.legado.app.ui.widget.components.button.series.SmallPlainButton
@@ -54,7 +52,6 @@ import io.legado.app.ui.widget.components.menu.AppAnchoredPanel
 import io.legado.app.ui.widget.components.text.AppText
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.ReorderableLazyListState
-import top.yukonga.miuix.kmp.basic.BasicComponent
 
 @Composable
 fun SelectionItemCard(
@@ -79,18 +76,15 @@ fun SelectionItemCard(
     editContentDescription: String? = null,
     moreContentDescription: String? = null
 ) {
-    val isMiuix = composeEngine == ComposeEngine.Miuix
     // 多选行只保留卡片一个焦点：名称（含副标题）提升为卡片描述，
     // 由 Checkbox 角色承载勾选态，一次读完“未勾选，名称”。
     val a11yDescription = contentDescription
         ?: if (subtitle.isNullOrBlank()) title else "$title, $subtitle"
     val animatedContainerColor by animateColorAsState(
         targetValue = if (isSelected)
-            selectedContainerColor
-                ?: if (isMiuix) LegadoTheme.colorScheme.secondaryContainer else LegadoTheme.colorScheme.secondaryContainer
+            selectedContainerColor ?: LegadoTheme.colorScheme.secondaryContainer
         else
-            containerColor
-                ?: if (isMiuix) LegadoTheme.colorScheme.surfaceContainer else LegadoTheme.colorScheme.surfaceContainerLow,
+            containerColor ?: LegadoTheme.colorScheme.surfaceContainerLow,
         animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
         label = "CardColor"
     )
@@ -194,23 +188,14 @@ fun SelectionItemCardContent(
             }
         }
 
-        when (composeEngine) {
-            ComposeEngine.Miuix -> {
-                BasicComponent(
-                    // 多选模式下卡片根已承载名称与勾选态；内部容器自带合并边界会把
-                    // 标题文本拆成第二个焦点，这里整块清空。
-                    modifier = Modifier.weight(1f)
-                        .then(if (inSelectionMode) Modifier.clearAndSetSemantics { } else Modifier)
-                ) {
-                    AppText(
-                        text = title,
-                        style = LegadoTheme.typography.titleSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    when {
-                        supportingContent != null -> supportingContent()
-                        !subtitle.isNullOrBlank() -> {
+                    ListItem(
+                // 同上：多选模式下清空内部容器语义，避免标题文本成为第二个焦点。
+                modifier = Modifier.weight(1f)
+                    .then(if (inSelectionMode) Modifier.clearAndSetSemantics { } else Modifier),
+                supportingContent = when {
+                    supportingContent != null -> supportingContent
+                    !subtitle.isNullOrBlank() -> {
+                        {
                             AppText(
                                 text = subtitle,
                                 style = LegadoTheme.typography.bodySmall,
@@ -219,38 +204,17 @@ fun SelectionItemCardContent(
                             )
                         }
                     }
-                }
+                    else -> null
+                },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+            ) {
+                AppText(
+                    text = title,
+                    style = LegadoTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
-            ComposeEngine.Oxygen, ComposeEngine.Material, ComposeEngine.Mochi, ComposeEngine.Coui -> {
-                ListItem(
-                    // 同上：多选模式下清空内部容器语义，避免标题文本成为第二个焦点。
-                    modifier = Modifier.weight(1f)
-                        .then(if (inSelectionMode) Modifier.clearAndSetSemantics { } else Modifier),
-                    supportingContent = when {
-                        supportingContent != null -> supportingContent
-                        !subtitle.isNullOrBlank() -> {
-                            {
-                                AppText(
-                                    text = subtitle,
-                                    style = LegadoTheme.typography.bodySmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                        else -> null
-                    },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-                ) {
-                    AppText(
-                        text = title,
-                        style = LegadoTheme.typography.titleSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
 
         Row(
             verticalAlignment = Alignment.CenterVertically,

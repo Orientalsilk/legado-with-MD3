@@ -3,7 +3,6 @@ package io.legado.app.ui.widget.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
@@ -16,17 +15,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.legado.app.R
-import io.legado.app.ui.theme.ComposeEngine
 import io.legado.app.ui.theme.LegadoTheme
-import io.legado.app.ui.widget.components.button.series.SmallButtonSize
 import io.legado.app.ui.widget.components.button.series.SmallOutlinedButton
-import io.legado.app.ui.widget.components.button.series.smallIconSize
 import io.legado.app.ui.widget.components.card.TextCard
-import io.legado.app.ui.widget.components.icon.AppIcon
-import io.legado.app.ui.widget.components.mochi.keyboardClick
-import ui.feice.mochi.basic.MochiButtonStyle
-import ui.feice.mochi.basic.MochiIconButton
-import ui.feice.mochi.theme.LocalContentColor
 
 @Composable
 fun ValueStepper(
@@ -91,31 +82,11 @@ private fun ValueStepButton(
     icon: ImageVector,
     contentDescription: String,
 ) {
-    if (LegadoTheme.composeEngine == ComposeEngine.Mochi) {
-        MochiIconButton(
-            onClick = onClick,
-            enabled = enabled,
-            size = SmallButtonSize,
-            style = MochiButtonStyle.Outlined,
-            modifier = Modifier
-                .keyboardClick(enabled, onClick)
-                .semantics(mergeDescendants = true) {
-                    this.contentDescription = contentDescription
-                },
-        ) {
-            AppIcon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(smallIconSize),
-                tint = LocalContentColor.current,
-            )
-        }
-    } else {
-        SmallOutlinedButton(
+    SmallOutlinedButton(
             onClick = onClick,
             enabled = enabled,
             icon = icon,
             contentDescription = contentDescription,
         )
-    }
+
 }

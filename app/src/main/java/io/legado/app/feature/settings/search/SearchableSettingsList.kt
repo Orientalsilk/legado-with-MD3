@@ -1,6 +1,5 @@
 package io.legado.app.feature.settings.search
 
-import io.legado.app.ui.widget.components.coui.rememberAppVerticalOverscrollEffect
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -97,7 +96,6 @@ fun SearchableSettingsList(
         LazyColumn(
             modifier, state, contentPadding,
             verticalArrangement = verticalArrangement,
-            overscrollEffect = rememberAppVerticalOverscrollEffect(),
         ) {
             if (requested != null) item("settings-search-status") {
                 if (unavailable) AppText(

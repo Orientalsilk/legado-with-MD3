@@ -4,6 +4,7 @@ import io.legado.app.feature.settings.search.SearchableSetting
 import io.legado.app.feature.settings.search.SearchableSettingsList
 import android.graphics.Bitmap
 import androidx.annotation.StringRes
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import io.legado.app.ui.widget.components.coui.appVerticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -431,7 +431,7 @@ private fun BubbleEditSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .imePadding()
-                .appVerticalScroll(rememberScrollState()),
+                .verticalScroll(rememberScrollState()),
         ) {
             AppTextFieldSurface(
                 value = config.name,

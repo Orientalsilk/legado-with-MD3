@@ -118,7 +118,6 @@ import io.legado.app.help.http.handleRenderProcessGone
 import io.legado.app.help.webView.WebJsExtensions
 import io.legado.app.ui.association.OnLineImportActivity
 import io.legado.app.ui.main.homepage.modules.BannerModule
-import io.legado.app.ui.theme.ComposeEngine
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.theme.LocalAppUiConfiguration
 import io.legado.app.ui.theme.LocalHazeState
@@ -127,11 +126,9 @@ import io.legado.app.ui.theme.ProvideColorSchemeOverride
 import io.legado.app.ui.theme.ThemeOverrideState
 import io.legado.app.ui.theme.animateColorSchemeAsState
 import io.legado.app.ui.theme.fadingEdge
-import io.legado.app.ui.theme.isMiuixHyperOs4Enabled
 import io.legado.app.ui.theme.rememberImageSeedColor
 import io.legado.app.ui.theme.rememberThemeOverride
 import io.legado.app.ui.theme.responsiveHazeEffectFixedStyle
-import io.legado.app.ui.theme.MiuixBlurredTopBar
 import io.legado.app.ui.widget.components.AppPullToRefresh
 import io.legado.app.ui.widget.components.AppScaffold
 import io.legado.app.ui.widget.components.AppTextField
@@ -162,13 +159,9 @@ import io.legado.app.ui.widget.components.text.MarkdownBlock
 import io.legado.app.ui.widget.components.topbar.GlassTopAppBarDefaults
 import io.legado.app.ui.widget.components.topbar.GlassTopAppBarScrollBehavior
 import io.legado.app.ui.widget.components.topbar.M3GlassScrollBehavior
-import io.legado.app.ui.widget.components.topbar.MiuixGlassScrollBehavior
-import io.legado.app.ui.widget.components.topbar.MiuixNativeTopBar
 import io.legado.app.ui.widget.components.topbar.TopBarActionButton
 import io.legado.app.ui.widget.components.topbar.TopBarActionsRow
-import io.legado.app.ui.widget.components.mochi.ProvideMochiScrollBlurProgress
 import io.legado.app.ui.widget.components.topbar.TopBarNavigationButton
-import ui.feice.mochi.basic.MochiButtonDefaults
 import io.legado.app.ui.widget.components.variable.VariableEditorSheet
 import io.legado.app.utils.ColorUtils
 import io.legado.app.utils.HtmlFormatter
@@ -183,10 +176,8 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import kotlin.math.abs
 import io.legado.app.model.BookCover as BookCoverModel
-import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -307,14 +298,7 @@ private fun BookInfoScreenContent(
     onNetworkCoverLoadError: (String?) -> Unit,
     onOpenExplore: (title: String, url: String) -> Unit,
 ) {
-    val isMiuix = LegadoTheme.composeEngine == ComposeEngine.Miuix
-    val intro = state.book?.intro
-    val hasWebIntro = remember(intro) { parseBookInfoIntro(intro) is BookInfoIntroContent.Web }
-    val scrollBehavior = if (isMiuix) {
-        MiuixGlassScrollBehavior(MiuixScrollBehavior())
-    } else {
-        M3GlassScrollBehavior(TopAppBarDefaults.exitUntilCollapsedScrollBehavior())
-    }
+    val scrollBehavior = M3GlassScrollBehavior(TopAppBarDefaults.exitUntilCollapsedScrollBehavior())
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -366,7 +350,7 @@ private fun BookInfoScreenContent(
         },
         alwaysDrawBehindBars = true,
         // 详情简介的 WebView 不能被录进 HyperOS 4 的背景图层（#2610）。
-        disableContentSampling = isMiuixHyperOs4Enabled() && hasWebIntro,
+        disableContentSampling = false,
     ) { paddingValues ->
         val book = state.book
         if (book == null) {
@@ -767,15 +751,9 @@ private fun BookInfoTransparentTopAppBar(
     scrollBehavior: GlassTopAppBarScrollBehavior,
 ) {
     val hazeState = LocalHazeState.current
-    val isMiuix = LegadoTheme.composeEngine == ComposeEngine.Miuix
-    val isMochi = LegadoTheme.composeEngine == ComposeEngine.Mochi
     // The M3 host supplies 4dp inside each slot. Complete the engine's outer margin.
-    val slotEdgePadding = if (isMochi) MochiButtonDefaults.BarHorizontalPadding - 4.dp else 12.dp
-    val collapsedColor = if (isMiuix) {
-        GlassTopAppBarDefaults.getMiuixAppBarColor()
-    } else {
-        GlassTopAppBarDefaults.scrolledContainerColor()
-    }
+    val slotEdgePadding = 12.dp
+    val collapsedColor = GlassTopAppBarDefaults.scrolledContainerColor()
     val isAtTop = scrollBehavior.collapsedFraction <= 0.001f
     val resolvedColor = if (isAtTop) Color.Transparent else collapsedColor
     val topBarColors = TopAppBarDefaults.topAppBarColors(
@@ -783,41 +761,13 @@ private fun BookInfoTransparentTopAppBar(
         scrolledContainerColor = resolvedColor,
     )
 
-    if (isMiuix) {
-        val miuixBehavior = (scrollBehavior as? MiuixGlassScrollBehavior)?.miuixBehavior
-        val navigationIcon: @Composable () -> Unit = { TopBarNavigationButton(onClick = onBackPressed) }
-        val actions: @Composable RowScope.() -> Unit = {
-            BookInfoTopBarActions(state = state, onMenuAction = onMenuAction)
-        }
-        MiuixNativeTopBar(
-            title = "",
-            scrollBehavior = miuixBehavior,
-            defaultWindowInsetsPadding = true,
-            navigationIcon = navigationIcon,
-            actions = actions,
-        ) {
-            MiuixBlurredTopBar(scrollBehavior = miuixBehavior, fixedStyle = true) {
-                MiuixTopAppBar(
-                    title = "",
-                    navigationIcon = navigationIcon,
-                    actions = actions,
-                    color = resolvedColor,
-                    scrollBehavior = miuixBehavior,
-                )
-            }
-        }
-    } else {
-        if (isMochi) ProvideMochiScrollBlurProgress { scrollBehavior.collapsedFraction }
         MediumFlexibleTopAppBar(
             modifier = hazeState?.let { Modifier.responsiveHazeEffectFixedStyle(it) } ?: Modifier,
             title = { AppText(text = "", maxLines = 1) },
             navigationIcon = {
-                // This M3 slot contributes 4dp itself. Complete Mochi's 16dp edge margin.
+                // This M3 slot contributes 4dp itself. Complete the outer margin.
                 TopBarNavigationButton(
                     onClick = onBackPressed,
-                    modifier = if (isMochi) {
-                        Modifier.padding(start = slotEdgePadding)
-                    } else Modifier,
                 )
             },
             actions = {
@@ -833,7 +783,6 @@ private fun BookInfoTransparentTopAppBar(
             scrollBehavior = (scrollBehavior as? M3GlassScrollBehavior)?.m3Behavior,
             colors = topBarColors,
         )
-    }
 }
 
 @Composable

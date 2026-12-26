@@ -3,11 +3,7 @@ package io.legado.app.ui.widget.components.navigation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import io.oxygenx.ui.navigation.NavigationBarItem as OxygenNavigationBarItem
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
@@ -27,23 +23,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.HorizontalAlignmentLine
 import androidx.compose.ui.layout.Measured
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.domain.model.settings.customColors
-import io.legado.app.ui.theme.ComposeEngine
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.theme.LocalAppUiConfiguration
 import io.legado.app.ui.theme.LocalHazeState
 import io.legado.app.ui.theme.regularHazeEffect
-import io.legado.app.ui.theme.miuixBottomBarBlur
 import io.legado.app.ui.widget.components.GlassDefaults
 import io.legado.app.ui.widget.components.text.AnimatedText
-import top.yukonga.miuix.kmp.basic.NavigationBarDisplayMode
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.basic.NavigationBar as MiuixNavigationBar
-import top.yukonga.miuix.kmp.basic.NavigationBarItem as MiuixNavigationBarItem
 
 @Composable
 fun AppNavigationBar(
@@ -54,75 +41,34 @@ fun AppNavigationBar(
 ) {
     val configuration = LocalAppUiConfiguration.current
     val themeSettings = configuration.theme
-    val miuixMode = when {
-        !showLabel -> NavigationBarDisplayMode.IconOnly
-        alwaysShowLabel -> NavigationBarDisplayMode.IconAndText
-        else -> NavigationBarDisplayMode.IconWithSelectedLabel
-    }
     val opacity = (themeSettings.bottomBarOpacity.coerceIn(0, 100)) / 100f
     val customSecondaryColor = themeSettings.customColors(LegadoTheme.isDark).secondary
     val hasCustomSecondary = themeSettings.appTheme == "12" &&
-        themeSettings.enableDeepPersonalization && customSecondaryColor != 0 &&
-        (LegadoTheme.composeEngine != ComposeEngine.Oxygen || themeSettings.useMiuixMonet)
+        themeSettings.enableDeepPersonalization && customSecondaryColor != 0
     val hazeState = LocalHazeState.current
     val hazeModifier = if (hazeState != null) {
         Modifier.regularHazeEffect(hazeState)
     } else {
         Modifier
     }
-
-    when (LegadoTheme.composeEngine) {
-        ComposeEngine.Oxygen -> {
-            val baseColor = if (hasCustomSecondary) Color(customSecondaryColor)
-                else io.oxygenx.theme.OxygenTheme.colorScheme.surfaceContainer
-            io.oxygenx.material3.ProvideMaterial3Content {
-                io.oxygenx.ui.navigation.NavigationBar(
-                    modifier = modifier.navigationBarsPadding(),
-                    colors = io.oxygenx.ui.navigation.NavigationBarDefaults.colors(containerColor = baseColor.copy(alpha = baseColor.alpha * opacity)),
-                    content = content,
-                )
-            }
-        }
-        ComposeEngine.Miuix -> {
-            val baseColor =
-                if (hasCustomSecondary) {
-                    Color(customSecondaryColor)
-                } else {
-                    GlassDefaults.glassColor(
-                        noBlurColor = MiuixTheme.colorScheme.surface,
-                        blurAlpha = GlassDefaults.TransparentAlpha
-                    )
-                }
-            val finalColor = baseColor.copy(alpha = (baseColor.alpha * opacity).coerceIn(0f, 1f))
-
-            MiuixNavigationBar(
-                modifier = modifier.miuixBottomBarBlur(),
-                color = finalColor,
-                mode = miuixMode,
-                content = content
+    val baseColor =
+        if (hasCustomSecondary) {
+            Color(customSecondaryColor)
+        } else {
+            GlassDefaults.glassColor(
+                noBlurColor = BottomAppBarDefaults.containerColor,
+                blurAlpha = GlassDefaults.TransparentAlpha
             )
         }
-        ComposeEngine.Material, ComposeEngine.Mochi, ComposeEngine.Coui -> {
-            val baseColor =
-                if (hasCustomSecondary) {
-                    Color(customSecondaryColor)
-                } else {
-                    GlassDefaults.glassColor(
-                        noBlurColor = BottomAppBarDefaults.containerColor,
-                        blurAlpha = GlassDefaults.TransparentAlpha
-                    )
-                }
-            val finalColor = baseColor.copy(alpha = (baseColor.alpha * opacity).coerceIn(0f, 1f))
+    val finalColor = baseColor.copy(alpha = (baseColor.alpha * opacity).coerceIn(0f, 1f))
 
-            ShortNavigationBar(
-                modifier = modifier.then(hazeModifier),
-                containerColor = finalColor,
-                content = {
-                    ShortNavigationBarRowScope.content()
-                }
-            )
+    ShortNavigationBar(
+        modifier = modifier.then(hazeModifier),
+        containerColor = finalColor,
+        content = {
+            ShortNavigationBarRowScope.content()
         }
-    }
+    )
 }
 
 private object ShortNavigationBarRowScope : RowScope {
@@ -146,17 +92,6 @@ fun RowScope.AppNavigationBarItem(
     m3AlwaysShowLabel: Boolean = true,
     useCustomIcon: Boolean = false,
 ) {
-    if (LegadoTheme.composeEngine == ComposeEngine.Oxygen) {
-        io.oxygenx.material3.ProvideMaterial3Content {
-            OxygenNavigationBarItem(
-                selected = selected, onClick = onClick, modifier = modifier,
-                label = if (m3ShowLabel && (m3AlwaysShowLabel || selected)) { { io.legado.app.ui.widget.components.text.AppText(labelString) } } else null,
-                icon = m3Icon,
-            )
-        }
-        return
-    }
-    val isMiuix = LegadoTheme.composeEngine == ComposeEngine.Miuix
     val useCustomIconBox =
         useCustomIcon && LocalAppUiConfiguration.current.appShell.useFloatingBottomBar
 
@@ -184,75 +119,18 @@ fun RowScope.AppNavigationBarItem(
             }
             m3Icon()
         }
-    } else if (isMiuix && useCustomIcon) {
-        MiuixCustomNavigationBarItem(
+    } else {
+        ShortNavigationBarItem(
             selected = selected,
             onClick = onClick,
             modifier = modifier,
-            labelString = labelString,
-            showLabel = m3ShowLabel && (m3AlwaysShowLabel || selected),
             icon = m3Icon,
+            colors = ShortNavigationBarItemDefaults.colors(selectedIndicatorColor = m3IndicatorColor),
+            label = if (m3ShowLabel && (m3AlwaysShowLabel || selected)) {
+                {
+                    AnimatedText(labelString)
+                }
+            } else null
         )
-    } else when (LegadoTheme.composeEngine) {
-        ComposeEngine.Miuix -> {
-            MiuixNavigationBarItem(
-                selected = selected,
-                onClick = onClick,
-                icon = iconVector,
-                label = labelString,
-                modifier = modifier
-            )
-        }
-        ComposeEngine.Oxygen, ComposeEngine.Material, ComposeEngine.Mochi, ComposeEngine.Coui -> {
-            ShortNavigationBarItem(
-                selected = selected,
-                onClick = onClick,
-                modifier = modifier,
-                icon = m3Icon,
-                colors = ShortNavigationBarItemDefaults.colors(selectedIndicatorColor = m3IndicatorColor),
-                label = if (m3ShowLabel && (m3AlwaysShowLabel || selected)) {
-                    {
-                        AnimatedText(labelString)
-                    }
-                } else null
-            )
-        }
-    }
-}
-
-@Composable
-private fun RowScope.MiuixCustomNavigationBarItem(
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier,
-    labelString: String,
-    showLabel: Boolean,
-    icon: @Composable () -> Unit,
-) {
-    val itemColor = MiuixTheme.colorScheme.onSurfaceContainer.let { color ->
-        if (selected) color else color.copy(alpha = 0.4f)
-    }
-    Column(
-        modifier = modifier
-            .height(64.dp)
-            .weight(1f)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick,
-            ),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        icon()
-        if (showLabel) {
-            AnimatedText(
-                text = labelString,
-                color = itemColor,
-                fontSize = 12.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                textAlign = TextAlign.Center,
-            )
-        }
     }
 }

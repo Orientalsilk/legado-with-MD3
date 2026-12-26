@@ -17,13 +17,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.legado.app.ui.theme.ComposeEngine
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.theme.LocalAppUiConfiguration
 import io.legado.app.ui.widget.components.AppContainerBackgroundType
 import io.legado.app.ui.widget.components.appContainerBackground
-import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
-import ui.feice.mochi.shape.MochiRoundedRectangle
 
 /** 紧凑方卡（TinySettingItem 等）的圆角，卡片与菜单触发的裁剪形状共用。 */
 val CompactCardCornerRadius: Dp = 12.dp
@@ -34,9 +31,9 @@ val CompactCardCornerRadius: Dp = 12.dp
  * 半径受「覆盖卡片圆角」设置控制，Mochi 引擎下换成连续曲率轮廓。紧凑菜单入口的
  * `triggerShape` 必须取这份解析结果：写死一个 dp 值会在主题覆盖或 Mochi 下裁错波纹。
  */
-@Composable
-@ReadOnlyComposable
-fun resolveBaseCardShape(cornerRadius: Dp = MiuixCardDefaults.CornerRadius): Shape {
+private val DefaultCardCornerRadius = 16.dp
+
+fun resolveBaseCardShape(cornerRadius: Dp = DefaultCardCornerRadius): Shape {
     // 统一使用固定圆角尺度，旧配置里的“覆盖卡片圆角”不再生效。
     return RoundedCornerShape(cornerRadius)
 }
@@ -70,7 +67,7 @@ private fun BaseCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
-    cornerRadius: Dp = MiuixCardDefaults.CornerRadius,
+    cornerRadius: Dp = DefaultCardCornerRadius,
     containerColor: Color? = null,
     contentColor: Color? = null,
     elevation: Dp = 0.dp,
@@ -108,20 +105,6 @@ private fun BaseCard(
     } else {
         modifier
     }
-    if (LegadoTheme.composeEngine == ComposeEngine.Oxygen) {
-        io.oxygenx.material3.ProvideMaterial3Content {
-            io.oxygenx.ui.basic.Surface(
-                modifier = clickableModifier,
-                shape = resolvedShape,
-                color = if (isTransparent) Color.Transparent else resolvedContainerColor,
-                contentColor = contentColor ?: LegadoTheme.colorScheme.onSurface,
-                border = resolvedBorder,
-            ) {
-                BaseCardContent(shape = resolvedShape, useItemBackground = useItemBackground, content = content)
-            }
-        }
-        return
-    }
     Surface(
         modifier = clickableModifier,
         shape = resolvedShape,
@@ -145,7 +128,7 @@ fun GlassCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
-    cornerRadius: Dp = MiuixCardDefaults.CornerRadius,
+    cornerRadius: Dp = DefaultCardCornerRadius,
     containerColor: Color? = null,
     contentColor: Color? = null,
     elevation: Dp = 0.dp,
@@ -179,7 +162,7 @@ fun NormalCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
-    cornerRadius: Dp = MiuixCardDefaults.CornerRadius,
+    cornerRadius: Dp = DefaultCardCornerRadius,
     containerColor: Color? = null,
     contentColor: Color? = null,
     elevation: Dp = 0.dp,

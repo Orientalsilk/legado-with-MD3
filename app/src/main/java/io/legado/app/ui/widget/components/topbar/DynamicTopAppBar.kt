@@ -21,7 +21,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import io.legado.app.R
 import io.legado.app.ui.theme.adaptiveHorizontalPadding
-import io.legado.app.ui.theme.isMiuixHyperOs4Enabled
 import io.legado.app.ui.widget.components.SearchBar
 import io.legado.app.ui.widget.components.icon.AppIcons
 import io.legado.app.ui.widget.components.list.ListUiState
@@ -73,7 +72,7 @@ fun <T> DynamicTopAppBar(
 ) {
     var showMenu by remember { mutableStateOf(false) }
     val isSelecting = state.selectedIds.isNotEmpty()
-    val alwaysShowSearch = showSearchAction && isMiuixHyperOs4Enabled()
+    val alwaysShowSearch = showSearchAction && false
 
 
     GlassMediumFlexibleTopAppBar(
