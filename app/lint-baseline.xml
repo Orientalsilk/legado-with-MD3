@@ -1487,39 +1487,6 @@
     </issue>
 
     <issue
-        id="LocalContextGetResourceValueCall"
-        message="Querying resource values using LocalContext.current is not configuration-aware and may return stale values if the Configuration changes"
-        errorLine1="                        context.getString(R.string.theme_manage_migrate_success, effect.migratedCount)"
-        errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/io/legado/app/ui/config/themeManage/ThemeManageRouteScreen.kt"
-            line="72"
-            column="25"/>
-    </issue>
-
-    <issue
-        id="LocalContextGetResourceValueCall"
-        message="Querying resource values using LocalContext.current is not configuration-aware and may return stale values if the Configuration changes"
-        errorLine1="                        context.getString("
-        errorLine2="                        ^">
-        <location
-            file="src/main/java/io/legado/app/ui/config/themeManage/ThemeManageRouteScreen.kt"
-            line="74"
-            column="25"/>
-    </issue>
-
-    <issue
-        id="LocalContextGetResourceValueCall"
-        message="Querying resource values using LocalContext.current is not configuration-aware and may return stale values if the Configuration changes"
-        errorLine1="                        append(context.getString(effect.messageRes))"
-        errorLine2="                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/io/legado/app/ui/config/themeManage/ThemeManageRouteScreen.kt"
-            line="84"
-            column="32"/>
-    </issue>
-
-    <issue
         id="ModifierFactoryExtensionFunction"
         message="Modifier factory functions should be extensions on Modifier"
         errorLine1="private fun swipeActionsSemantics("
@@ -5694,39 +5661,6 @@
             file="src/main/java/io/legado/app/ui/config/themeConfig/ThemeConfigViewModel.kt"
             line="483"
             column="19"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="                uri = Uri.parse(intent.uri),"
-        errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/io/legado/app/ui/config/themeManage/ThemeManageViewModel.kt"
-            line="166"
-            column="23"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="            emitImportResult(themePackageManager.importPackage(Uri.parse(uri)))"
-        errorLine2="                                                               ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/io/legado/app/ui/config/themeManage/ThemeManageViewModel.kt"
-            line="186"
-            column="64"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="            emitImportResult(themePackageManager.importLegacyJson(Uri.parse(uri)))"
-        errorLine2="                                                                  ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/io/legado/app/ui/config/themeManage/ThemeManageViewModel.kt"
-            line="192"
-            column="67"/>
     </issue>
 
     <issue
