@@ -9,6 +9,7 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -675,34 +676,17 @@ private fun HomeDashboardContent(
         val hasStatRead = HomeDashboardSection.TotalReadBooks in state.visibleSections
         val hasStatTime = HomeDashboardSection.TotalReadTime in state.visibleSections
         if (hasStatRead || hasStatTime) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (hasStatRead) {
-                    StatisticCard(
-                        modifier = Modifier.weight(1f),
-                        icon = Icons.Default.Leaderboard,
-                        title = stringResource(R.string.home_total_read_books),
-                        value = state.totalReadBooks.toString(),
-                        unit = stringResource(R.string.unit_books),
-                        onClick = onNavigateToReadRecord,
-                    )
-                }
-                if (hasStatTime) {
-                    StatisticCard(
-                        modifier = Modifier.weight(1f),
-                        icon = Icons.Default.AccessTime,
-                        title = stringResource(R.string.home_total_reading_time),
-                        value = String.format(
-                            "%.1f",
-                            state.totalReadTimeMillis / 3_600_000.0,
-                        ),
-                        unit = stringResource(R.string.unit_hours),
-                        onClick = onNavigateToReadRecordOverview,
-                    )
-                }
-            }
+            StatisticSummaryCard(
+                showReadBooks = hasStatRead,
+                showReadTime = hasStatTime,
+                totalReadBooks = state.totalReadBooks.toString(),
+                totalReadTimeHours = String.format(
+                    "%.1f",
+                    state.totalReadTimeMillis / 3_600_000.0,
+                ),
+                onReadBooksClick = onNavigateToReadRecord,
+                onReadTimeClick = onNavigateToReadRecordOverview,
+            )
         }
 
         if (HomeDashboardSection.RecentBooks in state.visibleSections && state.recentBooks.isNotEmpty()) {
@@ -736,7 +720,55 @@ private fun HomeDashboardContent(
 }
 
 @Composable
-private fun StatisticCard(
+private fun StatisticSummaryCard(
+    showReadBooks: Boolean,
+    showReadTime: Boolean,
+    totalReadBooks: String,
+    totalReadTimeHours: String,
+    onReadBooksClick: () -> Unit,
+    onReadTimeClick: () -> Unit,
+) {
+    GlassCard(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (showReadBooks) {
+                StatisticItem(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Default.Leaderboard,
+                    title = stringResource(R.string.home_total_read_books),
+                    value = totalReadBooks,
+                    unit = stringResource(R.string.unit_books),
+                    onClick = onReadBooksClick,
+                )
+            }
+            if (showReadBooks && showReadTime) {
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .height(40.dp)
+                        .background(LegadoTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                )
+            }
+            if (showReadTime) {
+                StatisticItem(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Default.AccessTime,
+                    title = stringResource(R.string.home_total_reading_time),
+                    value = totalReadTimeHours,
+                    unit = stringResource(R.string.unit_hours),
+                    onClick = onReadTimeClick,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatisticItem(
     modifier: Modifier,
     icon: ImageVector,
     title: String,
@@ -744,53 +776,45 @@ private fun StatisticCard(
     unit: String,
     onClick: () -> Unit,
 ) {
-    GlassCard(
-        modifier = modifier,
-        onClick = onClick,
+    Row(
+        modifier = modifier
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                    start = 16.dp,
-                    top = 10.dp,
-                    end = 16.dp,
-                    bottom = 8.dp,
-                ),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            AppIcon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = LegadoTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp),
+        AppIcon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = LegadoTheme.colorScheme.primary,
+            modifier = Modifier.size(20.dp),
+        )
+        Column {
+            AppText(
+                text = title,
+                style = LegadoTheme.typography.bodySmall,
+                color = LegadoTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            Column {
+            Row {
                 AppText(
-                    text = title,
+                    text = value,
+                    style = LegadoTheme.typography.titleMediumEmphasized,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .alignBy(FirstBaseline)
+                        .basicMarquee(),
+                )
+                AppText(
+                    text = unit,
                     style = LegadoTheme.typography.bodySmall,
                     color = LegadoTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .weight(1f)
+                        .alignBy(FirstBaseline)
+                        .padding(start = 2.dp),
                 )
-                Row {
-                    AppText(
-                        text = value,
-                        style = LegadoTheme.typography.titleMediumEmphasized,
-                        maxLines = 1,
-                        modifier = Modifier
-                            .alignBy(FirstBaseline)
-                            .basicMarquee(),
-                    )
-                    AppText(
-                        text = unit,
-                        style = LegadoTheme.typography.bodySmall,
-                        color = LegadoTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .weight(1f)
-                            .alignBy(FirstBaseline)
-                            .padding(start = 2.dp),
-                    )
-                }
             }
         }
     }
@@ -806,6 +830,7 @@ private fun RecentBookCard(
 ) {
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
+        containerColor = LegadoTheme.colorScheme.surfaceContainer,
         onClick = if (book?.bookUrl != null) onClick else null,
     ) {
         Box(
@@ -1097,8 +1122,8 @@ private fun ReadingGoalCard(
             SemiCircleProgress(
                 progress = progress,
                 modifier = Modifier
-                    .width(240.dp)
-                    .padding(vertical = 8.dp)
+                    .width(208.dp)
+                    .padding(vertical = 6.dp)
                     .aspectRatio(2f),
             ) {
                 Column(
