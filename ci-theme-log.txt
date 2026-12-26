@@ -1,0 +1,21 @@
+=== curl ===
+=== apply ===
+=== commit ===
+[feat/material3-theme-slim 34ec796cd] build: drop Miuix/Mochi/COUI/OxygenX dependencies and dead engine branches
+ 36 files changed, 36 insertions(+), 632 deletions(-)
+ rename .github/actions/{prepare-ui-forks => setup-android-sdk}/action.yml (58%)
+ delete mode 100644 .gitmodules
+ delete mode 100644 docs/dev/ui-fork-builds.md
+ delete mode 100644 gradle/oxygenx-repository.gradle
+ delete mode 160000 modules/coui
+ delete mode 160000 modules/miuix
+ delete mode 160000 modules/mochi
+ delete mode 100644 scripts/prepare-ui-forks.py
+ delete mode 100644 vendor/oxygenx/LICENSE
+ delete mode 100644 vendor/oxygenx/OxygenX-0.0.1-maven.zip
+ delete mode 100644 vendor/oxygenx/README.md
+ delete mode 100644 vendor/oxygenx/manifest.json
+=== push ===
+To https://github.com/Orientalsilk/legado-with-MD3
+ ! [remote rejected]     HEAD -> feat/material3-theme-slim (refusing to allow a GitHub App to create or update workflow `.github/workflows/auto-release.yml` without `workflows` permission)
+error: failed to push some refs to 'https://github.com/Orientalsilk/legado-with-MD3'
