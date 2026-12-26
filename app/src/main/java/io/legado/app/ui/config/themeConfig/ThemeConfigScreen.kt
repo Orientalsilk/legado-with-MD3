@@ -64,8 +64,6 @@ fun ThemeConfigScreen(
     state: ThemeConfigUiState,
     onIntent: (ThemeConfigIntent) -> Unit,
     onBackClick: () -> Unit,
-    onNavigateToCustomTheme: () -> Unit = {},
-    onNavigateToThemeManage: () -> Unit = {},
 ) {
     val appShell = state.appShell
     val theme = state.theme

@@ -419,43 +419,6 @@ class MochiOverlaysAndBarsTest {
     }
 
     @Test
-    fun switchingFromMochiToMaterialCommitsAfterMenuDismisses() {
-        val app = RuntimeEnvironment.getApplication().also { it.injectAsAppCtx() }
-        val target = requireNotNull(SettingsSearchCatalog.find("theme.compose_engine"))
-        val material = app.resources.getStringArray(R.array.composeEngine).first()
-        val shell = mutableStateOf(AppShellSettings(composeEngine = "mochi"))
-        compose.setContent {
-            AppTheme(AppUiConfiguration(appShell = shell.value)) {
-                SettingsSearchTargetScope(target) {
-                    ThemeConfigScreen(
-                        ThemeConfigUiState(appShell = shell.value),
-                        { intent ->
-                            if (intent is ThemeConfigIntent.SetComposeEngine) {
-                                shell.value = shell.value.copy(composeEngine = intent.value)
-                            }
-                        },
-                        {}, {}, {},
-                    )
-                }
-            }
-        }
-
-        val row = hasAnyAncestor(hasTestTag("setting:theme.compose_engine"))
-        val picker = compose.onNode(hasText(app.getString(R.string.compose_engine)) and hasClickAction() and row)
-        picker.performClick()
-        // Mochi 原生菜单由 InWindowOverlay 挂到 DecorView，不是 Compose Popup，因此用文本定位选项。
-        // 切换根主题必须等浮层收起摘除后再提交（commitAfterDismiss），否则会在测量期间移除子视图。
-        compose.onNodeWithText(material, useUnmergedTree = true)
-            .assertIsDisplayed()
-            .performTouchInput { click() }
-        compose.waitForIdle()
-        // 新入口的可点按钮节点只声明标题文本，当前值在纯展示的 trigger 子节点里；
-        // 行为基线仍是「切换后设置行显示新值」，改到该文本节点上断言。
-        compose.onNodeWithText(material, useUnmergedTree = true).assertIsDisplayed()
-        compose.runOnIdle { assertEquals("material", shell.value.composeEngine) }
-    }
-
-    @Test
     fun settingsDropdownsTrackTheirValueAndDismissInsideTheSheet() {
         val value = mutableStateOf("one")
         var activity: ComponentActivity? = null
@@ -805,7 +768,7 @@ class MochiOverlaysAndBarsTest {
                     ThemeConfigScreen(
                         ThemeConfigUiState(appShell = shell, theme = theme),
                         { intent -> if (intent is ThemeConfigIntent.UpdateTheme) theme = intent.transform(theme) },
-                        {}, {}, {},
+                        {},
                     )
                 }
             }

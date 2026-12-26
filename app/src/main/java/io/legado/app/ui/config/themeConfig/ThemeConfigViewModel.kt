@@ -1,10 +1,8 @@
 package io.legado.app.ui.config.themeConfig
 
-import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.legado.app.R
-import io.legado.app.constant.PreferKey
 import io.legado.app.domain.gateway.AppShellSettingsGateway
 import io.legado.app.domain.gateway.CoverSettingsGateway
 import io.legado.app.domain.gateway.LabSettingsGateway
@@ -15,10 +13,8 @@ import io.legado.app.domain.model.settings.CoverSettings
 import io.legado.app.domain.model.settings.ThemeSettings
 import io.legado.app.ui.main.MainDestination
 import io.legado.app.utils.FileDoc
-import io.legado.app.utils.FileUtils
 import io.legado.app.utils.MD5Utils
 import io.legado.app.utils.externalFiles
-import io.legado.app.utils.inputStream
 import io.legado.app.utils.openInputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -95,14 +91,10 @@ class ThemeConfigViewModel(
             ThemeConfigIntent.DismissDialog ->
                 _uiState.update { it.copy(activeDialog = null) }
             ThemeConfigIntent.ResetDefaults -> resetDefaults()
-            is ThemeConfigIntent.SelectTheme -> selectTheme(intent.value)
             is ThemeConfigIntent.SetThemeMode -> updateAppShell(
                 transform = { it.copy(themeMode = intent.value) },
                 effect = ThemeConfigEffect.ApplyDayNight,
             )
-            is ThemeConfigIntent.SetComposeEngine -> updateAppShell {
-                it.copy(composeEngine = intent.value)
-            }
             is ThemeConfigIntent.SetNavigationAnimationStyle -> updateAppShell {
                 it.copy(navigationAnimationStyle = intent.style)
             }
@@ -131,9 +123,6 @@ class ThemeConfigViewModel(
             is ThemeConfigIntent.SetUseFloatingBottomBar -> updateAppShell {
                 it.copy(useFloatingBottomBar = intent.enabled)
             }
-            is ThemeConfigIntent.SetUseFloatingBottomBarLiquidGlass -> updateAppShell {
-                it.copy(useFloatingBottomBarLiquidGlass = intent.enabled)
-            }
             is ThemeConfigIntent.SetTabletInterface -> updateAppShell {
                 it.copy(tabletInterface = intent.value)
             }
@@ -143,9 +132,6 @@ class ThemeConfigViewModel(
             is ThemeConfigIntent.SetLabelVisibilityMode -> updateAppShell {
                 it.copy(labelVisibilityMode = intent.value)
             }
-            is ThemeConfigIntent.SetMiuixMonet -> setMiuixMonet(intent.enabled)
-            is ThemeConfigIntent.SetDynamicColors -> setDynamicColors(intent.enabled)
-            is ThemeConfigIntent.SetBlurEnabled -> setBlurEnabled(intent.enabled)
             is ThemeConfigIntent.SetMainDestinationVisible -> setMainDestinationVisible(intent)
             is ThemeConfigIntent.SetMainNavigationOrder -> updateAppShell {
                 it.copy(mainNavigationOrder = intent.routes)
@@ -157,21 +143,6 @@ class ThemeConfigViewModel(
             is ThemeConfigIntent.SelectNavigationIcon -> selectNavigationIcon(intent)
             is ThemeConfigIntent.RequestNavigationIcon -> _effects.tryEmit(
                 ThemeConfigEffect.OpenNavigationIcon(intent.destination)
-            )
-            is ThemeConfigIntent.RequestBackgroundImage -> _effects.tryEmit(
-                ThemeConfigEffect.OpenBackgroundImage(intent.dark)
-            )
-            is ThemeConfigIntent.SelectBackground -> setBackground(intent.uri, intent.dark)
-            is ThemeConfigIntent.RemoveBackground -> removeBackground(intent.dark)
-            is ThemeConfigIntent.RequestContainerBackgroundImage -> _effects.tryEmit(ThemeConfigEffect.OpenContainerBackgroundImage(intent.target, intent.dark))
-            is ThemeConfigIntent.SelectContainerBackground -> setContainerBackground(
-                uriString = intent.uri,
-                target = intent.target,
-                dark = intent.dark,
-            )
-            is ThemeConfigIntent.RemoveContainerBackground -> removeContainerBackground(
-                target = intent.target,
-                dark = intent.dark,
             )
             is ThemeConfigIntent.SelectAppFont -> setAppFont(intent.file)
             ThemeConfigIntent.ClearAppFont -> clearAppFont()
@@ -188,9 +159,6 @@ class ThemeConfigViewModel(
                 )
             }
             is ThemeConfigIntent.SetTime -> setTime(intent.field, intent.value)
-            ThemeConfigIntent.DismissRefactorTip -> updateTheme {
-                it.copy(showRefactorTip = false)
-            }
         }
     }
 
@@ -243,59 +211,6 @@ class ThemeConfigViewModel(
             _effects.tryEmit(ThemeConfigEffect.ChangeLauncherIcon(defaultShell.launcherIcon))
             _effects.tryEmit(ThemeConfigEffect.ShowToast(R.string.theme_config_reset_success))
             _uiState.update { it.copy(activeDialog = null) }
-        }
-    }
-
-    private fun selectTheme(value: String) {
-        val theme = _uiState.value.theme
-        if (value == "13" &&
-            (theme.backgroundImageLight.isNullOrEmpty() || theme.backgroundImageDark.isNullOrEmpty())
-        ) {
-            _effects.tryEmit(ThemeConfigEffect.ShowToast(R.string.transparent_theme_alarm))
-            return
-        }
-        viewModelScope.launch {
-            themeSettingsGateway.update {
-                it.copy(
-                    appTheme = value,
-                    containerOpacity = if (value == "13") 0 else it.containerOpacity,
-                )
-            }
-        }
-    }
-
-    private fun setMiuixMonet(enabled: Boolean) {
-        viewModelScope.launch {
-            themeSettingsGateway.update {
-                it.copy(
-                    useMiuixMonet = enabled,
-                    appTheme = if (enabled && it.appTheme != "0" && it.appTheme != "12") {
-                        "0"
-                    } else {
-                        it.appTheme
-                    },
-                )
-            }
-        }
-    }
-
-    private fun setDynamicColors(enabled: Boolean) {
-        val value = if (enabled) "0" else "12"
-        if (value != _uiState.value.theme.appTheme) selectTheme(value)
-    }
-
-    private fun setBlurEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            themeSettingsGateway.update {
-                it.copy(
-                    enableBlur = enabled,
-                    enableProgressiveBlur = if (enabled) {
-                        it.enableProgressiveBlur
-                    } else {
-                        false
-                    },
-                )
-            }
         }
     }
 
@@ -426,133 +341,6 @@ class ThemeConfigViewModel(
                 ThemeTimeField.EyeProtectionStart -> it.copy(eyeProtectionStartTime = value)
                 ThemeTimeField.EyeProtectionEnd -> it.copy(eyeProtectionEndTime = value)
             }
-        }
-    }
-
-    private fun setBackground(uriString: String, dark: Boolean) {
-        viewModelScope.launch(Dispatchers.IO) {
-            runCatching {
-                val preferenceKey = if (dark) PreferKey.bgImageN else PreferKey.bgImage
-                updateBackgroundPath(
-                    dark = dark,
-                    newPath = copyBackgroundImage(uriString, preferenceKey),
-                )
-            }.onFailure(Throwable::printStackTrace)
-        }
-    }
-
-    private fun setContainerBackground(
-        uriString: String,
-        target: ContainerBackgroundTarget,
-        dark: Boolean,
-    ) {
-        viewModelScope.launch(Dispatchers.IO) {
-            runCatching {
-                val folderName = buildString {
-                    append("container_background/")
-                    append(if (target == ContainerBackgroundTarget.LargeContainer) "large" else "item")
-                    append(if (dark) "_dark" else "_light")
-                }
-                val newPath = copyBackgroundImage(uriString, folderName)
-                val oldPath = when (target) {
-                    ContainerBackgroundTarget.LargeContainer -> if (dark) {
-                        _uiState.value.theme.largeContainerBackgroundImageDark
-                    } else {
-                        _uiState.value.theme.largeContainerBackgroundImageLight
-                    }
-                    ContainerBackgroundTarget.Item -> if (dark) {
-                        _uiState.value.theme.itemBackgroundImageDark
-                    } else {
-                        _uiState.value.theme.itemBackgroundImageLight
-                    }
-                }
-                themeSettingsGateway.update { theme ->
-                    when (target) {
-                        ContainerBackgroundTarget.LargeContainer -> if (dark) {
-                            theme.copy(largeContainerBackgroundImageDark = newPath)
-                        } else {
-                            theme.copy(largeContainerBackgroundImageLight = newPath)
-                        }
-                        ContainerBackgroundTarget.Item -> if (dark) {
-                            theme.copy(itemBackgroundImageDark = newPath)
-                        } else {
-                            theme.copy(itemBackgroundImageLight = newPath)
-                        }
-                    }
-                }
-                deleteOwnedBackground(oldPath, newPath)
-            }.onFailure(Throwable::printStackTrace)
-        }
-    }
-
-    private fun copyBackgroundImage(uriString: String, folderName: String): String {
-        val uri = Uri.parse(uriString)
-        val fileDoc = FileDoc.fromUri(uri, false)
-        val suffix = if (fileDoc.name.endsWith(".9.png", ignoreCase = true)) {
-            "9.png"
-        } else {
-            fileDoc.name.substringAfterLast(".", "jpg")
-        }
-        val md5 = uri.inputStream(appCtx).getOrThrow().use(MD5Utils::md5Encode)
-        val file = File(File(appCtx.externalFiles, folderName), "$md5.$suffix")
-        if (!file.exists()) {
-            FileUtils.createFileIfNotExist(file.absolutePath)
-            uri.inputStream(appCtx).getOrThrow().use { input ->
-                FileOutputStream(file).use(input::copyTo)
-            }
-        }
-        return file.absolutePath
-    }
-
-    private fun removeContainerBackground(
-        target: ContainerBackgroundTarget,
-        dark: Boolean,
-    ) {
-        viewModelScope.launch(Dispatchers.IO) {
-            var oldPath: String? = null
-            themeSettingsGateway.update { theme ->
-                when (target) {
-                    ContainerBackgroundTarget.LargeContainer -> if (dark) {
-                        oldPath = theme.largeContainerBackgroundImageDark
-                        theme.copy(largeContainerBackgroundImageDark = null)
-                    } else {
-                        oldPath = theme.largeContainerBackgroundImageLight
-                        theme.copy(largeContainerBackgroundImageLight = null)
-                    }
-                    ContainerBackgroundTarget.Item -> if (dark) {
-                        oldPath = theme.itemBackgroundImageDark
-                        theme.copy(itemBackgroundImageDark = null)
-                    } else {
-                        oldPath = theme.itemBackgroundImageLight
-                        theme.copy(itemBackgroundImageLight = null)
-                    }
-                }
-            }
-            deleteOwnedBackground(oldPath, null)
-        }
-    }
-
-    private fun deleteOwnedBackground(oldPath: String?, newPath: String?) {
-        if (oldPath == null || oldPath == newPath) return
-        File(oldPath)
-            .takeIf { it.absolutePath.startsWith(appCtx.externalFiles.absolutePath) }
-            ?.delete()
-    }
-
-    private fun removeBackground(dark: Boolean) {
-        viewModelScope.launch(Dispatchers.IO) { updateBackgroundPath(dark, null) }
-    }
-
-    private suspend fun updateBackgroundPath(dark: Boolean, newPath: String?) {
-        val oldPath = if (dark) {
-            _uiState.value.theme.backgroundImageDark
-        } else {
-            _uiState.value.theme.backgroundImageLight
-        }
-        deleteOwnedBackground(oldPath, newPath)
-        themeSettingsGateway.update {
-            if (dark) it.copy(backgroundImageDark = newPath)
-            else it.copy(backgroundImageLight = newPath)
         }
     }
 

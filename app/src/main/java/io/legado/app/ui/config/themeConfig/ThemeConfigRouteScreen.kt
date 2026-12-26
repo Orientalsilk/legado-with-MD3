@@ -30,8 +30,6 @@ fun ThemeConfigRouteScreen(
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var pendingNavigationDestination by remember { mutableStateOf<String?>(null) }
-    var pendingBackgroundDark by remember { mutableStateOf(false) }
-    var pendingContainerBackground by remember { mutableStateOf<ContainerBackgroundTarget?>(null) }
 
     val fontFolderLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree()
@@ -73,16 +71,6 @@ fun ThemeConfigRouteScreen(
             }
         }
     }
-    val backgroundImageLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent()
-    ) { uri ->
-        if (uri != null) {
-            pendingContainerBackground?.let { target ->
-                viewModel.onIntent(ThemeConfigIntent.SelectContainerBackground(target, pendingBackgroundDark, uri.toString()))
-                pendingContainerBackground = null
-            } ?: viewModel.onIntent(ThemeConfigIntent.SelectBackground(uri.toString(), pendingBackgroundDark))
-        }
-    }
 
     LaunchedEffect(Unit) {
         viewModel.effects.collectLatest { effect ->
@@ -95,16 +83,6 @@ fun ThemeConfigRouteScreen(
                 is ThemeConfigEffect.OpenNavigationIcon -> {
                     pendingNavigationDestination = effect.destination
                     navigationIconLauncher.launch("image/png")
-                }
-                is ThemeConfigEffect.OpenBackgroundImage -> {
-                    pendingContainerBackground = null
-                    pendingBackgroundDark = effect.dark
-                    backgroundImageLauncher.launch("image/*")
-                }
-                is ThemeConfigEffect.OpenContainerBackgroundImage -> {
-                    pendingContainerBackground = effect.target
-                    pendingBackgroundDark = effect.dark
-                    backgroundImageLauncher.launch("image/*")
                 }
                 is ThemeConfigEffect.ShowToast -> context.toastOnUi(effect.stringRes)
             }
