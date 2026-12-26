@@ -159,14 +159,12 @@ import io.legado.app.ui.config.backupConfig.BackupConfigRouteScreen
 import io.legado.app.ui.config.coverConfig.CoverAlbumManageRouteScreen
 import io.legado.app.ui.config.coverConfig.CoverConfigRouteScreen
 import io.legado.app.ui.config.bubble.BubbleConfigRouteScreen
-import io.legado.app.ui.config.customTheme.CustomThemeRouteScreen
 import io.legado.app.ui.config.downloadCacheConfig.DownloadCacheConfigRouteScreen
 import io.legado.app.ui.config.labConfig.LabConfigRouteScreen
 import io.legado.app.ui.config.otherConfig.OtherConfigRouteScreen
 import io.legado.app.ui.config.privateConfig.PrivateConfigRouteScreen
 import io.legado.app.ui.config.readConfig.ReadConfigRouteScreen
 import io.legado.app.ui.config.themeConfig.ThemeConfigRouteScreen
-import io.legado.app.ui.config.themeManage.ThemeManageRouteScreen
 import io.legado.app.ui.config.translation.TranslationConfigRouteScreen
 import io.legado.app.ui.dict.rule.DictRuleRouteScreen
 import io.legado.app.ui.highlightTagRule.HighlightTagRuleRouteScreen
@@ -839,14 +837,6 @@ fun MainActivity.mainEntryProvider(
 
     entry<MainRouteSettingsPrivate> {
         SettingsDestinationContent(SettingsSearchPage.Private, onNavigateBack)
-    }
-
-    entry<MainRouteSettingsCustomTheme> {
-        SettingsDestinationContent(SettingsSearchPage.CustomTheme, onNavigateBack)
-    }
-
-    entry<MainRouteSettingsThemeManage> {
-        SettingsDestinationContent(SettingsSearchPage.ThemeManage, onNavigateBack)
     }
 
     entry<MainRouteSettingsBubble> {
@@ -2176,11 +2166,7 @@ private fun MainEntryNavigation.SettingsDestinationContent(
             ReadConfigRouteScreen(onBackClick = { onNavigateBack() })
         }
         SettingsSearchPage.Theme -> {
-            ThemeConfigRouteScreen(
-                onBackClick = { onNavigateBack() },
-                onNavigateToCustomTheme = { pushRoute(MainRouteSettingsCustomTheme) },
-                onNavigateToThemeManage = { pushRoute(MainRouteSettingsThemeManage) }
-            )
+            ThemeConfigRouteScreen(onBackClick = { onNavigateBack() })
         }
         SettingsSearchPage.Other -> {
             OtherConfigRouteScreen(onBackClick = { onNavigateBack() })
@@ -2267,14 +2253,6 @@ private fun MainEntryNavigation.SettingsDestinationContent(
         }
         SettingsSearchPage.AiPrompt -> {
             AiPromptConfigRouteScreen(onBackClick = { onNavigateBack() })
-        }
-        SettingsSearchPage.CustomTheme -> {
-            CustomThemeRouteScreen(
-                onBackClick = { onNavigateBack() }
-            )
-        }
-        SettingsSearchPage.ThemeManage -> {
-            ThemeManageRouteScreen(onBackClick = { onNavigateBack() })
         }
     }
 }

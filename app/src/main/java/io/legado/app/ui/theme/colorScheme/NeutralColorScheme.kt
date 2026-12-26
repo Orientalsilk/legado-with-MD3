@@ -5,7 +5,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import io.legado.app.ui.theme.BaseColorScheme
 
-internal object WHColorScheme: BaseColorScheme() {
+internal object NeutralColorScheme: BaseColorScheme() {
     override val lightScheme = lightColorScheme(
         primary = Color(0xFF5C5C5C),
         onPrimary = Color(0xFFFFFFFF),

@@ -131,12 +131,6 @@ data object MainRouteSettingsAiSummary : MainRoute
 data object MainRouteSettingsAiPrompt : MainRoute
 
 @Serializable
-data object MainRouteSettingsCustomTheme : MainRoute
-
-@Serializable
-data object MainRouteSettingsThemeManage : MainRoute
-
-@Serializable
 data object MainRouteSettingsBubble : MainRoute
 
 @Serializable
@@ -389,7 +383,6 @@ object MainRouteConst {
     const val ROUTE_SETTINGS_AI_SUMMARY = "settings/ai/summary"
     const val ROUTE_SETTINGS_AI_PROMPT = "settings/ai/prompt"
     const val ROUTE_AI_CHAT = "ai/chat"
-    const val ROUTE_SETTINGS_CUSTOM_THEME = "settings/custom_theme"
     const val ROUTE_SETTINGS_BUBBLE = "settings/bubble"
     const val ROUTE_SETTINGS_PRIVATE = "settings/private"
     const val ROUTE_SETTINGS_LAB_CONFIG = "settings/lab_config"

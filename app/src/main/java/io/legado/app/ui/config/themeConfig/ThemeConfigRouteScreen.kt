@@ -25,8 +25,6 @@ import java.io.File
 @Composable
 fun ThemeConfigRouteScreen(
     onBackClick: () -> Unit,
-    onNavigateToCustomTheme: () -> Unit,
-    onNavigateToThemeManage: () -> Unit,
     viewModel: ThemeConfigViewModel = koinViewModel(),
 ) {
     val context = LocalContext.current
@@ -117,7 +115,5 @@ fun ThemeConfigRouteScreen(
         state = state,
         onIntent = viewModel::onIntent,
         onBackClick = onBackClick,
-        onNavigateToCustomTheme = onNavigateToCustomTheme,
-        onNavigateToThemeManage = onNavigateToThemeManage,
     )
 }

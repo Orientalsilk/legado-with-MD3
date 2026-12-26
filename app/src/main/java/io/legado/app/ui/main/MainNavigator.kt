@@ -187,8 +187,6 @@ object MainNavigator {
             is MainRouteSettingsAiModelEdit,
             MainRouteSettingsAiSummary,
             MainRouteSettingsAiPrompt,
-            MainRouteSettingsCustomTheme,
-            MainRouteSettingsThemeManage,
             MainRouteSettingsDownloadCache,
             MainRouteSettingsTranslation,
             MainRouteSettingsPrivate -> {
@@ -592,7 +590,6 @@ object MainNavigator {
             MainRouteConst.ROUTE_SETTINGS_BACKUP -> MainRouteSettingsBackup
             MainRouteConst.ROUTE_SETTINGS_AI -> MainRouteSettingsAi
             MainRouteConst.ROUTE_AI_CHAT -> MainRouteAiChat()
-            MainRouteConst.ROUTE_SETTINGS_CUSTOM_THEME -> MainRouteSettingsCustomTheme
             MainRouteConst.ROUTE_SETTINGS_BUBBLE -> MainRouteSettingsBubble
             MainRouteConst.ROUTE_SETTINGS_PRIVATE -> MainRouteSettingsPrivate
             MainRouteConst.ROUTE_SETTINGS_LAB_CONFIG -> MainRouteSettingsLabConfig

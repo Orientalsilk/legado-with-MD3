@@ -20,8 +20,6 @@ enum class SettingsSearchPage(val key: String, @param:StringRes val titleRes: In
     Lab("lab", R.string.lab_setting),
     AiSummary("summary", R.string.ai_chapter_summary_config),
     AiPrompt("prompt", R.string.ai_prompt_config),
-    CustomTheme("custom", R.string.custom_theme_colors),
-    ThemeManage("themes", R.string.theme_pack),
 }
 
 @Stable
@@ -45,25 +43,15 @@ object SettingsSearchCatalog {
 
     val items: List<SettingsSearchItem> = listOf(
         SettingsSearchItem("theme.theme_mode", SettingsSearchPage.Theme, R.string.theme_mode, groupIndex = 0, groupTitleRes = R.string.theme),
-        SettingsSearchItem("theme.miuix_monet", SettingsSearchPage.Theme, R.string.miuix_monet, groupIndex = 0, groupTitleRes = R.string.theme, descriptionRes = R.string.miuix_monet_summary, parentId = "theme.compose_engine"),
-        SettingsSearchItem("theme.theme", SettingsSearchPage.Theme, R.string.theme, groupIndex = 0, groupTitleRes = R.string.theme, parentId = "theme.miuix_monet"),
-        SettingsSearchItem("theme.pure_black", SettingsSearchPage.Theme, R.string.pure_black, groupIndex = 0, parentId = "theme.compose_engine"),
+        SettingsSearchItem("theme.pure_black", SettingsSearchPage.Theme, R.string.pure_black, groupIndex = 0),
         SettingsSearchItem("theme.font_setting", SettingsSearchPage.Theme, R.string.font_setting, groupIndex = 0),
-        SettingsSearchItem("theme.custom_theme_colors", SettingsSearchPage.Theme, R.string.custom_theme_colors, groupIndex = 0, parentId = "theme.theme"),
-        SettingsSearchItem("theme.compose_engine", SettingsSearchPage.Theme, R.string.compose_engine, groupIndex = 0),
-        SettingsSearchItem(
-            "theme.hyper_os4_components", SettingsSearchPage.Theme, R.string.hyper_os4_components,
-            groupIndex = 0, descriptionRes = R.string.hyper_os4_components_summary,
-            parentId = "theme.compose_engine",
-        ),
+        
         SettingsSearchItem("theme.change_icon", SettingsSearchPage.Theme, R.string.change_icon, groupIndex = 0, descriptionRes = R.string.change_icon_summary),
         SettingsSearchItem("theme.navigation_animation", SettingsSearchPage.Theme, R.string.navigation_animation, groupIndex = 0),
         SettingsSearchItem("theme.text_animation_level", SettingsSearchPage.Theme, R.string.text_animation_level, groupIndex = 0),
         SettingsSearchItem("theme.predictive_back", SettingsSearchPage.Theme, R.string.predictive_back, groupIndex = 0, descriptionRes = R.string.predictive_back_summary),
         SettingsSearchItem("theme.reader_shared_element", SettingsSearchPage.Theme, R.string.reader_shared_element, groupIndex = 0, descriptionRes = R.string.reader_shared_element_summary),
         SettingsSearchItem("theme.font_scale", SettingsSearchPage.Theme, R.string.font_scale, groupIndex = 0),
-        SettingsSearchItem("theme.theme_pack", SettingsSearchPage.Theme, R.string.theme_pack, groupIndex = 0, descriptionRes = R.string.theme_pack_s),
-        SettingsSearchItem("theme.background_image", SettingsSearchPage.Theme, R.string.background_image, groupIndex = 0),
         SettingsSearchItem("theme.main_navigation_settings", SettingsSearchPage.Theme, R.string.main_navigation_settings, groupIndex = 0, groupTitleRes = R.string.main_activity, descriptionRes = R.string.main_navigation_settings_summary),
         SettingsSearchItem("theme.show_status", SettingsSearchPage.Theme, R.string.show_status, groupIndex = 0, groupTitleRes = R.string.main_activity),
         SettingsSearchItem("theme.show_swipe_animation", SettingsSearchPage.Theme, R.string.show_swipe_animation, groupIndex = 0, groupTitleRes = R.string.main_activity),
@@ -80,23 +68,6 @@ object SettingsSearchCatalog {
         SettingsSearchItem("theme.eye_protection_schedule", SettingsSearchPage.Theme, R.string.eye_protection_schedule, groupIndex = 0, groupTitleRes = R.string.eye_protection, descriptionRes = R.string.eye_protection_schedule_summary, parentId = "theme.eye_protection_enabled"),
         SettingsSearchItem("theme.eye_protection_start_time", SettingsSearchPage.Theme, R.string.eye_protection_start_time, groupIndex = 0, groupTitleRes = R.string.eye_protection, parentId = "theme.eye_protection_schedule"),
         SettingsSearchItem("theme.eye_protection_end_time", SettingsSearchPage.Theme, R.string.eye_protection_end_time, groupIndex = 0, groupTitleRes = R.string.eye_protection, parentId = "theme.eye_protection_schedule"),
-        SettingsSearchItem("theme.is_blur_enable", SettingsSearchPage.Theme, R.string.is_blur_enable, groupIndex = 0, groupTitleRes = R.string.blur_effects),
-        SettingsSearchItem("theme.is_blur_progressive_enable", SettingsSearchPage.Theme, R.string.is_blur_progressive_enable, groupIndex = 0, groupTitleRes = R.string.blur_effects, parentId = "theme.is_blur_enable"),
-        SettingsSearchItem("theme.settings_search_container_background", SettingsSearchPage.Theme, R.string.settings_search_container_background, groupIndex = 1, groupTitleRes = R.string.theme_manage_section_container),
-        SettingsSearchItem("theme.settings_search_large_background", SettingsSearchPage.Theme, R.string.settings_search_large_background, groupIndex = 1, groupTitleRes = R.string.theme_manage_section_container, parentId = "theme.settings_search_container_background"),
-        SettingsSearchItem("theme.settings_search_item_background", SettingsSearchPage.Theme, R.string.settings_search_item_background, groupIndex = 1, groupTitleRes = R.string.theme_manage_section_container, parentId = "theme.settings_search_container_background"),
-        SettingsSearchItem("theme.container_opacity", SettingsSearchPage.Theme, R.string.container_opacity, groupIndex = 1, groupTitleRes = R.string.theme_manage_section_container, parentId = "theme.settings_search_container_background"),
-        SettingsSearchItem("theme.disable_spliced_group_corner_radius", SettingsSearchPage.Theme, R.string.disable_spliced_group_corner_radius, groupIndex = 1, groupTitleRes = R.string.theme_manage_section_container, descriptionRes = R.string.disable_spliced_group_corner_radius_summary),
-        SettingsSearchItem("theme.base_card_corner_radius_override", SettingsSearchPage.Theme, R.string.base_card_corner_radius_override, groupIndex = 1, groupTitleRes = R.string.theme_manage_section_container, descriptionRes = R.string.base_card_override_summary),
-        SettingsSearchItem("theme.base_card_corner_radius", SettingsSearchPage.Theme, R.string.base_card_corner_radius, groupIndex = 1, groupTitleRes = R.string.theme_manage_section_container, parentId = "theme.base_card_corner_radius_override"),
-        SettingsSearchItem("theme.base_card_border_override", SettingsSearchPage.Theme, R.string.base_card_border_override, groupIndex = 1, groupTitleRes = R.string.theme_manage_section_container, descriptionRes = R.string.base_card_override_summary),
-        SettingsSearchItem("theme.border_width", SettingsSearchPage.Theme, R.string.border_width, groupIndex = 1, groupTitleRes = R.string.theme_manage_section_container, parentId = "theme.base_card_border_override"),
-        SettingsSearchItem("theme.base_card_border_color_day", SettingsSearchPage.Theme, R.string.base_card_border_color_day, groupIndex = 1, groupTitleRes = R.string.theme_manage_section_container, parentId = "theme.base_card_border_override"),
-        SettingsSearchItem("theme.base_card_border_color_night", SettingsSearchPage.Theme, R.string.base_card_border_color_night, groupIndex = 1, groupTitleRes = R.string.theme_manage_section_container, parentId = "theme.base_card_border_override"),
-        SettingsSearchItem("theme.show_divider_line", SettingsSearchPage.Theme, R.string.show_divider_line, groupIndex = 1, groupTitleRes = R.string.theme_manage_section_container),
-        SettingsSearchItem("theme.theme_config_divider_width", SettingsSearchPage.Theme, R.string.theme_config_divider_width, groupIndex = 1, groupTitleRes = R.string.theme_manage_section_container, parentId = "theme.show_divider_line"),
-        SettingsSearchItem("theme.theme_config_divider_length", SettingsSearchPage.Theme, R.string.theme_config_divider_length, groupIndex = 1, groupTitleRes = R.string.theme_manage_section_container, parentId = "theme.show_divider_line"),
-        SettingsSearchItem("theme.tip_divider_color", SettingsSearchPage.Theme, R.string.tip_divider_color, groupIndex = 1, groupTitleRes = R.string.theme_manage_section_container, parentId = "theme.show_divider_line"),
         SettingsSearchItem("theme.theme_config_reset_defaults", SettingsSearchPage.Theme, R.string.theme_config_reset_defaults, groupIndex = 2, descriptionRes = R.string.theme_config_reset_defaults_summary),
         SettingsSearchItem("other.language", SettingsSearchPage.Other, R.string.language, groupIndex = 0),
         SettingsSearchItem("other.update_to_variant_title", SettingsSearchPage.Other, R.string.update_to_variant_title, groupIndex = 0, descriptionRes = R.string.update_to_variant_summary),
@@ -237,12 +208,6 @@ object SettingsSearchCatalog {
         SettingsSearchItem("summary.ai_temperature", SettingsSearchPage.AiSummary, R.string.ai_temperature, groupIndex = 1, groupTitleRes = R.string.ai_param_setting),
         SettingsSearchItem("summary.ai_max_output_tokens", SettingsSearchPage.AiSummary, R.string.ai_max_output_tokens, groupIndex = 1, groupTitleRes = R.string.ai_param_setting),
         SettingsSearchItem("prompt.ai_prompt_restore_all", SettingsSearchPage.AiPrompt, R.string.ai_prompt_restore_all, groupIndex = 1, descriptionRes = R.string.ai_prompt_restore_all_desc),
-        SettingsSearchItem("custom.theme_manage_use_palette_colors", SettingsSearchPage.CustomTheme, R.string.theme_manage_use_palette_colors, groupIndex = 0),
-        SettingsSearchItem("custom.seed_color.day", SettingsSearchPage.CustomTheme, R.string.seed_color, groupIndex = 3, groupTitleRes = R.string.custom_theme_colors, descriptionRes = R.string.day, parentId = "custom.theme_manage_use_palette_colors"),
-        SettingsSearchItem("custom.seed_color.night", SettingsSearchPage.CustomTheme, R.string.seed_color, groupIndex = 3, groupTitleRes = R.string.custom_theme_colors, descriptionRes = R.string.night, parentId = "custom.theme_manage_use_palette_colors"),
-        SettingsSearchItem("custom.palette_style", SettingsSearchPage.CustomTheme, R.string.palette_style, groupIndex = 3, groupTitleRes = R.string.custom_theme_colors, parentId = "custom.theme_manage_use_palette_colors"),
-        SettingsSearchItem("custom.preferred_contrast", SettingsSearchPage.CustomTheme, R.string.preferred_contrast, groupIndex = 3, groupTitleRes = R.string.custom_theme_colors, parentId = "custom.theme_manage_use_palette_colors"),
-        SettingsSearchItem("custom.material_version", SettingsSearchPage.CustomTheme, R.string.material_version, groupIndex = 3, groupTitleRes = R.string.custom_theme_colors, parentId = "custom.theme_manage_use_palette_colors"),
     )
 
     private val byId = (categories + items).associateBy { it.id }

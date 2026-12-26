@@ -36,7 +36,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.legado.app.R
-import io.legado.app.ui.config.themeConfig.ThemeColorSelector
 import io.legado.app.ui.config.themeConfig.ThemeModeSelector
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.AppTextField
@@ -324,37 +323,15 @@ private fun BookFolderPage(state: OnboardingUiState, onIntent: (OnboardingIntent
 
 @Composable
 private fun ThemePage(state: OnboardingUiState, onIntent: (OnboardingIntent) -> Unit) {
-    val context = LocalContext.current
-    val isDark = LegadoTheme.isDark
-    val themeItems = stringArrayResource(R.array.themes_item)
-    val themeValues = stringArrayResource(R.array.themes_value)
-    val themes = remember(themeItems, themeValues) {
-        themeItems.zip(themeValues).toList()
-    }
     Column(
         modifier = Modifier
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        Box {
-            ThemeModeSelector(
-                selectedMode = state.themeMode,
-                onModeSelected = { onIntent(OnboardingIntent.SetThemeMode(it)) }
-            )
-        }
-        Box(modifier = Modifier.padding(top = 16.dp)) {
-            ThemeColorSelector(
-                context = context,
-                themes = themes,
-                selectedTheme = state.theme.appTheme,
-                isDark = isDark,
-                isAmoled = state.theme.isPureBlack,
-                paletteStyle = state.theme.paletteStyle,
-                customLightSeedColor = state.theme.customPrimary,
-                customNightSeedColor = state.theme.customNightPrimary,
-                onThemeSelected = { onIntent(OnboardingIntent.SelectTheme(it)) }
-            )
-        }
+        ThemeModeSelector(
+            selectedMode = state.themeMode,
+            onModeSelected = { onIntent(OnboardingIntent.SetThemeMode(it)) }
+        )
     }
 }
 

@@ -92,7 +92,7 @@ fun SettingsSearchRouteScreen(
                 },
                 description = description,
                 keywords = when (item.page) {
-                    SettingsSearchPage.Theme, SettingsSearchPage.CustomTheme, SettingsSearchPage.ThemeManage ->
+                    SettingsSearchPage.Theme ->
                         resources.getString(R.string.settings_search_theme_keywords)
                     SettingsSearchPage.Other -> resources.getString(R.string.settings_search_advanced_keywords)
                     else -> ""
