@@ -39,9 +39,22 @@ jobs:
       - name: Compile core debug and unit tests
         run: |
           chmod +x gradlew
+          set +e
           bash scripts/run-gradle-with-retry.sh ./gradlew \
             :app:testAppCoreDebugUnitTest --tests 'io.legado.app.help.readaloud.playback.MultiTtsSlaveProtocolTest' \
-            --no-daemon --no-configuration-cache
+            --no-daemon --no-configuration-cache > /tmp/build.log 2>&1
+          rc=$?
+          {
+            echo '### Build errors'
+            echo '```'
+            grep -nE '^e: |error:|FAILED|What went wrong|Unresolved' /tmp/build.log | head -100 || true
+            echo '```'
+            echo '### Build tail'
+            echo '```'
+            tail -80 /tmp/build.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
       - name: Remove temporary workflow
         if: ${{ success() }}
         run: |
