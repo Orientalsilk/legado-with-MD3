@@ -1,5 +1,6 @@
 package io.legado.app.ui.widget.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
@@ -122,8 +123,11 @@ fun SearchBar(
                     .fillMaxWidth()
                     .padding(bottom = 4.dp),
                 shape = RoundedCornerShape(32.dp),
-                color = if (backgroundColor == Color.Unspecified) MaterialTheme.colorScheme.surfaceContainerLow
+                color = if (backgroundColor == Color.Unspecified) MaterialTheme.colorScheme.surfaceContainerHigh
                 else backgroundColor,
+                border = if (backgroundColor == Color.Unspecified) {
+                    BorderStroke(1.dp, LegadoTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                } else null,
             ) {
                 AppDenseTextField(
                     state = textFieldState,

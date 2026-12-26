@@ -26,6 +26,9 @@ import io.legado.app.ui.widget.components.title.AdaptiveTitle
 internal val LocalMochiSettingsGroup = staticCompositionLocalOf { false }
 internal val LocalCouiSettingsGroup = staticCompositionLocalOf<CouiSettingsGroupState?> { null }
 
+/** 标记当前设置项位于 [SplicedColumnGroup] 的统一容器内：子项自身不再重复画卡片。 */
+internal val LocalSplicedColumnGroup = staticCompositionLocalOf { false }
+
 internal class CouiSettingsGroupState
 
 val LocalSplicedColumnGroupState = compositionLocalOf {
@@ -68,7 +71,10 @@ fun SplicedColumnGroup(
                     .semantics { heading() }
             )
         }
-        CompositionLocalProvider(LocalSplicedColumnGroupState provides idleGroupState) {
+        CompositionLocalProvider(
+            LocalSplicedColumnGroupState provides idleGroupState,
+            LocalSplicedColumnGroup provides true
+        ) {
             Column(
                 modifier = Modifier
                     .clip(RoundedCornerShape(AppShapes.Card))

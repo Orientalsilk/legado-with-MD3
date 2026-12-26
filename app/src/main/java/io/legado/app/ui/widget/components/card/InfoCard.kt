@@ -17,6 +17,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.legado.app.R
+import io.legado.app.ui.theme.AppShapes
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.alert.MarkdownDialog
 import io.legado.app.ui.widget.components.button.series.SmallPlainButton
@@ -35,7 +36,7 @@ fun InfoCard(
     modifier: Modifier = Modifier,
     textStyle: TextStyle = LegadoTheme.typography.labelLargeEmphasized,
     textColor: Color = Color.Unspecified,
-    cornerRadius: Dp = 16.dp,
+    cornerRadius: Dp = AppShapes.Card,
     contentPadding: PaddingValues = PaddingValues(16.dp),
     containerColor: Color = LegadoTheme.colorScheme.surfaceContainerLow,
     /** 为 null 时不渲染按钮。 */
@@ -74,7 +75,7 @@ fun InfoCard(
 /**
  * 分组内顶部的说明：次要文字 + Info 按钮，点开用 [MarkdownDialog] 展示 [detail]。
  *
- * 对比 [InfoCard] 只是换了默认值：更小的圆角与内边距、次要文字色，按钮固定为详情入口。
+ * 对比 [InfoCard] 只是换了默认值：更紧凑的圆角与内边距、次要文字色，按钮固定为详情入口。
  * 详情用 Markdown 写，分档与代价说明才能排版成列表而不是一坨换行。
  */
 @Composable
@@ -86,7 +87,7 @@ fun InfoNote(
     textStyle: TextStyle = LegadoTheme.typography.bodySmall,
     textColor: Color = LegadoTheme.colorScheme.onSurfaceVariant,
     containerColor: Color = LegadoTheme.colorScheme.surfaceContainerLow,
-    cornerRadius: Dp = 2.dp,
+    cornerRadius: Dp = 12.dp,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
 ) {
     var showDetail by rememberSaveable { mutableStateOf(false) }

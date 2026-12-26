@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.legado.app.ui.theme.AppShapes
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.theme.LocalAppUiConfiguration
 import io.legado.app.ui.widget.components.AppContainerBackgroundType
@@ -28,10 +29,10 @@ val CompactCardCornerRadius: Dp = 12.dp
 /**
  * [BaseCard] 系列卡片实际采用的形状。
  *
- * 半径受「覆盖卡片圆角」设置控制，Mochi 引擎下换成连续曲率轮廓。紧凑菜单入口的
- * `triggerShape` 必须取这份解析结果：写死一个 dp 值会在主题覆盖或 Mochi 下裁错波纹。
+ * 统一复用 [AppShapes.Card] 的圆角尺度；紧凑菜单入口的 `triggerShape` 也必须取
+ * 这份解析结果，避免写死 dp 导致波纹裁剪与卡片轮廓错位。
  */
-private val DefaultCardCornerRadius = 16.dp
+private val DefaultCardCornerRadius = AppShapes.Card
 
 fun resolveBaseCardShape(cornerRadius: Dp = DefaultCardCornerRadius): Shape {
     // 统一使用固定圆角尺度，旧配置里的“覆盖卡片圆角”不再生效。
@@ -91,10 +92,12 @@ private fun BaseCard(
         .let { it.copy(alpha = it.alpha * alpha) }
     val isTransparent = containerColor == Color.Transparent
     val resolvedShape = resolveBaseCardShape(cornerRadius)
-    // 统一走调用方边框；旧主题的全局描边覆盖不再影响卡片外观。
-    val resolvedBorder = border ?: forcedBorderColor?.let { color ->
-        BorderStroke((1.dp + forcedBorderWidthExtra), color)
-    }
+    // 显式边框优先；无边框卡片给一层极淡描边，让纸墨底色上的卡片边缘更清晰。
+    val resolvedBorder = border
+        ?: forcedBorderColor?.let { color -> BorderStroke((1.dp + forcedBorderWidthExtra), color) }
+        ?: if (!isTransparent && elevation == 0.dp) {
+            BorderStroke(1.dp, LegadoTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+        } else null
     val clickableModifier = if (onClick != null || onLongClick != null) {
         modifier
             .clip(resolvedShape)

@@ -20,7 +20,7 @@ object AppDimens {
 
 object AppShapes {
     val Small = 12.dp
-    val Card = 16.dp
+    val Card = 18.dp
     val Sheet = 28.dp
 }
 

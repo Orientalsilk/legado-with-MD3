@@ -92,25 +92,7 @@ fun MaterialThemeWrapper(
     val colorScheme = themeColors.colorScheme
     
     val materialTypography = remember(customFontFamily) {
-        val base = Typography()
-        if (customFontFamily != null) {
-            base.copy(
-                headlineLarge = base.headlineLarge.copy(fontFamily = customFontFamily),
-                headlineMedium = base.headlineMedium.copy(fontFamily = customFontFamily),
-                headlineSmall = base.headlineSmall.copy(fontFamily = customFontFamily),
-                titleLarge = base.titleLarge.copy(fontFamily = customFontFamily),
-                titleMedium = base.titleMedium.copy(fontFamily = customFontFamily),
-                titleSmall = base.titleSmall.copy(fontFamily = customFontFamily),
-                bodyLarge = base.bodyLarge.copy(fontFamily = customFontFamily),
-                bodyMedium = base.bodyMedium.copy(fontFamily = customFontFamily),
-                bodySmall = base.bodySmall.copy(fontFamily = customFontFamily),
-                labelLarge = base.labelLarge.copy(fontFamily = customFontFamily),
-                labelMedium = base.labelMedium.copy(fontFamily = customFontFamily),
-                labelSmall = base.labelSmall.copy(fontFamily = customFontFamily)
-            )
-        } else {
-            base
-        }
+        Typography().refinedForLegado().withFontFamily(customFontFamily)
     }
 
     MaterialExpressiveTheme(
