@@ -66,14 +66,9 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
 import io.legado.app.R
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.BookType
-import io.legado.app.constant.ReadMenuBlurMode
 import io.legado.app.feature.reader.ReaderBackgroundSurface
 import io.legado.app.feature.reader.ReaderCanvasSurface
 import io.legado.app.feature.reader.core.gesture.ReaderTapActionGrid
@@ -215,7 +210,6 @@ fun ReadBookRouteScreen(
         endTime = state.eyeProtection.endTime,
     )
     val effectsReady = remember(viewModel) { CompletableDeferred<Unit>() }
-    val menuBackdrop = rememberLayerBackdrop()
     val selectionBackdrop = if (LegadoTheme.composeEngine == ComposeEngine.Miuix &&
         appUiConfiguration.theme.useHyperOs4Components &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
@@ -224,13 +218,6 @@ fun ReadBookRouteScreen(
         remember(layer) { ReaderSelectionBackdrop(layer) }
     } else null
     val selectionMenuState = controller.textMenuState.collectAsStateWithLifecycle()
-    val menuHazeState = remember { HazeState() }
-    val useMenuHazeSource = state.menuConfig.readMenuTopBarBlurMode == ReadMenuBlurMode.Haze ||
-            state.menuConfig.readMenuBottomBarBlurMode == ReadMenuBlurMode.Haze ||
-            (
-                    !state.menuConfig.readMenuFloatingBottomBar &&
-                            state.menuConfig.readMenuBottomBarBlurMode == ReadMenuBlurMode.LiquidGlass
-                    )
     val canHandleBack = isTopRoute
 
     var isDismissed by remember { mutableStateOf(false) }
@@ -736,14 +723,6 @@ fun ReadBookRouteScreen(
                         } else Modifier
                     )
                     .then(
-                        if (useMenuHazeSource) {
-                            Modifier.hazeSource(menuHazeState)
-                        } else {
-                            Modifier
-                        }
-                    )
-                    .layerBackdrop(menuBackdrop)
-                    .then(
                         if (selectionBackdrop != null) {
                             with(selectionBackdrop) { Modifier.recordReaderWhileSelecting(selectionMenuState) }
                         } else Modifier,
@@ -856,8 +835,6 @@ fun ReadBookRouteScreen(
                     }
                 },
                 onBrightnessPreview = host::previewBrightness,
-                backdrop = menuBackdrop,
-                hazeState = if (useMenuHazeSource) menuHazeState else null,
                 seekState = viewModel.seekState,
             )
             ReadBookSearchBar(state = state, onIntent = viewModel::onIntent)
@@ -874,13 +851,10 @@ fun ReadBookRouteScreen(
                 TranslationThinkingCapsule()
             }
             if (featureOverlaysInitialized) {
-                // 正文内新做的悬浮窗（分配角色 / 分配表 / AI 分配 / 背景音乐 / 听书下载）用底栏
-                // 同一份模糊与玻璃数据源；消费方是 CastSheetCard 里的 LocalCastSheetVisuals。
+                // 正文内悬浮窗（分配角色 / 分配表 / AI 分配 / 背景音乐 / 听书下载）。
+                // 主题精简后统一实色，不再提供模糊与玻璃数据源。
                 CompositionLocalProvider(
-                    LocalCastSheetVisuals provides CastSheetVisuals(
-                        backdrop = menuBackdrop,
-                        hazeState = menuHazeState.takeIf { useMenuHazeSource },
-                    ),
+                    LocalCastSheetVisuals provides CastSheetVisuals(),
                 ) {
                     ReadBookOverlayRoute(
                         viewModel = viewModel,
