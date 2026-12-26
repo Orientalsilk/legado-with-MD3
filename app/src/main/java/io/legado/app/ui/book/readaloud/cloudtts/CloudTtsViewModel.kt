@@ -56,6 +56,7 @@ import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentSet
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -95,6 +96,15 @@ class CloudTtsViewModel(
     private var httpEngines = emptyList<TtsEngineDescriptor>()
     private var bookUrl: String? = null
     private var bookEngineValue: String? = null
+
+    override fun onCleared() {
+        super.onCleared()
+        // viewModelScope 在清理时已取消，这里用主线程独立协程把 TTS 服务连接关掉；
+        // close() 内部会 shutdown，协程随后自然结束。
+        CoroutineScope(Dispatchers.Main.immediate).launch {
+            systemSynthesizer.close()
+        }
+    }
 
     init {
         viewModelScope.launch {
