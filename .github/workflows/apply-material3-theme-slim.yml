@@ -39,22 +39,19 @@ jobs:
       - name: Compile core debug and unit tests
         run: |
           chmod +x gradlew
-          set +e
           bash scripts/run-gradle-with-retry.sh ./gradlew \
             :app:testAppCoreDebugUnitTest --tests 'io.legado.app.help.readaloud.playback.MultiTtsSlaveProtocolTest' \
             --no-daemon --no-configuration-cache > /tmp/build.log 2>&1
-          rc=$?
-          {
-            echo '### Build errors'
-            echo '```'
-            grep -nE '^e: |error:|FAILED|What went wrong|Unresolved' /tmp/build.log | head -100 || true
-            echo '```'
-            echo '### Build tail'
-            echo '```'
-            tail -80 /tmp/build.log
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          exit $rc
+      - name: Publish build log on failure
+        if: ${{ failure() }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          { grep -nE '^e: |error:|FAILED|What went wrong|Unresolved' /tmp/build.log | head -120 || true; echo '--- tail ---'; tail -120 /tmp/build.log; } > ci-theme-log.txt || true
+          git checkout -B ci-theme-log
+          git add -f ci-theme-log.txt
+          git commit -m 'ci: publish theme build log'
+          git push -f origin HEAD:ci-theme-log
       - name: Remove temporary workflow
         if: ${{ success() }}
         run: |
