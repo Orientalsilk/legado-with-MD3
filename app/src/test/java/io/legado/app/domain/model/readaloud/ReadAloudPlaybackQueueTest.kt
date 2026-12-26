@@ -77,6 +77,22 @@ class ReadAloudPlaybackQueueTest {
     }
 
     @Test
+    fun `cue carries character name from speech segment for slave tts protocol`() {
+        val named = ReadAloudPlaybackQueue.from(
+            listOf(
+                item(
+                    "“你好”",
+                    start = 0,
+                    paragraph = 0,
+                    role = SpeechRoleType.Character,
+                    characterName = "林黛玉",
+                ),
+            ),
+        )
+        assertEquals("林黛玉", named.cues.single().characterName)
+    }
+
+    @Test
     fun `chapter title does not inherit a regex override on a narrator segment`() {
         val regexVoice = ReadAloudVoice("regex", "http", "engine", "", "正则角色")
         val titled = ReadAloudPlaybackQueue.from(
@@ -97,6 +113,7 @@ class ReadAloudPlaybackQueueTest {
         role: SpeechRoleType = SpeechRoleType.Narrator,
         voice: ReadAloudVoice? = null,
         fallback: List<ReadAloudVoice> = emptyList(),
+        characterName: String = "",
     ): SpeechPlanItem = SpeechPlanItem(
         segment = ChapterSpeechSegment(
             id = "$start",
@@ -109,6 +126,7 @@ class ReadAloudPlaybackQueueTest {
             chapterPosition = start,
             text = text,
             roleType = role,
+            characterName = characterName,
             source = SpeechResolutionSource.Rule,
         ),
         voice = voice,

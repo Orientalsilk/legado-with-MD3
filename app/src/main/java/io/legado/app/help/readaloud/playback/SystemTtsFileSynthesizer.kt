@@ -1,6 +1,7 @@
 package io.legado.app.help.readaloud.playback
 
 import android.content.Context
+import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
@@ -62,6 +63,7 @@ class SystemTtsFileSynthesizer(
         output: File,
         speechRate: Float,
         pitch: Float = 1f,
+        params: Bundle? = null,
     ): Boolean = mutex.withLock {
         var attempt = 0
         while (attempt < 2) {
@@ -127,7 +129,7 @@ class SystemTtsFileSynthesizer(
                         continuation.resume(false)
                         return@suspendCancellableCoroutine
                     }
-                    val result = instance.synthesizeToFile(text, null, output, utteranceId)
+                    val result = instance.synthesizeToFile(text, params, output, utteranceId)
                     if (result == TextToSpeech.ERROR && continuation.isActive) {
                         binderOrApiError = true
                         if (attempt >= 2) {

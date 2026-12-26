@@ -25,6 +25,7 @@ import io.legado.app.help.MediaHelp
 import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.help.readaloud.effect.VoiceEffectAudio
 import io.legado.app.help.readaloud.effect.VoiceEffectStore
+import io.legado.app.help.readaloud.playback.MultiTtsSlaveProtocol
 import io.legado.app.lib.dialogs.SelectItem
 import io.legado.app.model.ReadAloud
 import io.legado.app.ui.config.readConfig.ReadConfig
@@ -352,7 +353,12 @@ class TTSReadAloudService : BaseReadAloudService(), KoinComponent {
         speechWindow.reset(session)
         speechWindow.add(nowSpeak)
         val result = tts.runCatching {
-            speak(spoken.text, queueMode, null, utteranceId)
+            speak(
+                spoken.text,
+                queueMode,
+                MultiTtsSlaveProtocol.params(playbackQueue.cues.getOrNull(nowSpeak)),
+                utteranceId,
+            )
         }.getOrElse {
             AppLog.put("tts出错\n${it.localizedMessage}", it, true)
             TextToSpeech.ERROR
@@ -390,7 +396,12 @@ class TTSReadAloudService : BaseReadAloudService(), KoinComponent {
                 }
                 val queueMode = if (isAddedText) TextToSpeech.QUEUE_ADD else TextToSpeech.QUEUE_FLUSH
                 val result = tts.runCatching {
-                    speak(text, queueMode, null, utteranceId)
+                    speak(
+                        text,
+                        queueMode,
+                        MultiTtsSlaveProtocol.params(playbackQueue.cues.getOrNull(i)),
+                        utteranceId,
+                    )
                 }.getOrElse {
                     AppLog.put("tts出错\n${it.localizedMessage}", it, true)
                     TextToSpeech.ERROR
@@ -597,7 +608,12 @@ class TTSReadAloudService : BaseReadAloudService(), KoinComponent {
             }
             speechWindow.add(cue)
             val result = tts.runCatching {
-                speak(spoken.text, TextToSpeech.QUEUE_ADD, null, utteranceId)
+                speak(
+                    spoken.text,
+                    TextToSpeech.QUEUE_ADD,
+                    MultiTtsSlaveProtocol.params(playbackQueue.cues[cue]),
+                    utteranceId,
+                )
             }.getOrElse {
                 AppLog.put("tts预取出错\n${it.localizedMessage}", it)
                 TextToSpeech.ERROR
