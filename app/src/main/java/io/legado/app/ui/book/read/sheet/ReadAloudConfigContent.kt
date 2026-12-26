@@ -39,6 +39,7 @@ import io.legado.app.ui.widget.components.settingItem.SliderSettingItem
 import io.legado.app.ui.widget.components.settingItem.TinyClickableSettingItem
 import io.legado.app.ui.widget.components.settingItem.TinyDropdownSettingItem
 import io.legado.app.ui.widget.components.settingItem.TinySettingItem
+import io.legado.app.ui.widget.components.settingItem.TinySettingsGroup
 import io.legado.app.ui.widget.components.settingItem.TinySwitchSettingItem
 import io.legado.app.ui.widget.components.tabRow.CardTabRow
 import kotlinx.collections.immutable.ImmutableSet
@@ -113,9 +114,10 @@ fun ReadAloudConfigContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(top = 8.dp, bottom = 16.dp),
+                    .padding(top = 16.dp, bottom = 16.dp),
             ) {
                 if (page == 0) {
+                    TinySettingsGroup {
                     TinyDropdownSettingItem(
                         title = stringResource(R.string.default_read_aloud_interface),
                         selectedValue = state.defaultReadAloudInterface,
@@ -182,6 +184,8 @@ fun ReadAloudConfigContent(
                             },
                         )
                     }
+                    }
+                    TinySettingsGroup(modifier = Modifier.padding(top = 12.dp)) {
                     TinySwitchSettingItem(
                         title = stringResource(R.string.ignore_audio_focus_title),
                         description = stringResource(R.string.ignore_audio_focus_summary),
@@ -253,11 +257,13 @@ fun ReadAloudConfigContent(
                         description = stringResource(R.string.reset_read_aloud_capsule_position_summary),
                         onClick = { onIntent(ReadBookIntent.ResetReadAloudCapsulePosition) },
                     )
+                    }
                 } else if (page == 1) {
                     // 引擎与音色：语音从哪来、正文怎么切分。控制面板里原有的多角色、人物配音、
                     // 配乐入口都已收进朗读设置，这里留在「引擎与音色」「角色与配乐」两个 tab，
                     // 用户不必在正文和朗读设置之间来回找同一个开关。
                     SectionTitle(stringResource(R.string.read_aloud_section_engine))
+                    TinySettingsGroup {
                     TinyClickableSettingItem(
                         title = stringResource(R.string.read_aloud_engines_and_voices),
                         description = stringResource(R.string.read_aloud_engines_and_voices_summary),
@@ -344,8 +350,10 @@ fun ReadAloudConfigContent(
                         title = stringResource(R.string.clear_cache),
                         onClick = { onIntent(ReadBookIntent.ClearTtsCache) },
                     )
+                    }
 
                     SectionTitle(stringResource(R.string.read_aloud_section_analysis))
+                    TinySettingsGroup {
                     TinyDropdownSettingItem(
                         title = stringResource(R.string.speech_analysis_mode),
                         selectedValue = state.speechAnalysisMode,
@@ -452,11 +460,13 @@ fun ReadAloudConfigContent(
                             },
                         )
                     }
+                    }
 
                 } else {
                     // 角色与配乐：谁在读、配什么乐。分片/推理这些决定「谁在说话」的分析项
                     // 留在引擎与音色侧（属合成管线），这里只放多角色与背景音乐本身。
                     SectionTitle(stringResource(R.string.read_aloud_section_casting))
+                    TinySettingsGroup {
                     TinySwitchSettingItem(
                         title = stringResource(R.string.use_multi_speaker),
                         description = stringResource(R.string.use_multi_speaker_summary),
@@ -488,7 +498,10 @@ fun ReadAloudConfigContent(
                         },
                     )
 
+                    }
+
                     SectionTitle(stringResource(R.string.read_aloud_section_bgm))
+                    TinySettingsGroup {
                     TinySwitchSettingItem(
                         title = stringResource(R.string.bgm_assign),
                         description = stringResource(R.string.bgm_assign_summary),
@@ -522,6 +535,7 @@ fun ReadAloudConfigContent(
                             description = stringResource(R.string.ai_cast_scene_only_hint),
                             onClick = { onIntent(ReadBookIntent.OpenAiSceneDialog) },
                         )
+                    }
                     }
                 }
             }

@@ -19,9 +19,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Book
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -177,11 +174,6 @@ fun BookCoverImage(
     val showCustomDefault = hasCustomDefault &&
         !isOnlineCoverLoaded &&
         (isUsingDefaultCover || showLoadingDefault)
-    val showDefaultIcon = !hasCustomDefault &&
-        (
-            isUsingDefaultCover ||
-                (showLoadingPlaceholder && showLoadingDefault)
-        )
     Box(
         modifier = modifier.then(
             with(sharedTransitionScope) {
@@ -210,17 +202,6 @@ fun BookCoverImage(
                 imageLoader = koinInject(),
                 contentScale = contentScale,
                 modifier = Modifier.fillMaxSize()
-            )
-        }
-
-        if (showDefaultIcon) {
-            Icon(
-                Icons.Default.Book,
-                contentDescription = null,
-                tint = LegadoTheme.colorScheme.secondary,
-                modifier = Modifier
-                    .fillMaxSize(0.35f)
-                    .align(Alignment.Center)
             )
         }
 
@@ -447,7 +428,9 @@ fun CoilBookCover(
                 CoverTextOverlay(
                     name = name,
                     author = author,
-                    isNight = isNight
+                    isNight = isNight,
+                    // 没有自定义底图的默认封面：去掉居中图标，改排干净的多行书名
+                    plainTemplate = !hasCustomDefault
                 )
             }
         }
@@ -534,7 +517,8 @@ private fun isLatinBasedText(text: String?): Boolean {
 private fun CoverTextOverlay(
     name: String?,
     author: String?,
-    isNight: Boolean
+    isNight: Boolean,
+    plainTemplate: Boolean = false
 ) {
     val coverSettings = LocalAppUiConfiguration.current.cover
     val showName = if (isNight) coverSettings.showNameDark else coverSettings.showName
@@ -552,8 +536,8 @@ private fun CoverTextOverlay(
     val shadowColor =
         if (isNight) coverSettings.shadowColorDark else coverSettings.shadowColor
     val configIsHorizontal = coverSettings.infoOrientation == "1"
-    // If text contains Latin letters, force horizontal layout
-    val isHorizontal = configIsHorizontal || isLatinBasedText(name)
+    // 默认无封面模板统一走横向多行书名；自定义底图仍沿用纵向/配置方向
+    val isHorizontal = plainTemplate || configIsHorizontal || isLatinBasedText(name)
 
     // Paints, StaticLayout and per-character positions are built in the cache block so they are
     // rebuilt only when the size or the settings above change, not on every draw pass.
@@ -580,7 +564,8 @@ private fun CoverTextOverlay(
                     }
                 } else null
 
-                val nameMaxWidth = (viewWidth * 0.8f).toInt().coerceAtLeast(1)
+                val nameMaxWidth =
+                    (viewWidth * if (plainTemplate) 0.84f else 0.8f).toInt().coerceAtLeast(1)
                 val nameTextPaint = if (namePaint != null && isHorizontal) {
                     TextPaint(namePaint).apply { textAlign = Paint.Align.LEFT }
                 } else null
@@ -588,12 +573,13 @@ private fun CoverTextOverlay(
                     StaticLayout.Builder
                         .obtain(name, 0, name.length, nameTextPaint, nameMaxWidth)
                         .setAlignment(Layout.Alignment.ALIGN_CENTER)
-                        .setMaxLines(3)
+                        .setMaxLines(if (plainTemplate) 2 else 3)
                         .setEllipsize(TextUtils.TruncateAt.END)
                         .build()
                 } else null
                 val nameLayoutX = (viewWidth - nameMaxWidth) / 2f
-                val nameLayoutY = viewHeight * 0.08f
+                // 无封面模板顶部给右上角章节角标留出安全区，书名不再顶到角标上
+                val nameLayoutY = viewHeight * if (plainTemplate) 0.18f else 0.08f
 
                 val nameStrokePaint =
                     if (namePaint != null && !isHorizontal && coverSettings.showStroke) {
@@ -635,10 +621,11 @@ private fun CoverTextOverlay(
                     TextUtils.ellipsize(
                         author,
                         TextPaint(authorPaint),
-                        viewWidth * 0.9f,
+                        viewWidth * if (plainTemplate) 0.84f else 0.9f,
                         TextUtils.TruncateAt.END
                     ).toString()
                 } else null
+                val authorBaselineY = if (plainTemplate) viewHeight * 0.88f else viewHeight * 0.75f
                 val authorStrokePaint =
                     if (authorPaint != null && isHorizontal && coverSettings.showStroke) {
                         Paint(authorPaint).apply {
@@ -697,14 +684,14 @@ private fun CoverTextOverlay(
                                     nativeCanvas.drawText(
                                         authorText,
                                         viewWidth / 2,
-                                        viewHeight * 0.75f,
+                                        authorBaselineY,
                                         authorStrokePaint
                                     )
                                 }
                                 nativeCanvas.drawText(
                                     authorText,
                                     viewWidth / 2,
-                                    viewHeight * 0.75f,
+                                    authorBaselineY,
                                     authorPaint
                                 )
                             } else {

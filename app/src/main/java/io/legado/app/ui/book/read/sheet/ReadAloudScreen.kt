@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -80,7 +81,7 @@ fun ReadAloudContent(
         // Media controls
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
+            horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             MediumTonalButton(
@@ -88,7 +89,6 @@ fun ReadAloudContent(
                 icon = Icons.Default.SkipPrevious,
                 contentDescription = stringResource(R.string.prev_sentence),
             )
-            Spacer(Modifier.width(6.dp))
             MediumTonalButton(
                 onClick = { onIntent(ReadBookIntent.ReadAloudTogglePause) },
                 icon = if (state.isReadAloudPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
@@ -96,7 +96,6 @@ fun ReadAloudContent(
                     if (state.isReadAloudPaused) R.string.audio_play else R.string.pause
                 ),
             )
-            Spacer(Modifier.width(6.dp))
             MediumTonalButton(
                 onClick = {
                     onIntent(ReadBookIntent.ReadAloudStop)
@@ -105,11 +104,10 @@ fun ReadAloudContent(
                 icon = Icons.Default.Stop,
                 contentDescription = stringResource(R.string.stop),
             )
-            Spacer(Modifier.width(6.dp))
             MediumTonalButton(
                 onClick = { onIntent(ReadBookIntent.ReadAloudNextParagraph) },
                 icon = Icons.Default.SkipNext,
-                text = stringResource(R.string.next_sentence),
+                contentDescription = stringResource(R.string.next_sentence),
             )
         }
 
@@ -200,6 +198,11 @@ fun ReadAloudContent(
         )
 
         Spacer(Modifier.height(16.dp))
+        HorizontalDivider(
+            thickness = 0.5.dp,
+            color = LegadoTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+        )
+        Spacer(Modifier.height(12.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),

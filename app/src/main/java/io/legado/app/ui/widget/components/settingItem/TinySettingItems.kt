@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -62,6 +63,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.legado.app.R
+import io.legado.app.ui.theme.AppShapes
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.AccentColorButton
 import io.legado.app.ui.widget.components.AppSlider
@@ -98,6 +100,33 @@ class SliderDragState {
  */
 val LocalSliderDragState = staticCompositionLocalOf<SliderDragState?> { null }
 
+/** 标记 Tiny 设置项位于 [TinySettingsGroup] 容器内：子项透明无描边，仅保留留白分隔。 */
+internal val LocalTinySettingsGroup = staticCompositionLocalOf { false }
+
+/**
+ * 同类 Tiny 设置项的分组容器：统一大圆角柔和底卡，组内条目不各自画卡片与描边，
+ * 靠 56dp 行高与留白区分，避免设置列表变成一堆碎片小卡片。
+ */
+@Composable
+fun TinySettingsGroup(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val shape = RoundedCornerShape(AppShapes.Card)
+    val outline = LegadoTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(LegadoTheme.colorScheme.surfaceContainerLow)
+            .border(1.dp, outline, shape),
+    ) {
+        CompositionLocalProvider(LocalTinySettingsGroup provides true) {
+            content()
+        }
+    }
+}
+
 @Composable
 fun TinySettingItem(
     title: String,
@@ -117,7 +146,9 @@ fun TinySettingItem(
     onLongClick: (() -> Unit)? = null,
 ) {
     val isExpandable = expandContent != null && onExpandChange != null
+    val inGroup = LocalTinySettingsGroup.current
     val alpha = if (enabled) 1f else 0.5f
+    val resolvedColor = if (inGroup) Color.Transparent else color
     val rowClick = when {
         !enabled -> null
         isExpandable -> ({ onExpandChange.invoke(!expanded) })
@@ -129,7 +160,7 @@ fun TinySettingItem(
         onClick = rowClick,
         onLongClick = rowLongClick,
         modifier = modifier
-            .padding(bottom = 4.dp)
+            .padding(bottom = if (inGroup) 0.dp else 4.dp)
             .heightIn(min = 56.dp)
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {
@@ -142,15 +173,15 @@ fun TinySettingItem(
             },
         cornerRadius = CompactCardCornerRadius,
         // 透明色 copy(alpha=1) 会变成不透明黑色，透明就保持透明
-        containerColor = color?.let { if (it == Color.Transparent) it else it.copy(alpha = alpha) },
+        containerColor = resolvedColor?.let { if (it == Color.Transparent) it else it.copy(alpha = alpha) },
         contentColor = LegadoTheme.colorScheme.onSurface.copy(alpha = alpha),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
-                    .padding(horizontal = 12.dp),
+                    .heightIn(min = 56.dp)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -176,7 +207,7 @@ fun TinySettingItem(
                             text = it,
                             style = LegadoTheme.typography.labelSmall,
                             color = LegadoTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha),
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }

@@ -386,7 +386,7 @@ private fun ReadBookMenuSurface(
     // + 两根滑块 + 底部五个动作），沿用官方那 64% 的高度装不下，只能上下滑才看全，
     // 所以只给这一路抬高上限，其它路由的观感保持不变。
     val maxHeight = with(density) {
-        val fraction = if (route == ReadBookMenuRoute.ReadAloud) 0.80f else 0.58f
+        val fraction = if (route == ReadBookMenuRoute.ReadAloud) 0.88f else 0.58f
         windowSize.height.toDp() * fraction
     }
     val screenWidth = with(density) { windowSize.width.toDp() }
@@ -479,18 +479,21 @@ private fun ReadBookMenuSurface(
     val bottomBarMenuTintColor = readMenuTintColor(state.menuConfig)
         .takeIf { bottomBarVisualState.useTint }
     val isSliderDragging = LocalSliderDragState.current?.isDragging == true
+    // 只有主菜单的排版滑块需要透出正文实时预览；二级设置页（朗读控制等）拖动时保持实色，
+    // 否则 30% 透明会让正文直接透上来和控件叠字。
+    val isPreviewDrag = isSliderDragging && route == ReadBookMenuRoute.Main
     val menuSurfaceAlpha = state.menuConfig.readMenuBlurAlpha.coerceIn(0, 100)
-    // 拖动时降低不透明度（≤30%），露出背后排版以便实时预览；透明度变化带过渡动画
     val dragMenuAlpha = menuSurfaceAlpha.coerceAtMost(30)
     val animatedSurfaceAlpha by animateFloatAsState(
-        targetValue = if (isSliderDragging) dragMenuAlpha.toFloat() else menuSurfaceAlpha.toFloat(),
+        targetValue = if (isPreviewDrag) dragMenuAlpha.toFloat() else menuSurfaceAlpha.toFloat(),
         animationSpec = tween(durationMillis = 200),
         label = "ReadMenuSurfaceAlpha",
     )
     val bottomBarFillAlpha by animateFloatAsState(
         targetValue = when {
-            isSliderDragging -> dragMenuAlpha / 100f
-            expanded -> (menuSurfaceAlpha / 100f).coerceAtLeast(0.85f)
+            isPreviewDrag -> dragMenuAlpha / 100f
+            // 展开页保证接近实色，避免阅读正文穿透控件造成叠字
+            expanded -> (menuSurfaceAlpha / 100f).coerceAtLeast(0.97f)
             else -> menuSurfaceAlpha / 100f
         },
         animationSpec = tween(durationMillis = 200),
@@ -851,7 +854,7 @@ private fun ReadBookMenuSurface(
                             },
                         )
                         ReadBookMenuRoutePage(
-                            title = stringResource(R.string.aloud_config),
+                            title = stringResource(R.string.read_aloud_control),
                             maxHeight = maxHeight,
                             scrollContent = true,
                             bottomPadding = if (extendSurfaceToNavigationBar) navBarHeight else 0.dp,

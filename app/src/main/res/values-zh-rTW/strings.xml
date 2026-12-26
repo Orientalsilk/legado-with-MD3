@@ -796,6 +796,7 @@
     <string name="log">日誌</string>
     <string name="chinese_converter">中文簡繁體轉換</string>
     <string name="change_icon_error">圖示為向量圖示，Android8.0以前不支援</string>
+    <string name="read_aloud_control">朗讀控制</string>
     <string name="aloud_config">朗讀設定</string>
     <string name="main_activity">主介面</string>
     <string name="selectText">長按選擇文字</string>

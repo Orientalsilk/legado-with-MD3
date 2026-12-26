@@ -11,7 +11,7 @@ object CastCapsuleGeometry {
     const val heightRatio = 1.35f
 
     /** 标签字号 = 字号 × 0.8。 */
-    const val textScale = 0.8f
+    const val textScale = 0.76f
 
     /** 头像直径 = 胶囊高 × 0.66（缩小避免顶出圆角带）；样式里的 avatarScale 再乘一次。 */
     const val avatarRatio = 0.66f

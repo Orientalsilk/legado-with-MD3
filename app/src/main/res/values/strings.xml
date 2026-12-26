@@ -910,6 +910,7 @@
     <string name="read_log">Read log</string>
     <string name="chinese_converter">Simplified conversion</string>
     <string name="change_icon_error">The icon is a vector icon, which was not supported before Android 8.0</string>
+    <string name="read_aloud_control">Speech controls</string>
     <string name="aloud_config">Speech settings</string>
     <string name="main_activity">Start page</string>
     <string name="selectText">Long Tap to Select Text</string>

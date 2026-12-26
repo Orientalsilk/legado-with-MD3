@@ -3523,7 +3523,7 @@ private fun drawCapsuleBackground(
 ) {
     val radius = style.cornerPx(h)
     val custom = style.bgColor != 0
-    fill.color = if (custom) style.bgColor else (fill.color and 0x00FFFFFF) or (34 shl 24)
+    fill.color = if (custom) style.bgColor else (fill.color and 0x00FFFFFF) or (26 shl 24)
     native.drawRoundRect(b.left, b.top, b.right, b.bottom, radius, radius, fill)
     val image = style.bgImage
     if (image.isEmpty()) return
