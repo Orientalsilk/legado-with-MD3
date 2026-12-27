@@ -451,6 +451,7 @@ class HttpReadAloudService : BaseReadAloudService(),
     }
 
     override fun setPlaybackVolume(volume: Float) {
+        super.setPlaybackVolume(volume)
         if (exoPlayerInitialized) {
             exoPlayer.volume = volume.coerceIn(0.05f, 1f)
         }
