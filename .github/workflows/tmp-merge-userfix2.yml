@@ -1,0 +1,46 @@
+name: Temp Merge User Fix 2
+
+on:
+  push:
+    paths:
+      - .github/workflows/tmp-merge-userfix2.yml
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: feat/material3-theme-slim
+          submodules: true
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Apply patch
+        run: |
+          git apply --check --recount .github/fix.patch
+          git apply --recount .github/fix.patch
+          git status --short
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: ./.github/actions/prepare-ui-forks
+      - name: Remove Aliyun mirrors
+        run: sed -i '/maven.aliyun.com/d' settings.gradle
+      - name: Compile and run WebDAV unit test
+        run: |
+          chmod +x gradlew
+          bash scripts/run-gradle-with-retry.sh ./gradlew :app:compileAppCoreDebugKotlin :app:testAppCoreDebugUnitTest \
+            --tests 'io.legado.app.help.WebDavConfigUrlTest' \
+            --no-daemon --no-configuration-cache
+      - name: Commit and push fix
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git rm .github/fix.patch .github/workflows/tmp-merge-userfix.yml .github/workflows/tmp-merge-userfix2.yml
+          git add -A
+          git commit -m 'fix(webdav): 合并修复包并保留 AI 删除与备份失败提示修复'
+          git push origin HEAD:feat/material3-theme-slim
