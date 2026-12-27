@@ -40,7 +40,7 @@ Design 3 风格重构版本。
 
 ## 🚀 相比原版 (HapeLee/legado-with-MD3) 的修复与优化
 
-基于上游 [HapeLee/legado-with-MD3](https://github.com/HapeLee/legado-with-MD3) 源码，本分支额外完成了 **48 个源码与资源文件** 的稳定性修复、性能调优与 AI 体验改进：
+基于上游 [HapeLee/legado-with-MD3](https://github.com/HapeLee/legado-with-MD3) 源码，本分支额外完成了多项稳定性修复、性能调优、Material 3 纸墨界面打磨与 AI 体验改进：
 
 ### 1. Bug 修复与稳定性加固
 * **日期天数计算修正**（`StringUtils.kt`）：修复 `dateConvert` 将小时数误除以 `60` 导致 24~59 小时前被误判为“今天”的逻辑错误（改为除以 `HOUR_OF_DAY`）。
@@ -54,6 +54,7 @@ Design 3 风格重构版本。
   * `LogUtils.kt`：将共享非线程安全 `SimpleDateFormat` 改为有界 `LruCache + ThreadLocal` 缓存。
 * **进度计算除零防护**（`ExportBookService.kt`）：为分卷导出进度累加增加 `scope.isNotEmpty()` 与 `epubList.isNotEmpty() && total > 0` 守卫，避免出现 `NaN`/`Infinity`。
 * **SAF 外部文件空指针防护与背景图回收**（`UriExtensions.kt`、`AppContainerBackground.kt`）：移除 `openFileDescriptor(...)!!` 强解包避免空指针闪退，并在 `.9.png` 校验失败时及时回收 `Bitmap`。
+* **云端 TTS 页面释放系统 TTS 连接**（`CloudTtsViewModel.kt`）：补齐 `onCleared()`，退出云端 TTS 配置页时主动关闭 `TextToSpeech` 服务连接，避免连接与回调泄漏。
 
 ### 2. 核心性能优化
 * **正则预编译与有界缓存**（`ContentHelp.kt`、`LocalBookSemanticHtml.kt`、`AnalyzeByRegex.kt`、`BookExtensions.kt`、`TitleStyleParser.kt`、`ContentProcessor.kt`）：
@@ -81,10 +82,20 @@ Design 3 风格重构版本。
 * **云端角色音色失败同池自动替换**（`HttpReadAloudService.kt`、`CastVoicePicker.kt`、`SystemTtsFileSynthesizer.kt`）：多角色朗读期间若某个云端音色（含 Legado 云 TTS、HTTP TTS 及 MultiTTS 中 `isNetworkConnectionRequired = true` 的云音色）合成失败，自动从该角色所属声音池中挑选可用备选音色并按新音色独立缓存 Key 重试（离线音色永不自动替换）；同样支持**旁白（narrator）**回退，且仅做会话级临时替补（不改写用户原配置）；每 2 分钟自动探测原默认音色是否恢复，恢复后即自动切回原音色，同时将 `ExoPlayer` 卡死缓冲检测超时从默认 10 分钟缩短至 30 秒。
 
 
-### 4. 应用 UI 主题精简
+### 4. 应用 UI 主题精简与纸墨界面打磨
 * **单一 Material 3 外观**：应用界面固定使用 Material 3 + 中性色板，保留「跟随系统 / 浅色 / 深色」与纯黑开关；移除 12 套彩色预设、动态/自定义取色、透明主题及对应配色文件。
 * **移除主题包与深度个性化入口**：删除自定义主题页、主题管理（主题包）页、应用背景图/大容器/项目背景图、毛玻璃/模糊、卡片圆角描边、分割线等设置入口及相关路由；旧配置值自动回落到默认 Material 外观，不清空用户的听书、字体、护眼、书架等其它设置。
 * **保留阅读与基础设置**：阅读页的纸张配色、字体排版、字号等阅读主题不受影响；主题设置页继续保留字体设置、字体缩放、应用图标、导航/文字动画、主界面导航、状态栏、底栏、平板/多栏、书详情、护眼模式等非配色功能。
+* **纸墨色板与层级统一**：细化中性色板、字体层级、卡片表面与设置项留白；同类设置项合并进柔和圆角容器并移除组内冗余描边，减少视觉碎片。
+* **朗读控制面板可读性修复**：朗读控制面板改为实色高不透明度背景，播控按钮居中均匀排布，修复底部「朗读语速」与按钮栏重叠/说明文字截断；朗读设置弹层顶部留白，避免首项被裁切；标题区分「朗读控制」与「朗读设置」。
+* **阅读与书架细节**：弱化正文角色标签的存在感，降低对阅读视线的干扰；无封面书籍移除中间大书签图标，限制书名行数并为右上角章节数角标预留安全区。
+
+### 5. AI 多平台轮换与多 Key 管理
+* **文本 AI 自动平台轮换**（`PlatformFailoverAiTextGateway.kt`、`AiPlatformChainStore.kt`）：按平台（Provider）顺序配置文本 AI 轮换链，当前模型失败后自动切换下一个已启用平台；所有平台失败时保留主平台原始报错；流式请求一旦输出正文、工具调用或推理内容后不再切换平台，避免半截内容拼接；不同 Provider 下相同模型 ID 可正常参与降级；连接测试直达当前模型，不经过平台轮换。
+* **平台卡片式配置**（`AiConfigScreen.kt`、`AiConfigViewModel.kt`）：按 Provider 分组展示轮换卡片（当前模型、独立配置、Key 数量、启用开关、上移/下移/测试/改模型/编辑/删除），并过滤 TTS、语音、嵌入、重排、图像、视频等非聊天模型，避免把语音模型列为文本平台。
+* **常用平台预设**：新增硅基流动、阿里云百炼、智谱 GLM、Google Gemini（OpenAI 兼容端点）、Groq、OpenRouter、xAI Grok、月之暗面 Kimi 等常用聊天平台预设，并为 DeepSeek、OpenAI、Anthropic、Xiaomi MiMo 提供快捷添加；添加常用平台时只需填写 API Key，自动创建平台与模型并加入轮换链。
+* **多 Key 健壮解析与逐行编辑**（`AiApiKeys.kt`、`AiProviderEditScreen.kt`）：统一按换行、空格、中英文逗号/分号拆分、去重并规范化 Key；Provider 编辑页每行一个 Key、独立输入框，增删改实时保存，关闭弹窗/丢失焦点时不再丢掉备用 Key；文本与图像请求统一使用该解析。
+* **图像请求多 Key 轮换**（`AiImageRepository.kt`）：调用图像接口遇到 401/403/429 时自动切换下一个 Key 重试，并统一抛出 `AiHttpException` 便于诊断。
 
 ---
 
