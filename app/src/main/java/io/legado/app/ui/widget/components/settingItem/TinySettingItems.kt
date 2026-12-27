@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -172,6 +173,7 @@ fun TinySettingItem(
                 if (!enabled) disabled()
             },
         cornerRadius = CompactCardCornerRadius,
+        border = if (inGroup) BorderStroke(0.dp, Color.Transparent) else null,
         // 透明色 copy(alpha=1) 会变成不透明黑色，透明就保持透明
         containerColor = resolvedColor?.let { if (it == Color.Transparent) it else it.copy(alpha = alpha) },
         contentColor = LegadoTheme.colorScheme.onSurface.copy(alpha = alpha),

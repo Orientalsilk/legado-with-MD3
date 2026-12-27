@@ -37,20 +37,20 @@ class PlatformFailoverAiTextGateway(
 
     override suspend fun generate(request: AiGenerateRequest): Result<AiGenerateResponse> {
         val candidates = fallbackCandidates(request.model)
-        var lastResult = delegate.generate(request)
-        if (lastResult.isSuccess) return lastResult
+        val primaryResult = delegate.generate(request)
+        if (primaryResult.isSuccess) return primaryResult
         for (model in candidates) {
             currentCoroutineContext().ensureActive()
             val result = delegate.generate(request.copy(model = model))
             if (result.isSuccess) return result
-            lastResult = result
         }
-        return lastResult
+        // 保留主平台原始报错（例如 429 额度耗尽），避免被最后一个备用平台的错误覆盖误导排查
+        return primaryResult
     }
 
     override fun generateStream(request: AiGenerateRequest): Flow<AiStreamEvent> = flow {
         val candidates = fallbackCandidates(request.model)
-        var lastError: Throwable? = null
+        var primaryError: Throwable? = null
         val attempts = listOf(request.model) + candidates
         for (model in attempts) {
             currentCoroutineContext().ensureActive()
@@ -58,8 +58,9 @@ class PlatformFailoverAiTextGateway(
             try {
                 delegate.generateStream(request.copy(model = model)).collect { event ->
                     when (event) {
-                        is AiStreamEvent.Content, is AiStreamEvent.ToolCallDelta -> emittedPayload = true
-                        is AiStreamEvent.Reasoning -> Unit
+                        is AiStreamEvent.Content,
+                        is AiStreamEvent.ToolCallDelta,
+                        is AiStreamEvent.Reasoning -> emittedPayload = true
                     }
                     emit(event)
                 }
@@ -67,12 +68,12 @@ class PlatformFailoverAiTextGateway(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                lastError = e
-                // 正文或工具调用已经交给下游，不能安全拼接另一个平台的结果
+                if (primaryError == null) primaryError = e
+                // 思考/正文/工具调用已经交给下游，不能安全拼接另一个平台的结果
                 if (emittedPayload) throw e
             }
         }
-        throw lastError ?: IllegalStateException("AI request failed on all platforms")
+        throw primaryError ?: IllegalStateException("AI request failed on all platforms")
     }
 
     override suspend fun fetchModels(provider: AiProviderConfig): Result<List<AiAvailableModel>> =
@@ -85,7 +86,7 @@ class PlatformFailoverAiTextGateway(
         val chain = runCatching { chainModelsProvider() }.getOrDefault(emptyList())
         val seen = mutableSetOf(primary.id to primary.provider.id)
         return chain.filter { candidate ->
-            candidate.id != primary.id && seen.add(candidate.id to candidate.provider.id)
+            seen.add(candidate.id to candidate.provider.id)
         }
     }
 }

@@ -28,8 +28,24 @@ class AiImageRepository(private val suppliedClient: OkHttpClient? = null) : AiIm
     }
 
     override suspend fun generate(request: AiImageRequest): AiImageResult = withContext(Dispatchers.IO) {
-        val wire = imageWireRequest(request)
-        val root = JsonParser.parseString(execute(wire).toString(Charsets.UTF_8)).asJsonObject
+        val rotator = KeyRotator(request.model.provider.apiKey)
+        val maxKeyAttempts = rotator.keyCount.coerceAtLeast(1)
+        var responseBytes: ByteArray? = null
+        var lastError: Exception? = null
+        for (attempt in 0 until maxKeyAttempts) {
+            val wire = imageWireRequest(request, rotator.currentKey)
+            try {
+                responseBytes = execute(wire)
+                break
+            } catch (e: AiHttpException) {
+                lastError = e
+                // 仅在 401/403/429 未生成/未扣费拒单时轮换备用 Key，避免 5xx/超时重复计费
+                val canRotate = e.statusCode in setOf(401, 403, 429)
+                if (!canRotate || attempt >= maxKeyAttempts - 1 || !rotator.rotateOnError(e)) throw e
+            }
+        }
+        val bytesOut = responseBytes ?: throw (lastError ?: IllegalStateException("Image request failed"))
+        val root = JsonParser.parseString(bytesOut.toString(Charsets.UTF_8)).asJsonObject
         val payload = imagePayload(root, checkNotNull(AiImageModels.editProtocol(request.model.provider.protocol)))
         val bytes = payload.base64?.let {
             require(it.length <= MAX_RESPONSE_BYTES) { "Generated image is too large" }
@@ -51,7 +67,7 @@ class AiImageRepository(private val suppliedClient: OkHttpClient? = null) : AiIm
             override fun onResponse(call: Call, response: Response) {
                 try {
                     val bytes = response.use {
-                        check(it.isSuccessful) { "Image service HTTP ${it.code}" }
+                        if (!it.isSuccessful) throw AiHttpException(it.code, "Image service HTTP ${it.code}")
                         val output = ByteArrayOutputStream()
                         it.body.byteStream().use { input ->
                             val buffer = ByteArray(8192)
@@ -73,14 +89,14 @@ class AiImageRepository(private val suppliedClient: OkHttpClient? = null) : AiIm
 
 private const val MAX_RESPONSE_BYTES = 48 * 1024 * 1024
 
-internal fun imageWireRequest(request: AiImageRequest): Request {
+internal fun imageWireRequest(request: AiImageRequest, apiKeyOverride: String? = null): Request {
     val model = request.model
     val provider = model.provider
     val protocol = AiImageModels.editProtocol(provider.protocol) ?: error("Unsupported image protocol")
     val capability = if (request.image == null) AiCapability.IMAGE_GENERATION else AiCapability.IMAGE_EDITING
     require(capability in model.capabilities) { "The model does not have the required image output capability" }
     require(request.prompt.isNotBlank() && request.prompt.length <= 32_000) { "Invalid image prompt" }
-    require(provider.baseUrl.isNotBlank() && provider.apiKey.split(',').any { it.isNotBlank() } && model.modelId.isNotBlank()) { "Image provider configuration is incomplete" }
+    require(provider.baseUrl.isNotBlank() && AiApiKeys.parse(provider.apiKey).isNotEmpty() && model.modelId.isNotBlank()) { "Image provider configuration is incomplete" }
     val data = request.image?.dataUrl
     val textPart = mapOf("text" to request.prompt)
     val (path, body) = when (protocol) {
@@ -132,9 +148,10 @@ internal fun imageWireRequest(request: AiImageRequest): Request {
     }
     val endpoint = request.endpointPath?.takeIf { it.isNotBlank() } ?: path
     require(endpoint.startsWith('/') && !endpoint.startsWith("//") && !endpoint.contains('?') && !endpoint.contains('#') && !endpoint.contains("..")) { "Invalid image endpoint path" }
+    val activeKey = apiKeyOverride ?: KeyRotator(provider.apiKey).currentKey
     val nativeHeaders = if (protocol == AiProtocol.GEMINI_IMAGES || protocol == AiProtocol.GEMINI_IMAGES_LEGACY)
-        mapOf("x-goog-api-key" to KeyRotator(provider.apiKey).currentKey)
-    else mapOf("Authorization" to "Bearer ${KeyRotator(provider.apiKey).currentKey}")
+        mapOf("x-goog-api-key" to activeKey)
+    else mapOf("Authorization" to "Bearer $activeKey")
     return Request.Builder().url(provider.baseUrl.trimEnd('/') + endpoint).post(body).apply {
         provider.aiRequestHeaders(null, nativeHeaders).forEach { (name, value) -> header(name, value) }
     }.build()

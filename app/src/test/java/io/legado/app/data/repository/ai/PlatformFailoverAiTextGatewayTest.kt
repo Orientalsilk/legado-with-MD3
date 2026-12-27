@@ -139,4 +139,74 @@ class PlatformFailoverAiTextGatewayTest {
         assertEquals(1, fake.directTests)
         assertTrue(fake.attempted.isEmpty())
     }
+
+    @Test fun `generate keeps same model id when provider differs`() = runBlocking {
+        val primary = model("shared-model")
+        val otherProvider = AiModelConfig(
+            id = "shared-model",
+            provider = AiProviderConfig(
+                id = "p-backup",
+                name = "backup",
+                protocol = AiProtocol.OPENAI_CHAT_COMPLETIONS,
+                baseUrl = "https://backup.invalid",
+                apiKey = "k"
+            ),
+            displayName = "shared-model",
+            modelId = "shared-model"
+        )
+        val fake = FakeGateway({ req ->
+            if (req.model.provider.id == "p-backup") {
+                Result.success(AiGenerateResponse("from backup"))
+            } else {
+                Result.failure(IllegalStateException("primary down"))
+            }
+        })
+        val gateway = PlatformFailoverAiTextGateway(fake) { listOf(primary, otherProvider) }
+
+        val result = gateway.generate(request(primary))
+
+        assertEquals("from backup", result.getOrThrow().text)
+        assertEquals(listOf("shared-model", "shared-model"), fake.attempted)
+    }
+
+    @Test fun `generate preserves primary failure when all platforms fail`() = runBlocking {
+        val primary = model("primary")
+        val fallback = model("fallback")
+        val fake = FakeGateway({ req ->
+            Result.failure(IllegalStateException("err ${req.model.id}"))
+        })
+        val gateway = PlatformFailoverAiTextGateway(fake) { listOf(fallback) }
+
+        val result = gateway.generate(request(primary))
+
+        assertTrue(result.isFailure)
+        assertEquals("err primary", result.exceptionOrNull()?.message)
+    }
+
+    @Test fun `stream does not switch platform after reasoning was emitted`() = runBlocking {
+        val primary = model("primary")
+        val fallback = model("fallback")
+        val fake = FakeGateway(
+            onGenerate = { Result.failure(IllegalStateException("unused")) },
+            onStream = { req ->
+                flow {
+                    emit(AiStreamEvent.Reasoning("thinking"))
+                    if (req.model.id == primary.id) throw IllegalStateException("broken after reasoning")
+                }
+            }
+        )
+        val gateway = PlatformFailoverAiTextGateway(fake) { listOf(fallback) }
+
+        val received = mutableListOf<AiStreamEvent>()
+        var failed = false
+        try {
+            gateway.generateStream(request(primary)).collect { received += it }
+        } catch (_: IllegalStateException) {
+            failed = true
+        }
+
+        assertTrue(failed)
+        assertEquals(listOf(AiStreamEvent.Reasoning("thinking")), received)
+        assertEquals(listOf("primary"), fake.attempted)
+    }
 }
