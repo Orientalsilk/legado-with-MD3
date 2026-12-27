@@ -362,6 +362,16 @@ object Backup {
             }
             if (mode == "both" || mode == "webdav") {
                 try {
+                    // 测试失败或服务重启后 authorization 可能为空；上传前按当前配置补一次初始化，
+                    // 不再静默跳过 WebDAV 只做成“本地成功”。
+                    if (!AppWebDav.isOk) {
+                        AppWebDav.upConfig()
+                    }
+                    if (!AppWebDav.isOk) {
+                        throw NoStackTraceException(
+                            AppWebDav.failureMessage ?: "WebDAV 未初始化成功，请先测试 WebDAV 配置"
+                        )
+                    }
                     AppWebDav.backUpWebDav(zipFileName)
                     destinationSucceeded = true
                 } catch (e: CancellationException) {
@@ -376,8 +386,19 @@ object Backup {
             FileUtils.delete(zipFilePath)
         }
         currentCoroutineContext().ensureActive()
+        // 明确要求备份到网络（webdav / both）时，WebDAV 上传失败不能因为本地副本成功
+        // 就被包装成“备份成功”；本地已经写入的情况下明确告知用户本地成功、云端失败。
+        val davError = webDavError
+        if (davError != null) {
+            if (destinationSucceeded) {
+                throw NoStackTraceException(
+                    "本地备份已保存，但 WebDAV 上传失败：${davError.localizedMessage}"
+                )
+            }
+            throw davError
+        }
         if (!destinationSucceeded) {
-            throw localCopyError ?: webDavError ?: NoStackTraceException("备份未写入任何目标")
+            throw localCopyError ?: NoStackTraceException("备份未写入任何目标")
         }
         LocalConfig.lastBackup = backupTimestamp
         readStyleGateway.allBackgroundImagePaths().map {

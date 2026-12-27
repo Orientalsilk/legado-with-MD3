@@ -128,7 +128,7 @@ fun AiConfigScreen(
             text = stringResource(R.string.ai_platform_delete_confirm, target.providerName),
             confirmText = stringResource(R.string.delete),
             onConfirm = {
-                onIntent(AiConfigIntent.DeletePlatform(target.modelProfileId))
+                onIntent(AiConfigIntent.DeletePlatform(target.providerId))
                 pendingDeletePlatform = null
             },
             dismissText = stringResource(R.string.cancel),

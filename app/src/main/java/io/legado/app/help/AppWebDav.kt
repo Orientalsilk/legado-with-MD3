@@ -121,9 +121,10 @@ object AppWebDav {
                 password = backupGateway.currentSettings.webDavPassword,
                 dir = backupGateway.currentSettings.webDavDir,
             )
-            // 配置没变时状态只会是 Ready 或 Unconfigured，两者都无需重新网络初始化。
-            if (!force && appliedConfig == config) {
-                return@withLock _configState.value == WebDavConfigState.Ready
+            // 配置没变且已经就绪时无需重新网络初始化；若上次强制校验失败导致状态回落，
+            // 允许下一次普通调用重试，避免 authorization 被清空后永久卡在 Failed。
+            if (!force && appliedConfig == config && _configState.value == WebDavConfigState.Ready) {
+                return@withLock true
             }
 
             if (config.account.isBlank() || config.password.isBlank()) {

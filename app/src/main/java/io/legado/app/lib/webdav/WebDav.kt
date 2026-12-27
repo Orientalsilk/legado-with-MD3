@@ -340,6 +340,9 @@ open class WebDav(
             url(url)
             method("MKCOL", null)
         }.use {
+            // 部分 WebDAV 服务（含坚果云）对已存在的集合同步返回 405，而 PROPFIND
+            // 在个别网络/缓存条件下可能误判为不存在；405 说明目录已经存在，按成功处理。
+            if (it.code == 405) return
             checkResult(it)
         }
     }

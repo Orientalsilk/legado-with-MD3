@@ -170,7 +170,10 @@ class BackupConfigViewModel(
                 onFailure = { error ->
                     AppLog.put("WebDav 配置测试失败\n${error.localizedMessage}", error)
                     _effects.tryEmit(
-                        BackupConfigEffect.ShowMessage(R.string.test_sync_status_fail)
+                        BackupConfigEffect.ShowMessage(
+                            R.string.test_sync_status_fail,
+                            detail = error.localizedMessage,
+                        )
                     )
                 }
             )

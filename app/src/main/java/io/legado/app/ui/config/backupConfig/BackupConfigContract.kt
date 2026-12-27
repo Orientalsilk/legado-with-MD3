@@ -93,5 +93,5 @@ sealed interface BackupConfigEffect {
     data object LaunchRestoreFilePicker : BackupConfigEffect
     data object LaunchImportOldDataPicker : BackupConfigEffect
     data class RequestStoragePermission(val path: String, val mode: String) : BackupConfigEffect
-    data class ShowMessage(@StringRes val messageRes: Int, val argument: String? = null) : BackupConfigEffect
+    data class ShowMessage(@StringRes val messageRes: Int, val argument: String? = null, val detail: String? = null) : BackupConfigEffect
 }
