@@ -66,6 +66,14 @@ class WebDavConfigUrlTest {
     }
 
     @Test
+    fun rootUrlDoesNotDuplicateDirAlreadyInBasePath() {
+        assertEquals(
+            "https://dav.jianguoyun.com/dav/legado/",
+            WebDavConfigUrl.buildRoot("https://dav.jianguoyun.com/dav/legado/", "legado"),
+        )
+    }
+
+    @Test
     fun detectsJianguoyunEvenWhenUserOnlyTypedHost() {
         assertTrue(WebDavConfigUrl.isJianguoyun("https://dav.jianguoyun.com"))
         assertTrue(WebDavConfigUrl.isJianguoyun("https://dav.jianguoyun.com/dav/"))

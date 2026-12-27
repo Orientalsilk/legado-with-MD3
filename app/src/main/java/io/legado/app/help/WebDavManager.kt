@@ -322,9 +322,7 @@ class WebDavManager(
 
     @Throws(WebDavException::class)
     private suspend fun checkAuthorization(rootUrl: String, authorization: Authorization) {
-        if (!WebDav(rootUrl, authorization).check()) {
-            throw WebDavException("WebDav authorization failed")
-        }
+        WebDav(rootUrl, authorization).checkOrThrow()
     }
 
     private fun buildRootUrl(config: WebDavConfig): String =

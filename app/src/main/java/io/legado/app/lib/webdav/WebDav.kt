@@ -311,17 +311,65 @@ open class WebDav(
     }
 
     /**
-     * 检查用户名密码是否有效
+     * 检查用户名密码与地址是否有效；失败时抛出包含 HTTP 状态码或网络原因的 [WebDavException]。
      */
-    suspend fun check(): Boolean {
-        return kotlin.runCatching {
-            val url = httpUrl ?: return@runCatching false
+    @Throws(WebDavException::class)
+    suspend fun checkOrThrow() {
+        val url = httpUrl ?: throw WebDavException("WebDAV 地址无效")
+        val response = try {
             webDavClient.newCallResponse {
                 url(url)
                 addHeader("Depth", "0")
                 val requestBody = EXISTS.toRequestBody("application/xml".toMediaType())
                 method("PROPFIND", requestBody)
-            }.use { it.isSuccessful }
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw WebDavException(
+                "网络连接失败：${e.localizedMessage ?: e.javaClass.simpleName}"
+            )
+        }
+        response.use {
+            if (it.isSuccessful) return
+            val body = kotlin.runCatching { it.body.string() }.getOrDefault("")
+            if (it.code == 401) {
+                val headers = it.headers("WWW-Authenticate")
+                val supportBasicAuth = headers.any { h ->
+                    h.startsWith("Basic", ignoreCase = true)
+                }
+                if (headers.isNotEmpty() && !supportBasicAuth) {
+                    AppLog.put("服务器不支持BasicAuth认证")
+                }
+                throw WebDavException("WebDav 应用验证失败 (HTTP 401)")
+            }
+            if (it.code == 403) {
+                throw WebDavException("WebDAV 访问被拒绝 (HTTP 403)：$url")
+            }
+            if (it.code == 404) {
+                throw WebDavException("WebDAV 路径不存在 (HTTP 404)：$url")
+            }
+            if (it.code == 429) {
+                throw WebDavException("WebDAV 请求过于频繁 (HTTP 429)，请稍后再试")
+            }
+            val detail = it.message.takeIf { m -> m.isNotBlank() }
+                ?: body.takeIf { b -> b.isNotBlank() }?.let { b ->
+                    kotlin.runCatching {
+                        Jsoup.parse(b).getElementsByTag("s:message").firstOrNull()?.text()
+                    }.getOrNull()
+                }
+                ?: "未知错误"
+            throw WebDavException("WebDAV 验证失败 (HTTP ${it.code}：$detail)")
+        }
+    }
+
+    /**
+     * 检查用户名密码是否有效
+     */
+    suspend fun check(): Boolean {
+        return kotlin.runCatching {
+            checkOrThrow()
+            true
         }.getOrElse {
             currentCoroutineContext().ensureActive()
             false
@@ -340,8 +388,8 @@ open class WebDav(
             url(url)
             method("MKCOL", null)
         }.use {
-            // 部分 WebDAV 服务（含坚果云）对已存在的集合同步返回 405，而 PROPFIND
-            // 在个别网络/缓存条件下可能误判为不存在；405 说明目录已经存在，按成功处理。
+            // 部分 WebDAV 服务对已存在的集合返回 405 而 PROPFIND 可能误判为不存在，
+            // 405 说明目录已经在，按成功处理。
             if (it.code == 405) return
             checkResult(it)
         }

@@ -33,7 +33,12 @@ object WebDavConfigUrl {
     fun buildRoot(rawBase: String?, rawDir: String?): String {
         val base = normalizeBase(rawBase)
         val dir = normalizeDir(rawDir)
-        return if (dir.isEmpty()) base else "$base$dir/"
+        if (dir.isEmpty()) return base
+        // 用户把子目录也写进服务器地址时（如 .../dav/legado/ + 子文件夹 legado），
+        // 不再重复拼一层 legado/legado/。
+        val basePath = runCatching { URI(base).rawPath }.getOrNull().orEmpty().trimEnd('/')
+        if (basePath.endsWith("/$dir")) return base
+        return "$base$dir/"
     }
 
     fun isJianguoyun(rawBase: String?): Boolean {

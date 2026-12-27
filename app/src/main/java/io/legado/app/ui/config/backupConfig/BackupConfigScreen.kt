@@ -184,7 +184,9 @@ fun BackupConfigScreen(
                     SearchableSetting("backup.web_dav_account") {
                         ClickableSettingItem(
                             title = stringResource(R.string.web_dav_account),
-                            description = stringResource(R.string.web_dav_account_d),
+                            description = settings.webDavAccount.trim().ifEmpty {
+                                stringResource(R.string.web_dav_account_d)
+                            },
                             onClick = { onIntent(BackupConfigIntent.OpenWebDavAuth) },
                         )
                     }

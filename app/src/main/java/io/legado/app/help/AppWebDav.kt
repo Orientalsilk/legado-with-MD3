@@ -99,7 +99,7 @@ object AppWebDav {
      */
     val isConfigured: Boolean
         get() = with(backupGateway.currentSettings) {
-            webDavAccount.trim().isNotEmpty() && webDavPassword.isNotEmpty()
+            webDavAccount.trim().isNotEmpty() && webDavPassword.trim().isNotEmpty()
         }
 
     /** 本次进程内初始化是否已成功（能真正读写云端）。 */
@@ -117,8 +117,8 @@ object AppWebDav {
         return configMutex.withLock {
             val config = AppliedWebDavConfig(
                 url = backupGateway.currentSettings.webDavUrl,
-                account = backupGateway.currentSettings.webDavAccount,
-                password = backupGateway.currentSettings.webDavPassword,
+                account = backupGateway.currentSettings.webDavAccount.trim(),
+                password = backupGateway.currentSettings.webDavPassword.trim(),
                 dir = backupGateway.currentSettings.webDavDir,
             )
             // 配置没变且已经就绪时无需重新网络初始化；若上次强制校验失败导致状态回落，
@@ -137,7 +137,7 @@ object AppWebDav {
 
             _configState.value = WebDavConfigState.Preparing
             try {
-                val mAuthorization = Authorization(config.account, config.password)
+                val mAuthorization = Authorization(config.account.trim(), config.password.trim())
                 val baseUrl = WebDavConfigUrl.normalizeBase(config.url)
                 checkAuthorization(baseUrl, mAuthorization)
                 WebDav(rootWebDavUrl, mAuthorization).ensureAsDir()
@@ -195,9 +195,7 @@ object AppWebDav {
     private suspend fun checkAuthorization(baseUrl: String, authorization: Authorization) {
         // 校验入口使用服务器根地址而不是「根地址 + 子目录」：
         // 子目录可能还没创建，直接对它做 PROPFIND 会被误判成鉴权失败。
-        if (!WebDav(baseUrl, authorization).check()) {
-            throw WebDavException(appCtx.getString(R.string.webdav_application_authorization_error))
-        }
+        WebDav(baseUrl, authorization).checkOrThrow()
     }
 
     @Throws(Exception::class)
@@ -260,14 +258,14 @@ object AppWebDav {
 
     suspend fun testWebDav() {
         val settings = backupGateway.currentSettings
-        val account = settings.webDavAccount
-        val password = settings.webDavPassword
+        val account = settings.webDavAccount.trim()
+        val password = settings.webDavPassword.trim()
         if (account.isBlank() || password.isBlank()) {
             _configState.value = WebDavConfigState.Unconfigured
             throw WebDavException("账号或密码为空")
         }
 
-        val auth = Authorization(account, password)
+        val auth = Authorization(account.trim(), password.trim())
         checkAuthorization(WebDavConfigUrl.normalizeBase(settings.webDavUrl), auth)
         // 必须等目录全部建好并确认状态为 Ready，不能把“鉴权通过”当成“可以备份”。
         if (!upConfig(force = true) || _configState.value != WebDavConfigState.Ready) {
