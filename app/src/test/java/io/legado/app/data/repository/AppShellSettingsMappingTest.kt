@@ -26,7 +26,7 @@ class AppShellSettingsMappingTest {
     @Test
     fun `阅读共享元素旧配置默认开启且开关可独立持久化`() {
         assertEquals(
-            true,
+            false,
             emptyMap<String, Any?>().toTestPreferences()
                 .toAppShellSettings().readerSharedElementEnabled,
         )

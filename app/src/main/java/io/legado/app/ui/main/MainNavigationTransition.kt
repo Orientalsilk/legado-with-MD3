@@ -81,12 +81,12 @@ internal fun AnimatedContentTransitionScope<Scene<NavKey>>.navigationPreset(
 private fun sidePushTransform(forward: Boolean, direction: Int, predictive: Boolean): ContentTransform {
     // NavDisplay seeks the transition by gesture progress. Linear motion keeps that mapping direct.
     val motion = if (predictive) {
-        tween<IntOffset>(durationMillis = 300, easing = LinearEasing)
+        tween<IntOffset>(durationMillis = 220, easing = LinearEasing)
     } else {
         spring(
             dampingRatio = 1f,
-            stiffness = 200f,
-            visibilityThreshold = IntOffset(1, 1),
+            stiffness = 520f,
+            visibilityThreshold = IntOffset(2, 2),
         )
     }
     return if (forward) {

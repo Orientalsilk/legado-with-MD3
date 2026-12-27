@@ -10,7 +10,7 @@ data class AppShellSettings(
     val showStatusBar: Boolean = true,
     val swipeAnimation: Boolean = true,
     val predictiveBackEnabled: Boolean = true,
-    val readerSharedElementEnabled: Boolean = true,
+    val readerSharedElementEnabled: Boolean = false,
     val showBottomView: Boolean = true,
     val useFloatingBottomBar: Boolean = false,
     val useFloatingBottomBarLiquidGlass: Boolean = false,
@@ -31,7 +31,7 @@ data class AppShellSettings(
     val navIconRssSelected: String = "",
     val navIconMySelected: String = "",
     val launcherIcon: String = "ic_launcher",
-    val navigationAnimationStyle: NavigationAnimationStyle = NavigationAnimationStyle.Default,
+    val navigationAnimationStyle: NavigationAnimationStyle = NavigationAnimationStyle.Miuix,
     val textAnimationLevel: TextAnimationLevel = TextAnimationLevel.Slide,
 )
 
