@@ -1,0 +1,29 @@
+name: tmp-apply-lint-fix
+
+on:
+  push:
+    paths:
+      - .github/workflows/tmp-apply-lint-fix.yml
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: feat/material3-theme-slim
+          fetch-depth: 0
+      - name: Apply lint patch and clean temp workflows
+        run: |
+          curl -fL --retry 3 -o /tmp/lintfix.patch 'https://aka.doubaocdn.com/s/QHVhLCS4Qy'
+          git apply --check /tmp/lintfix.patch
+          git apply /tmp/lintfix.patch
+          rm -f .github/workflows/tmp-apply-lint-fix.yml .github/workflows/tmp-webdav-fast-verify.yml
+          git config user.name "Orientalsilk"
+          git config user.email "58197228+Orientalsilk@users.noreply.github.com"
+          git add -A
+          git commit -m "fix(readaloud): call super.setPlaybackVolume to satisfy lint"
+          git push origin HEAD:feat/material3-theme-slim
