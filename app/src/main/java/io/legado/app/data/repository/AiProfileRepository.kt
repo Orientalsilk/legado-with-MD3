@@ -5,6 +5,7 @@ import io.legado.app.data.entities.AiModelProfile
 import io.legado.app.data.entities.AiProviderProfile
 import io.legado.app.data.entities.AiTaskPreset
 import io.legado.app.domain.gateway.AiProfileGateway
+import io.legado.app.domain.model.AiApiKeys
 import io.legado.app.domain.model.AiAvailableModel
 import io.legado.app.domain.model.AiGenerationParams
 import io.legado.app.domain.model.AiModelDraft
@@ -167,7 +168,7 @@ class AiProfileRepository(
 
         val providerId = draft.providerId?.takeIf { it.isNotBlank() } ?: newId("provider")
         val existingProvider = aiProfileDao.getProvider(providerId)
-        val apiKey = draft.apiKey.ifBlank { existingProvider?.apiKey.orEmpty() }
+        val apiKey = AiApiKeys.normalize(draft.apiKey.ifBlank { existingProvider?.apiKey.orEmpty() })
         val now = System.currentTimeMillis()
         val provider = AiProviderProfile(
             id = providerId,
@@ -345,7 +346,7 @@ class AiProfileRepository(
         val modelProfileId = draft.modelProfileId?.takeIf { it.isNotBlank() } ?: newId("model")
         val existingModel = aiProfileDao.getModel(modelProfileId)
         require(AiImageModels.isTextModel(draft.protocol, draft.modelId, existingModel?.capabilities.orEmpty())) { "Choose a text model for text tasks" }
-        val apiKey = draft.apiKey.ifBlank { existingProvider?.apiKey.orEmpty() }
+        val apiKey = AiApiKeys.normalize(draft.apiKey.ifBlank { existingProvider?.apiKey.orEmpty() })
         require(apiKey.isNotBlank()) { "API key is required" }
         val now = System.currentTimeMillis()
         val params = AiGenerationParams(temperature = draft.temperature)

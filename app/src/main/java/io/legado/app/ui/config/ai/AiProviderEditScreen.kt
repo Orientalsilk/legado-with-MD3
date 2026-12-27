@@ -42,6 +42,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.legado.app.R
+import io.legado.app.domain.model.AiApiKeys
 import io.legado.app.domain.model.AiProtocol
 import io.legado.app.domain.model.AiReasoningLevel
 import io.legado.app.ui.theme.LegadoTheme
@@ -202,10 +203,7 @@ fun AiProviderEditScreen(
                         onConfirm = { onIntent(AiProviderEditIntent.UpdateBaseUrl(it)) }
                     )
                     if (imageProvider) AppText(stringResource(R.string.ai_image_provider_hint))
-                    val configuredKeys = state.apiKey
-                        .split(',', '\r', '\n')
-                        .map { it.trim() }
-                        .filter { it.isNotBlank() }
+                    val configuredKeys = AiApiKeys.parse(state.apiKey)
                     ClickableSettingItem(
                         title = stringResource(R.string.ai_api_key),
                         description = if (configuredKeys.size > 1) {
@@ -302,12 +300,7 @@ fun AiProviderEditScreen(
         },
         confirmText = stringResource(R.string.ok),
         onConfirm = {
-            val joined = apiKeyRows
-                .flatMap { it.split(',', '\r', '\n') }
-                .map { it.trim() }
-                .filter { it.isNotBlank() }
-                .distinct()
-                .joinToString("\n")
+            val joined = AiApiKeys.normalize(apiKeyRows.joinToString("\n"))
             onIntent(AiProviderEditIntent.UpdateApiKey(joined))
             showApiKeyDialog = false
         },
@@ -382,7 +375,18 @@ private fun ApiKeyRowsEditor(
                 AppTextField(
                     value = key,
                     onValueChange = { value ->
-                        onRowsChange(rows.toMutableList().also { it[index] = value })
+                        val pasted = AiApiKeys.parse(value)
+                        if (pasted.size > 1 || (value.contains('\n') && pasted.isNotEmpty())) {
+                            // 整段粘贴多个 Key 时直接拆成多行，避免单行输入框把它们挤成一个字符串
+                            onRowsChange(
+                                rows.toMutableList().also { list ->
+                                    list.removeAt(index)
+                                    list.addAll(index, pasted)
+                                }.ifEmpty { mutableListOf("") }
+                            )
+                        } else {
+                            onRowsChange(rows.toMutableList().also { it[index] = value })
+                        }
                     },
                     modifier = Modifier.weight(1f),
                     backgroundColor = LegadoTheme.colorScheme.surface,

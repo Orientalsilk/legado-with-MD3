@@ -15,6 +15,7 @@ data class AiConfigUiState(
     val modelCount: Int = 0,
     val presetCount: Int = 0,
     val isTestingAll: Boolean = false,
+    val isAddingPreset: Boolean = false,
     val testResults: Map<String, AiPlatformTestResult> = emptyMap()
 )
 
@@ -84,6 +85,7 @@ sealed interface AiConfigIntent {
     data class TestPlatform(val providerId: String) : AiConfigIntent
     data class DeletePlatform(val providerId: String) : AiConfigIntent
     data class SelectPlatformModel(val providerId: String, val modelProfileId: String) : AiConfigIntent
+    data class AddPresetPlatform(val presetId: String, val apiKey: String) : AiConfigIntent
     data object TestAllPlatforms : AiConfigIntent
 }
 

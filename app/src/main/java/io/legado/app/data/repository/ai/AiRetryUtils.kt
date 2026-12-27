@@ -1,5 +1,6 @@
 package io.legado.app.data.repository.ai
 
+import io.legado.app.domain.model.AiApiKeys
 import io.legado.app.domain.model.AiHttpException
 import kotlinx.coroutines.delay
 import java.util.concurrent.ConcurrentHashMap
@@ -13,11 +14,7 @@ import kotlin.random.Random
  */
 internal class KeyRotator(rawKey: String) {
 
-    private val keys: List<String> = rawKey
-        .split(KEY_SPLIT_REGEX)
-        .map { it.trim() }
-        .filter { it.isNotBlank() }
-        .distinct()
+    private val keys: List<String> = AiApiKeys.parse(rawKey)
 
     private var index: Int = pickInitialIndex()
 
@@ -82,7 +79,6 @@ internal class KeyRotator(rawKey: String) {
     }
 
     companion object {
-        private val KEY_SPLIT_REGEX = Regex("[,\r\n]+")
         private const val RATE_LIMIT_COOLDOWN_MS = 60_000L
         private const val QUOTA_COOLDOWN_MS = 15 * 60_000L
         private val keyCooldownUntil = ConcurrentHashMap<String, Long>()

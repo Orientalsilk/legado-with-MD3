@@ -4,7 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.legado.app.domain.gateway.AiProfileGateway
 import io.legado.app.domain.gateway.AiTextGateway
+import io.legado.app.domain.model.AiApiKeys
 import io.legado.app.domain.model.AiImageModels
+import io.legado.app.domain.model.AiModelDraft
+import io.legado.app.domain.model.AiProviderDraft
+import io.legado.app.domain.model.AiProviderPresets
 import io.legado.app.domain.model.AiPlatformChainEntry
 import io.legado.app.domain.model.AiTaskType
 import kotlinx.collections.immutable.toImmutableList
@@ -159,6 +163,7 @@ class AiConfigViewModel(
             is AiConfigIntent.TestPlatform -> testPlatform(intent.providerId)
             is AiConfigIntent.DeletePlatform -> deletePlatform(intent.providerId)
             is AiConfigIntent.SelectPlatformModel -> selectPlatformModel(intent.providerId, intent.modelProfileId)
+            is AiConfigIntent.AddPresetPlatform -> addPresetPlatform(intent.presetId, intent.apiKey)
             AiConfigIntent.TestAllPlatforms -> testAllPlatforms()
         }
     }
@@ -323,11 +328,56 @@ class AiConfigViewModel(
         }
     }
 
-    private fun keyCount(raw: String): Int =
-        raw.split(',', '\r', '\n').map { it.trim() }.count { it.isNotBlank() }
+    private fun addPresetPlatform(presetId: String, rawApiKey: String) {
+        val preset = AiProviderPresets.items.firstOrNull { it.id == presetId && it.quickAdd } ?: return
+        val apiKey = AiApiKeys.normalize(rawApiKey)
+        if (apiKey.isBlank()) {
+            _effects.tryEmit(AiConfigEffect.ShowMessage("请填写 API Key"))
+            return
+        }
+        if (_uiState.value.isAddingPreset) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isAddingPreset = true) }
+            runCatching {
+                val provider = aiProfileGateway.saveProvider(
+                    AiProviderDraft(
+                        providerName = preset.name,
+                        protocol = preset.protocol,
+                        baseUrl = preset.baseUrl,
+                        modelsUrl = preset.modelsUrl,
+                        apiKey = apiKey
+                    )
+                )
+                val model = aiProfileGateway.saveModel(
+                    AiModelDraft(
+                        providerId = provider.id,
+                        modelName = preset.modelName,
+                        modelId = preset.modelId
+                    )
+                )
+                val currentChain = _uiState.value.platforms.map {
+                    AiPlatformChainEntry(it.modelProfileId, it.enabled)
+                }
+                aiProfileGateway.savePlatformChain(
+                    (currentChain + AiPlatformChainEntry(model.id, true)).distinctBy { it.modelProfileId }
+                )
+                if (_uiState.value.currentModelProfileId == null) {
+                    runCatching { aiProfileGateway.setDefaultModel(model.id) }
+                }
+                preset.name
+            }.onSuccess { name ->
+                _effects.tryEmit(AiConfigEffect.ShowMessage("已添加 $name（${apiKey.count { it == '\n' } + 1} 个 Key）"))
+            }.onFailure { error ->
+                _effects.tryEmit(AiConfigEffect.ShowMessage(error.message ?: "添加平台失败"))
+            }
+            _uiState.update { it.copy(isAddingPreset = false) }
+        }
+    }
+
+    private fun keyCount(raw: String): Int = AiApiKeys.parse(raw).size
 
     private fun maskApiKey(raw: String): String {
-        val keys = raw.split(',', '\r', '\n').map { it.trim() }.filter { it.isNotBlank() }
+        val keys = AiApiKeys.parse(raw)
         if (keys.isEmpty()) return "未配置 Key"
         if (keys.size > 1) return "已配置 ${keys.size} 个 Key（自动轮换）"
         val key = keys.single()

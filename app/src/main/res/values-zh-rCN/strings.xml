@@ -2332,6 +2332,13 @@
     <string name="ai_platform_key_count">%1$d Key</string>
     <string name="ai_platform_key_count_rotating">%1$d Key（自动轮换）</string>
     <string name="ai_platform_no_key">未配置 Key</string>
+    <string name="ai_add_platform_choose">添加 AI 平台</string>
+    <string name="ai_quick_platforms">常用平台（只需填写 API Key）</string>
+    <string name="ai_quick_add_title">添加 %1$s</string>
+    <string name="ai_quick_add_model_hint">已预置协议、接口地址和默认模型「%1$s」。</string>
+    <string name="ai_quick_add_key_hint">可直接粘贴多个 Key（换行、空格或逗号分隔），会自动拆分保存并轮换。</string>
+    <string name="ai_quick_add_confirm">保存并添加</string>
+    <string name="ai_custom_provider_summary">手动填写协议、接口地址和模型</string>
     <string name="ai_provider_database">供应商</string>
     <string name="ai_tasks">任务</string>
     <string name="ai_chapter_summary">章节梗概</string>

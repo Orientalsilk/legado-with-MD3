@@ -84,7 +84,8 @@ object AiProviderPresets {
             baseUrl = "https://api.openai.com/v1",
             modelsUrl = "https://api.openai.com/v1/models",
             modelName = "GPT-4.1 mini",
-            modelId = "gpt-4.1-mini"
+            modelId = "gpt-4.1-mini",
+            quickAdd = true
         ),
         AiProviderPreset(
             id = "openai_responses",
@@ -102,7 +103,8 @@ object AiProviderPresets {
             baseUrl = "https://api.deepseek.com",
             modelsUrl = "https://api.deepseek.com/models",
             modelName = "DeepSeek Chat",
-            modelId = "deepseek-chat"
+            modelId = "deepseek-chat",
+            quickAdd = true
         ),
         AiProviderPreset(
             id = "deepseek_anthropic",
@@ -120,7 +122,8 @@ object AiProviderPresets {
             baseUrl = "https://api.xiaomimimo.com/v1",
             modelsUrl = "https://api.xiaomimimo.com/v1/models",
             modelName = "MiMo V2.5 Pro",
-            modelId = "mimo-v2.5-pro"
+            modelId = "mimo-v2.5-pro",
+            quickAdd = true
         ),
         AiProviderPreset(
             id = "xiaomi_mimo_anthropic",
@@ -138,7 +141,8 @@ object AiProviderPresets {
             baseUrl = "https://api.anthropic.com",
             modelsUrl = "https://api.anthropic.com/v1/models",
             modelName = "Claude Sonnet",
-            modelId = "claude-sonnet-4-20250514"
+            modelId = "claude-sonnet-4-20250514",
+            quickAdd = true
         ),
         AiProviderPreset(
             id = "opencode_go",
@@ -148,6 +152,86 @@ object AiProviderPresets {
             modelsUrl = "https://opencode.ai/zen/go/v1/models",
             modelName = "DeepSeek V4.1 Flash",
             modelId = "deepseek-v4-flash"
+        ),
+        AiProviderPreset(
+            id = "siliconflow",
+            name = "硅基流动 SiliconFlow",
+            protocol = AiProtocol.OPENAI_CHAT_COMPLETIONS,
+            baseUrl = "https://api.siliconflow.cn/v1",
+            modelsUrl = "https://api.siliconflow.cn/v1/models",
+            modelName = "Qwen2.5 7B Instruct",
+            modelId = "Qwen/Qwen2.5-7B-Instruct",
+            quickAdd = true
+        ),
+        AiProviderPreset(
+            id = "dashscope",
+            name = "阿里云百炼",
+            protocol = AiProtocol.OPENAI_CHAT_COMPLETIONS,
+            baseUrl = "https://dashscope.aliyuncs.com/compatible-mode/v1",
+            modelsUrl = "https://dashscope.aliyuncs.com/compatible-mode/v1/models",
+            modelName = "Qwen Plus",
+            modelId = "qwen-plus",
+            quickAdd = true
+        ),
+        AiProviderPreset(
+            id = "zhipu",
+            name = "智谱 GLM",
+            protocol = AiProtocol.OPENAI_CHAT_COMPLETIONS,
+            baseUrl = "https://open.bigmodel.cn/api/paas/v4",
+            modelsUrl = "https://open.bigmodel.cn/api/paas/v4/models",
+            modelName = "GLM-4 Flash",
+            modelId = "glm-4-flash",
+            quickAdd = true
+        ),
+        AiProviderPreset(
+            id = "google_gemini",
+            name = "Google Gemini",
+            protocol = AiProtocol.OPENAI_CHAT_COMPLETIONS,
+            baseUrl = "https://generativelanguage.googleapis.com/v1beta/openai",
+            modelsUrl = "https://generativelanguage.googleapis.com/v1beta/openai/models",
+            modelName = "Gemini 2.5 Flash",
+            modelId = "gemini-2.5-flash",
+            quickAdd = true
+        ),
+        AiProviderPreset(
+            id = "groq",
+            name = "Groq",
+            protocol = AiProtocol.OPENAI_CHAT_COMPLETIONS,
+            baseUrl = "https://api.groq.com/openai/v1",
+            modelsUrl = "https://api.groq.com/openai/v1/models",
+            modelName = "Llama 3.3 70B",
+            modelId = "llama-3.3-70b-versatile",
+            quickAdd = true
+        ),
+        AiProviderPreset(
+            id = "openrouter",
+            name = "OpenRouter",
+            protocol = AiProtocol.OPENAI_CHAT_COMPLETIONS,
+            baseUrl = "https://openrouter.ai/api/v1",
+            modelsUrl = "https://openrouter.ai/api/v1/models",
+            modelName = "DeepSeek Chat",
+            modelId = "deepseek/deepseek-chat",
+            quickAdd = true
+        ),
+        AiProviderPreset(
+            id = "xai",
+            name = "xAI Grok",
+            protocol = AiProtocol.OPENAI_CHAT_COMPLETIONS,
+            baseUrl = "https://api.x.ai/v1",
+            modelsUrl = "https://api.x.ai/v1/models",
+            modelName = "Grok 3 Mini",
+            modelId = "grok-3-mini",
+            quickAdd = true
+        ),
+        AiProviderPreset(
+            id = "moonshot",
+            name = "月之暗面 Kimi",
+            protocol = AiProtocol.OPENAI_CHAT_COMPLETIONS,
+            baseUrl = "https://api.moonshot.cn/v1",
+            modelsUrl = "https://api.moonshot.cn/v1/models",
+            modelName = "Moonshot v1 8K",
+            modelId = "moonshot-v1-8k",
+            quickAdd = true
         )
     )
 }
@@ -160,7 +244,9 @@ data class AiProviderPreset(
     val baseUrl: String,
     val modelsUrl: String,
     val modelName: String,
-    val modelId: String
+    val modelId: String,
+    /** 是否展示在 AI 设置页的「常用平台」快捷添加里，只需填写 API Key。 */
+    val quickAdd: Boolean = false
 )
 
 @Keep

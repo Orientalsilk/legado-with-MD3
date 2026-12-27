@@ -42,6 +42,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.legado.app.R
+import io.legado.app.domain.model.AiProviderPreset
+import io.legado.app.domain.model.AiProviderPresets
 import io.legado.app.feature.settings.search.SearchableSetting
 import io.legado.app.feature.settings.search.SearchableSettingsList
 import io.legado.app.ui.theme.AppDimens
@@ -49,6 +51,7 @@ import io.legado.app.ui.theme.AppShapes
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.theme.adaptiveContentPadding
 import io.legado.app.ui.widget.components.AppScaffold
+import io.legado.app.ui.widget.components.AppTextField
 import io.legado.app.ui.widget.components.SplicedColumnGroup
 import io.legado.app.ui.widget.components.alert.AppAlertDialog
 import io.legado.app.ui.widget.components.button.series.SmallTonalButton
@@ -103,6 +106,9 @@ fun AiConfigScreen(
     val scrollBehavior = GlassTopAppBarDefaults.defaultScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
     var showModelSheet by remember { mutableStateOf(false) }
+    var showAddPlatformSheet by remember { mutableStateOf(false) }
+    var presetKeyTarget by remember { mutableStateOf<AiProviderPreset?>(null) }
+    var presetApiKey by remember { mutableStateOf("") }
     var pickerProviderId by remember { mutableStateOf<String?>(null) }
     var pendingDeletePlatform by remember { mutableStateOf<AiPlatformListItemUi?>(null) }
 
@@ -159,7 +165,7 @@ fun AiConfigScreen(
                     onChangeModel = { platform -> pickerProviderId = platform.providerId },
                     onEdit = { platform -> onNavigateToProviderEdit(platform.providerId) },
                     onDelete = { platform -> pendingDeletePlatform = platform },
-                    onAdd = { onNavigateToProviderEdit(null) }
+                    onAdd = { showAddPlatformSheet = true }
                 )
             }
 
@@ -275,6 +281,86 @@ fun AiConfigScreen(
             }
         }
     }
+    AppModalBottomSheet(
+        show = showAddPlatformSheet,
+        onDismissRequest = { showAddPlatformSheet = false },
+        title = stringResource(R.string.ai_add_platform_choose)
+    ) {
+        LazyColumn {
+            item {
+                SplicedColumnGroup(title = stringResource(R.string.ai_quick_platforms)) {
+                    AiProviderPresets.items.filter { it.quickAdd }.forEach { preset ->
+                        ClickableSettingItem(
+                            title = preset.name,
+                            description = "${preset.modelId} · ${preset.baseUrl}",
+                            onClick = {
+                                showAddPlatformSheet = false
+                                presetApiKey = ""
+                                presetKeyTarget = preset
+                            }
+                        )
+                    }
+                }
+            }
+            item {
+                SplicedColumnGroup {
+                    ClickableSettingItem(
+                        title = stringResource(R.string.ai_custom_provider),
+                        description = stringResource(R.string.ai_custom_provider_summary),
+                        onClick = {
+                            showAddPlatformSheet = false
+                            onNavigateToProviderEdit(null)
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    presetKeyTarget?.let { preset ->
+        AppAlertDialog(
+            show = true,
+            onDismissRequest = { presetKeyTarget = null },
+            title = stringResource(R.string.ai_quick_add_title, preset.name),
+            content = {
+                Column {
+                    AppText(
+                        text = stringResource(R.string.ai_quick_add_model_hint, preset.modelId),
+                        style = LegadoTheme.typography.bodyMedium,
+                        color = LegadoTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    AppTextField(
+                        value = presetApiKey,
+                        onValueChange = { presetApiKey = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        backgroundColor = LegadoTheme.colorScheme.surface,
+                        label = stringResource(R.string.ai_api_key),
+                        minLines = 2,
+                        maxLines = 4,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Password
+                        )
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    AppText(
+                        text = stringResource(R.string.ai_quick_add_key_hint),
+                        style = LegadoTheme.typography.bodySmall,
+                        color = LegadoTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmText = stringResource(R.string.ai_quick_add_confirm),
+            confirmEnabled = presetApiKey.isNotBlank() && !state.isAddingPreset,
+            onConfirm = {
+                onIntent(AiConfigIntent.AddPresetPlatform(preset.id, presetApiKey))
+                presetKeyTarget = null
+            },
+            dismissText = stringResource(R.string.cancel),
+            onDismiss = { presetKeyTarget = null }
+        )
+    }
+
     val pickerPlatform = pickerProviderId?.let { id -> state.platforms.firstOrNull { it.providerId == id } }
     if (pickerPlatform != null) {
         AppModalBottomSheet(
