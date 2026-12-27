@@ -2,8 +2,6 @@ name: tmp-verify-tests
 
 on:
   push:
-    paths:
-      - 'app/src/**'
 
 permissions:
   contents: read
