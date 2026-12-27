@@ -2441,6 +2441,7 @@
     <string name="ai_api_key_multi_summary">%d keys configured (auto-rotate when quota runs out)</string>
     <string name="ai_backup_api_key">Backup Key %d</string>
     <string name="ai_add_backup_key">Add backup key</string>
+    <string name="ai_api_key_editor_hint">Enter the API key; tap "Add backup key" below for automatic key rotation</string>
     <string name="ai_model_config">Model</string>
     <string name="ai_model_edit">Model Configuration</string>
     <string name="ai_provider_models">Provider Models</string>

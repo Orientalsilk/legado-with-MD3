@@ -16,6 +16,7 @@ class AiImageProfileTest {
     private val dao = Proxy.newProxyInstance(AiProfileDao::class.java.classLoader, arrayOf(AiProfileDao::class.java)) { _, method, args ->
         when (method.name) {
             "getProvider" -> providers[args[0]]
+            "insertProvider" -> { val provider = args[0] as AiProviderProfile; providers[provider.id] = provider; Unit }
             "getModel" -> models[args[0]]
             "insertModel" -> { val model = args[0] as AiModelProfile; models[model.id] = model; Unit }
             "observeModels" -> flowOf(models.values.toList())
@@ -57,5 +58,18 @@ class AiImageProfileTest {
         assertFalse(AiImageModels.isChatModel(AiProtocol.OPENAI_CHAT_COMPLETIONS, "text-embedding-3-large", ""))
         assertFalse(AiImageModels.isChatModel(AiProtocol.OPENAI_CHAT_COMPLETIONS, "custom-model", "tts"))
         assertFalse(AiImageModels.isChatModel(AiProtocol.OPENAI_CHAT_COMPLETIONS, "gpt-image-1", ""))
+    }
+
+    @Test fun `saving provider keeps all newline separated api keys`() = runBlocking {
+        val saved = repository.saveProvider(
+            AiProviderDraft(
+                providerName = "Gemini",
+                protocol = AiProtocol.OPENAI_CHAT_COMPLETIONS,
+                baseUrl = "https://generativelanguage.googleapis.com/v1beta/openai",
+                apiKey = "key1\nkey2\nkey3\nkey4\nkey5\nkey6"
+            )
+        )
+        assertEquals(6, AiApiKeys.parse(saved.apiKey).size)
+        assertEquals((1..6).map { "key$it" }.joinToString("\n"), saved.apiKey)
     }
 }

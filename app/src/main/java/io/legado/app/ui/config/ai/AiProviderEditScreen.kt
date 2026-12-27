@@ -28,10 +28,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -107,7 +109,7 @@ fun AiProviderEditScreen(
                 .map { it.id }
                 .toTypedArray()
     var showApiKeyDialog by remember { mutableStateOf(false) }
-    var apiKeyRows by remember { mutableStateOf<List<String>>(listOf("")) }
+    val apiKeyRows = remember { mutableStateListOf<String>() }
     var apiKeyVisible by remember { mutableStateOf(false) }
     var showDeleteProviderDialog by remember { mutableStateOf(false) }
     var showDeleteModelDialog by remember { mutableStateOf<String?>(null) }
@@ -212,7 +214,8 @@ fun AiProviderEditScreen(
                             stringResource(R.string.ai_api_key_summary)
                         },
                         onClick = {
-                            apiKeyRows = configuredKeys.ifEmpty { listOf("") }
+                            apiKeyRows.clear()
+                            apiKeyRows.addAll(configuredKeys.ifEmpty { listOf("") })
                             showApiKeyDialog = true
                         }
                     )
@@ -295,17 +298,14 @@ fun AiProviderEditScreen(
                 rows = apiKeyRows,
                 visible = apiKeyVisible,
                 onToggleVisible = { apiKeyVisible = !apiKeyVisible },
-                onRowsChange = { apiKeyRows = it }
+                onRowsChanged = {
+                    // 每次增删改都实时同步到 ViewModel，不再等到点确定才提交；弹窗关闭/重建也不会丢备用 Key
+                    onIntent(AiProviderEditIntent.UpdateApiKey(AiApiKeys.normalize(apiKeyRows.joinToString("\n"))))
+                }
             )
         },
         confirmText = stringResource(R.string.ok),
-        onConfirm = {
-            val joined = AiApiKeys.normalize(apiKeyRows.joinToString("\n"))
-            onIntent(AiProviderEditIntent.UpdateApiKey(joined))
-            showApiKeyDialog = false
-        },
-        dismissText = stringResource(R.string.cancel),
-        onDismiss = { showApiKeyDialog = false }
+        onConfirm = { showApiKeyDialog = false }
     )
 
     AiProviderModelDialog(state.editingModel, onIntent) { showDeleteModelDialog = it }
@@ -360,12 +360,23 @@ fun AiProviderEditScreen(
 
 @Composable
 private fun ApiKeyRowsEditor(
-    rows: List<String>,
+    rows: SnapshotStateList<String>,
     visible: Boolean,
     onToggleVisible: () -> Unit,
-    onRowsChange: (List<String>) -> Unit
+    onRowsChanged: () -> Unit
 ) {
+    val nonEmptyCount = AiApiKeys.parse(rows.joinToString("\n")).size
     Column {
+        AppText(
+            text = if (nonEmptyCount > 1) {
+                stringResource(R.string.ai_api_key_multi_summary, nonEmptyCount)
+            } else {
+                stringResource(R.string.ai_api_key_editor_hint)
+            },
+            style = LegadoTheme.typography.bodySmall,
+            color = LegadoTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(8.dp))
         rows.forEachIndexed { index, key ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -376,17 +387,15 @@ private fun ApiKeyRowsEditor(
                     value = key,
                     onValueChange = { value ->
                         val pasted = AiApiKeys.parse(value)
+                        if (rows.isEmpty()) rows.add("")
                         if (pasted.size > 1 || (value.contains('\n') && pasted.isNotEmpty())) {
                             // 整段粘贴多个 Key 时直接拆成多行，避免单行输入框把它们挤成一个字符串
-                            onRowsChange(
-                                rows.toMutableList().also { list ->
-                                    list.removeAt(index)
-                                    list.addAll(index, pasted)
-                                }.ifEmpty { mutableListOf("") }
-                            )
-                        } else {
-                            onRowsChange(rows.toMutableList().also { it[index] = value })
+                            rows.removeAt(index)
+                            rows.addAll(index, pasted)
+                        } else if (index in rows.indices) {
+                            rows[index] = value
                         }
+                        onRowsChanged()
                     },
                     modifier = Modifier.weight(1f),
                     backgroundColor = LegadoTheme.colorScheme.surface,
@@ -415,7 +424,11 @@ private fun ApiKeyRowsEditor(
                     }
                 )
                 if (rows.size > 1) {
-                    IconButton(onClick = { onRowsChange(rows.filterIndexed { i, _ -> i != index }) }) {
+                    IconButton(onClick = {
+                        rows.removeAt(index)
+                        if (rows.isEmpty()) rows.add("")
+                        onRowsChanged()
+                    }) {
                         Icon(
                             imageVector = Icons.Default.Delete,
                             contentDescription = stringResource(R.string.delete)
@@ -426,7 +439,10 @@ private fun ApiKeyRowsEditor(
             Spacer(modifier = Modifier.height(8.dp))
         }
         TextButton(
-            onClick = { onRowsChange(rows + "") },
+            onClick = {
+                rows.add("")
+                onRowsChanged()
+            },
             modifier = Modifier.fillMaxWidth()
         ) {
             Icon(imageVector = Icons.Default.Add, contentDescription = null)

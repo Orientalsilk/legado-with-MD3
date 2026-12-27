@@ -2497,6 +2497,7 @@
     <string name="ai_api_key_multi_summary">已配置 %d 个 Key（额度用完自动轮换）</string>
     <string name="ai_backup_api_key">备用 Key %d</string>
     <string name="ai_add_backup_key">添加备用 Key</string>
+    <string name="ai_api_key_editor_hint">填写 API Key；可点下方「添加备用 Key」添加多个 Key 自动轮换</string>
     <string name="ai_model_config">模型</string>
     <string name="ai_model_edit">模型配置</string>
     <string name="ai_provider_models">供应商模型</string>
