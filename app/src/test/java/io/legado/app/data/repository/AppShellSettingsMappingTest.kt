@@ -48,7 +48,7 @@ class AppShellSettingsMappingTest {
     @Test
     fun `导航动画与主题风格独立保存且未知值回退到默认`() {
         val values = captureAtomicUpdateValues(
-            current = AppShellSettings(composeEngine = "miuix"),
+            current = AppShellSettings(composeEngine = "miuix", navigationAnimationStyle = NavigationAnimationStyle.Default),
             read = { it.toAppShellSettings() },
             toPrefMap = AppShellSettings::toPrefMap,
             transform = { it.copy(navigationAnimationStyle = NavigationAnimationStyle.Miuix) },

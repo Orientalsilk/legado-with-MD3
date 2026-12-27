@@ -139,7 +139,7 @@ class ExtendedSettingsSearchTest {
     private fun selectNavigationAnimation(engine: String) {
         val app = RuntimeEnvironment.getApplication().also { it.injectAsAppCtx() }
         val target = requireNotNull(SettingsSearchCatalog.find("theme.navigation_animation"))
-        var shell by mutableStateOf(AppShellSettings(composeEngine = engine))
+        var shell by mutableStateOf(AppShellSettings(composeEngine = engine, navigationAnimationStyle = NavigationAnimationStyle.Default))
         compose.setContent {
             AppTheme(AppUiConfiguration(appShell = shell)) {
                 SettingsSearchTargetScope(target) {
