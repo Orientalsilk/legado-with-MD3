@@ -1,0 +1,31 @@
+name: Fast Verify WebDAV
+
+on:
+  push:
+    paths:
+      - .github/workflows/tmp-webdav-fast-verify.yml
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: ./.github/actions/prepare-ui-forks
+      - name: Remove Aliyun mirrors
+        run: sed -i '/maven.aliyun.com/d' settings.gradle
+      - name: Run WebDavConfigUrlTest
+        run: |
+          chmod +x gradlew
+          bash scripts/run-gradle-with-retry.sh ./gradlew :app:testAppCoreDebugUnitTest \
+            --tests 'io.legado.app.help.WebDavConfigUrlTest' \
+            --no-daemon --no-configuration-cache
