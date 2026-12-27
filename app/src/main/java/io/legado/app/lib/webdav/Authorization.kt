@@ -9,7 +9,7 @@ import java.nio.charset.StandardCharsets
 data class Authorization(
     val username: String,
     val password: String,
-    val charset: Charset = StandardCharsets.ISO_8859_1
+    val charset: Charset = StandardCharsets.UTF_8
 ) {
 
     var name = "Authorization"

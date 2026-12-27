@@ -20,6 +20,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
+import okhttp3.OkHttpClient
+import io.legado.app.help.http.SSLHelper
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -107,12 +109,21 @@ open class WebDav(
             }
             chain.proceed(request)
         }
-        okHttpClient.newBuilder().run {
-            callTimeout(0, TimeUnit.SECONDS)
-            interceptors().add(0, authInterceptor)
-            addNetworkInterceptor(authInterceptor)
-            build()
-        }
+        // 使用独立干净的 OkHttpClient，不继承全局 okHttpClient 的浏览器 UA、缓存、Keep-Alive 或 Cronet 拦截器，
+        // 与 MultiTTS 的直连 Basic Auth 请求行为对齐。
+        OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .writeTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(60, TimeUnit.SECONDS)
+            .callTimeout(0, TimeUnit.SECONDS)
+            .sslSocketFactory(SSLHelper.unsafeSSLSocketFactory, SSLHelper.unsafeTrustManager)
+            .hostnameVerifier(SSLHelper.unsafeHostnameVerifier)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .retryOnConnectionFailure(true)
+            .addInterceptor(authInterceptor)
+            .addNetworkInterceptor(authInterceptor)
+            .build()
     }
     private val host: String?
         get() = url.host?.let {
@@ -341,7 +352,20 @@ open class WebDav(
                 if (headers.isNotEmpty() && !supportBasicAuth) {
                     AppLog.put("服务器不支持BasicAuth认证")
                 }
-                throw WebDavException("WebDav 应用验证失败 (HTTP 401)")
+                val nonAscii = authorization.username.any { ch -> ch.code > 127 } ||
+                    authorization.password.any { ch -> ch.code > 127 }
+                val authHint = "userLen=${authorization.username.length}, passLen=${authorization.password.length}, nonAscii=$nonAscii"
+                val www = headers.joinToString("; ").take(100)
+                val bodyPreview = body.replace(Regex("<[^>]+>"), " ")
+                    .replace(Regex("\\s+"), " ")
+                    .trim()
+                    .take(120)
+                val extra = listOfNotNull(
+                    authHint,
+                    www.takeIf { s -> s.isNotBlank() }?.let { s -> "www=$s" },
+                    bodyPreview.takeIf { s -> s.isNotBlank() }?.let { s -> "body=$s" },
+                ).joinToString(" | ")
+                throw WebDavException("WebDav 应用验证失败 (HTTP 401) [$extra]")
             }
             if (it.code == 403) {
                 throw WebDavException("WebDAV 访问被拒绝 (HTTP 403)：$url")
@@ -388,9 +412,6 @@ open class WebDav(
             url(url)
             method("MKCOL", null)
         }.use {
-            // 部分 WebDAV 服务对已存在的集合返回 405 而 PROPFIND 可能误判为不存在，
-            // 405 说明目录已经在，按成功处理。
-            if (it.code == 405) return
             checkResult(it)
         }
     }

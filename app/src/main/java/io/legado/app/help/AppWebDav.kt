@@ -117,14 +117,13 @@ object AppWebDav {
         return configMutex.withLock {
             val config = AppliedWebDavConfig(
                 url = backupGateway.currentSettings.webDavUrl,
-                account = backupGateway.currentSettings.webDavAccount.trim(),
-                password = backupGateway.currentSettings.webDavPassword.trim(),
+                account = backupGateway.currentSettings.webDavAccount,
+                password = backupGateway.currentSettings.webDavPassword,
                 dir = backupGateway.currentSettings.webDavDir,
             )
-            // 配置没变且已经就绪时无需重新网络初始化；若上次强制校验失败导致状态回落，
-            // 允许下一次普通调用重试，避免 authorization 被清空后永久卡在 Failed。
-            if (!force && appliedConfig == config && _configState.value == WebDavConfigState.Ready) {
-                return@withLock true
+            // 配置没变时状态只会是 Ready 或 Unconfigured，两者都无需重新网络初始化。
+            if (!force && appliedConfig == config) {
+                return@withLock _configState.value == WebDavConfigState.Ready
             }
 
             if (config.account.isBlank() || config.password.isBlank()) {
@@ -258,8 +257,8 @@ object AppWebDav {
 
     suspend fun testWebDav() {
         val settings = backupGateway.currentSettings
-        val account = settings.webDavAccount.trim()
-        val password = settings.webDavPassword.trim()
+        val account = settings.webDavAccount
+        val password = settings.webDavPassword
         if (account.isBlank() || password.isBlank()) {
             _configState.value = WebDavConfigState.Unconfigured
             throw WebDavException("账号或密码为空")

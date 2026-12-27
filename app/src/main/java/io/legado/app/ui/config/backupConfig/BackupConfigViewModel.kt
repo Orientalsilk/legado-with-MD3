@@ -172,7 +172,7 @@ class BackupConfigViewModel(
                     _effects.tryEmit(
                         BackupConfigEffect.ShowMessage(
                             R.string.test_sync_status_fail,
-                            detail = error.localizedMessage,
+                            error.localizedMessage,
                         )
                     )
                 }

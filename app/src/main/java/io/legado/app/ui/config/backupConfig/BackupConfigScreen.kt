@@ -122,12 +122,13 @@ fun BackupConfigRouteScreen(
                         .request()
                 }
                 is BackupConfigEffect.ShowMessage -> {
-                    val base = effect.argument?.let {
-                        context.getString(effect.messageRes, it)
+                    val message = effect.argument?.let { arg ->
+                        if (effect.messageRes == R.string.test_sync_status_fail) {
+                            "${context.getString(effect.messageRes)}\n$arg"
+                        } else {
+                            context.getString(effect.messageRes, arg)
+                        }
                     } ?: context.getString(effect.messageRes)
-                    val message = effect.detail?.takeIf { it.isNotBlank() }?.let {
-                        "$base：$it"
-                    } ?: base
                     snackbarHostState.showSnackbar(message)
                 }
             }
