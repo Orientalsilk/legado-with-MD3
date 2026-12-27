@@ -117,7 +117,7 @@ class WebDavManager(
         return withContext(ioDispatcher) {
             try {
                 val auth = Authorization(config.account, config.password)
-                checkAuthorization(buildRootUrl(config), auth)
+                checkAuthorization(WebDavConfigUrl.normalizeBase(config.url), auth)
                 true
             } catch (_: Exception) {
                 false
@@ -306,11 +306,11 @@ class WebDavManager(
         try {
             val rootUrl = buildRootUrl(config)
             val auth = Authorization(config.account, config.password)
-            checkAuthorization(rootUrl, auth)
-            WebDav(rootUrl, auth).makeAsDir()
-            WebDav(rootUrl + "bookProgress/", auth).makeAsDir()
-            WebDav(rootUrl + "books/", auth).makeAsDir()
-            WebDav(rootUrl + "background/", auth).makeAsDir()
+            checkAuthorization(WebDavConfigUrl.normalizeBase(config.url), auth)
+            WebDav(rootUrl, auth).ensureAsDir()
+            WebDav(rootUrl + "bookProgress/", auth).ensureAsDir()
+            WebDav(rootUrl + "books/", auth).ensureAsDir()
+            WebDav(rootUrl + "background/", auth).ensureAsDir()
             val defaultBookWebDav = RemoteBookWebDav(rootUrl + "books/", auth)
             _state.value = WebDavState.Ready(rootUrl, auth, defaultBookWebDav)
         } catch (e: CancellationException) {
@@ -327,16 +327,8 @@ class WebDavManager(
         }
     }
 
-    private fun buildRootUrl(config: WebDavConfig): String {
-        val defaultUrl = "https://dav.jianguoyun.com/dav/"
-        var url = if (config.url.isBlank()) defaultUrl else config.url.trim()
-        if (!url.endsWith("/")) url = "$url/"
-        val dir = config.dir.trim()
-        if (dir.isNotEmpty()) {
-            url = "$url$dir/"
-        }
-        return url
-    }
+    private fun buildRootUrl(config: WebDavConfig): String =
+        WebDavConfigUrl.buildRoot(config.url, config.dir)
 
     private fun requireAuthorization(): Authorization {
         return (state.value as? WebDavState.Ready)?.authorization

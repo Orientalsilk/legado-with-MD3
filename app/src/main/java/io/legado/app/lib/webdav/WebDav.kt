@@ -315,15 +315,33 @@ open class WebDav(
      */
     suspend fun check(): Boolean {
         return kotlin.runCatching {
+            val url = httpUrl ?: return@runCatching false
             webDavClient.newCallResponse {
                 url(url)
                 addHeader("Depth", "0")
                 val requestBody = EXISTS.toRequestBody("application/xml".toMediaType())
                 method("PROPFIND", requestBody)
-            }.use { it.code != 401 }
-        }.onFailure {
+            }.use { it.isSuccessful }
+        }.getOrElse {
             currentCoroutineContext().ensureActive()
-        }.getOrDefault(true)
+            false
+        }
+    }
+
+    /**
+     * 确保当前路径的目录存在；创建失败时抛出带服务端响应的异常。
+     * 与 [makeAsDir] 不同，调用方可以据此判断配置是否真的可用。
+     */
+    @Throws(WebDavException::class)
+    suspend fun ensureAsDir() {
+        val url = httpUrl ?: throw WebDavException("url不能为空")
+        if (exists()) return
+        webDavClient.newCallResponse {
+            url(url)
+            method("MKCOL", null)
+        }.use {
+            checkResult(it)
+        }
     }
 
     /**
@@ -331,17 +349,9 @@ open class WebDav(
      * @return 是否创建成功
      */
     suspend fun makeAsDir(): Boolean {
-        val url = httpUrl ?: return false
         //防止报错
         return kotlin.runCatching {
-            if (!exists()) {
-                webDavClient.newCallResponse {
-                    url(url)
-                    method("MKCOL", null)
-                }.use {
-                    checkResult(it)
-                }
-            }
+            ensureAsDir()
         }.onFailure {
             currentCoroutineContext().ensureActive()
             AppLog.put("WebDav创建目录失败\n${it.localizedMessage}", it)

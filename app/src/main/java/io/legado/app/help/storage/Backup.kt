@@ -386,8 +386,15 @@ object Backup {
             } else {
                 appCtx.externalFiles.getFile("bg", it)
             }
-        }.let {
-            AppWebDav.upBgs(it.toTypedArray())
+        }.let { backgrounds ->
+            // 背景图是备份完成后的附加同步，失败只记日志，不能把已经上传成功的备份改判成失败。
+            try {
+                AppWebDav.upBgs(backgrounds.toTypedArray())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.put("同步背景图到WebDAV失败\n${e.localizedMessage}", e)
+            }
         }
         localCopyError?.let { throw it }
     }

@@ -14,10 +14,7 @@ class WebDavBackupUseCase(
         webDavBackupGateway.syncConfig()
     }
 
-    suspend fun test(): Boolean {
-        webDavBackupGateway.syncConfig()
-        return webDavBackupGateway.test()
-    }
+    suspend fun test(): Result<Unit> = webDavBackupGateway.test()
 
     suspend fun backup() {
         webDavBackupGateway.syncConfig()

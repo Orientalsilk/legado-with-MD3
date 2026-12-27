@@ -11,6 +11,7 @@ import io.legado.app.domain.gateway.OtherSettingsGateway
 import io.legado.app.domain.gateway.ThemeSettingsGateway
 import io.legado.app.domain.usecase.WebDavBackupUseCase
 import io.legado.app.exception.NoStackTraceException
+import io.legado.app.help.WebDavConfigUrl
 import io.legado.app.help.config.LocalConfig
 import io.legado.app.help.storage.Restore
 import io.legado.app.utils.toastOnUi
@@ -89,7 +90,10 @@ class OnboardingViewModel(
             }
             OnboardingIntent.SaveAndTestWebDav -> viewModelScope.launch {
                 saveWebDavConfig()
-                runCatching { webDavBackupUseCase.test() }
+                webDavBackupUseCase.test()
+                    .onSuccess {
+                        appCtx.toastOnUi(R.string.test_sync_status_success)
+                    }
                     .onFailure {
                         AppLog.put("WebDav测试连接出错\n${it.localizedMessage}", it)
                         appCtx.toastOnUi(
@@ -157,7 +161,7 @@ class OnboardingViewModel(
         val state = _uiState.value
         backupSettingsGateway.update {
             it.copy(
-                webDavUrl = state.webDavUrl,
+                webDavUrl = WebDavConfigUrl.normalizeBase(state.webDavUrl),
                 webDavAccount = state.webDavAccount,
                 webDavPassword = state.webDavPassword,
             )

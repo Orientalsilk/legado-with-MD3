@@ -4,10 +4,12 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.legado.app.R
+import io.legado.app.constant.AppLog
 import io.legado.app.domain.gateway.BackupSettingsGateway
 import io.legado.app.domain.model.settings.BackupSettings
 import io.legado.app.domain.usecase.BackupRestoreUseCase
 import io.legado.app.domain.usecase.WebDavBackupUseCase
+import io.legado.app.help.WebDavConfigUrl
 import io.legado.app.utils.isContentScheme
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
@@ -48,8 +50,10 @@ class BackupConfigViewModel(
 
     fun onIntent(intent: BackupConfigIntent) {
         when (intent) {
-            is BackupConfigIntent.SetWebDavUrl -> update { it.copy(webDavUrl = intent.value) }
-            is BackupConfigIntent.SetWebDavDir -> update { it.copy(webDavDir = intent.value) }
+            is BackupConfigIntent.SetWebDavUrl ->
+                update { it.copy(webDavUrl = WebDavConfigUrl.normalizeBase(intent.value)) }
+            is BackupConfigIntent.SetWebDavDir ->
+                update { it.copy(webDavDir = WebDavConfigUrl.normalizeDir(intent.value)) }
             is BackupConfigIntent.SetWebDavDeviceName ->
                 update { it.copy(webDavDeviceName = intent.value) }
             is BackupConfigIntent.SetSyncBookProgress -> setSyncBookProgress(intent.value)
@@ -155,14 +159,20 @@ class BackupConfigViewModel(
     private fun testWebDav() {
         _uiState.update { it.copy(activeDialog = BackupConfigDialog.Loading(R.string.test_sync_loading_text)) }
         viewModelScope.launch {
-            val success = withContext(Dispatchers.IO) {
-                runCatching { webDavBackupUseCase.test() }.getOrDefault(false)
-            }
+            val result = withContext(Dispatchers.IO) { webDavBackupUseCase.test() }
             _uiState.update { it.copy(activeDialog = null) }
-            _effects.tryEmit(
-                BackupConfigEffect.ShowMessage(
-                    if (success) R.string.test_sync_status_success else R.string.test_sync_status_fail
-                )
+            result.fold(
+                onSuccess = {
+                    _effects.tryEmit(
+                        BackupConfigEffect.ShowMessage(R.string.test_sync_status_success)
+                    )
+                },
+                onFailure = { error ->
+                    AppLog.put("WebDav 配置测试失败\n${error.localizedMessage}", error)
+                    _effects.tryEmit(
+                        BackupConfigEffect.ShowMessage(R.string.test_sync_status_fail)
+                    )
+                }
             )
         }
     }
