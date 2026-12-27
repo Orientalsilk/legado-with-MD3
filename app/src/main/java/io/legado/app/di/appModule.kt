@@ -120,6 +120,7 @@ import io.legado.app.domain.gateway.AiMemoryGateway
 import io.legado.app.domain.gateway.AiProfileGateway
 import io.legado.app.domain.gateway.AiPromptPresetGateway
 import io.legado.app.domain.gateway.AiTextGateway
+import io.legado.app.data.repository.ai.PlatformFailoverAiTextGateway
 import io.legado.app.domain.gateway.AiToolGateway
 import io.legado.app.domain.gateway.AppLocaleGateway
 import io.legado.app.domain.gateway.AppShellSettingsGateway
@@ -511,12 +512,18 @@ val appModule = module {
 
     single<UploadRepository> { DirectLinkUploadRepository() }
     single<TranslationCacheGateway> { TranslationCacheRepositoryImpl() }
-    single<AiProfileGateway> { AiProfileRepository(get()) }
+    single { AiProfileRepository(get()) }
+    single<AiProfileGateway> { get<AiProfileRepository>() }
     single<AiArtifactGateway> { AiArtifactRepository(get()) }
     single<AiChatGateway> { AiChatRepository(get()) }
     single<AiMemoryGateway> { AiMemoryRepository(get()) }
     single<AiPromptPresetGateway> { AiPromptPresetRepository(get()) }
-    single<AiTextGateway> { AiTextRepositoryImpl() }
+    single<AiTextGateway> {
+        PlatformFailoverAiTextGateway(
+            delegate = AiTextRepositoryImpl(),
+            aiProfileGateway = get()
+        )
+    }
     single<AiToolGateway> {
         AiToolRepository(
             get(),

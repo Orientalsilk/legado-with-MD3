@@ -8,11 +8,43 @@ import kotlinx.collections.immutable.persistentListOf
 data class AiConfigUiState(
     val providers: ImmutableList<AiProviderListItemUi> = persistentListOf(),
     val models: ImmutableList<AiModelListItemUi> = persistentListOf(),
+    val platforms: ImmutableList<AiPlatformListItemUi> = persistentListOf(),
     val currentModelProfileId: String? = null,
     val currentModelName: String = "",
     val providerCount: Int = 0,
     val modelCount: Int = 0,
-    val presetCount: Int = 0
+    val presetCount: Int = 0,
+    val isTestingAll: Boolean = false,
+    val testResults: Map<String, AiPlatformTestResult> = emptyMap()
+)
+
+@Stable
+data class AiPlatformListItemUi(
+    val modelProfileId: String,
+    val providerId: String,
+    val providerName: String,
+    val protocol: String,
+    val baseUrl: String,
+    val modelName: String,
+    val modelId: String,
+    val maskedKey: String,
+    val enabled: Boolean,
+    val isPrimary: Boolean,
+    val testState: AiPlatformTestState = AiPlatformTestState.Untested,
+    val testMessage: String = ""
+)
+
+enum class AiPlatformTestState {
+    Untested,
+    Testing,
+    Available,
+    Failed
+}
+
+@Stable
+data class AiPlatformTestResult(
+    val state: AiPlatformTestState,
+    val message: String = ""
 )
 
 @Stable
@@ -42,9 +74,13 @@ data class AiModelListItemUi(
     val text: Boolean = true,
 )
 
-sealed interface AiConfigIntent
-{
+sealed interface AiConfigIntent {
     data class SetDefaultModel(val modelProfileId: String) : AiConfigIntent
+    data class TogglePlatform(val modelProfileId: String, val enabled: Boolean) : AiConfigIntent
+    data class MovePlatform(val modelProfileId: String, val delta: Int) : AiConfigIntent
+    data class TestPlatform(val modelProfileId: String) : AiConfigIntent
+    data class DeletePlatform(val modelProfileId: String) : AiConfigIntent
+    data object TestAllPlatforms : AiConfigIntent
 }
 
 sealed interface AiConfigEffect {

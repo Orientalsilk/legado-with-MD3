@@ -5,18 +5,24 @@ import io.legado.app.data.entities.AiProviderProfile
 import io.legado.app.data.entities.AiTaskPreset
 import io.legado.app.domain.model.AiAvailableModel
 import io.legado.app.domain.model.AiModelDraft
+import io.legado.app.domain.model.AiPlatformChainEntry
 import io.legado.app.domain.model.AiProfileDraft
 import io.legado.app.domain.model.AiProviderDraft
 import io.legado.app.domain.model.AiTaskPresetConfig
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 interface AiProfileGateway {
     fun observeProviders(): Flow<List<AiProviderProfile>>
     fun observeModels(): Flow<List<AiModelProfile>>
     fun observePresets(): Flow<List<AiTaskPreset>>
+    fun observePlatformChain(): Flow<List<AiPlatformChainEntry>> = flowOf(emptyList())
     suspend fun getProvider(id: String): AiProviderProfile?
     suspend fun getModel(id: String): AiModelProfile?
     suspend fun getModelConfig(id: String): io.legado.app.domain.model.AiModelConfig?
+    /** 按平台轮换顺序返回当前启用的文本模型配置，供调用失败时自动切换。 */
+    suspend fun getPlatformChainModels(): List<io.legado.app.domain.model.AiModelConfig> = emptyList()
+    suspend fun savePlatformChain(entries: List<AiPlatformChainEntry>) {}
     suspend fun getTaskPreset(taskType: String): AiTaskPresetConfig?
     suspend fun getProviderApiKey(providerId: String): String
     suspend fun saveProvider(draft: AiProviderDraft): AiProviderProfile

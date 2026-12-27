@@ -14,6 +14,7 @@ import io.legado.app.domain.model.AiModelRegistry
 import io.legado.app.domain.model.AiProfileDraft
 import io.legado.app.domain.model.AiPromptTemplate
 import io.legado.app.domain.model.AiProtocol
+import io.legado.app.domain.model.AiPlatformChainEntry
 import io.legado.app.domain.model.AiProviderConfig
 import io.legado.app.domain.model.AiProviderDraft
 import io.legado.app.domain.model.AiReasoningLevel
@@ -21,17 +22,79 @@ import io.legado.app.domain.model.AiTaskRuntimeOptions
 import io.legado.app.domain.model.AiTaskPresetConfig
 import io.legado.app.domain.model.AiTaskType
 import io.legado.app.domain.model.TranslationConstants
+import io.legado.app.data.repository.ai.AiPlatformChainStore
 import io.legado.app.utils.GSON
 import io.legado.app.utils.nameUuidFromBytes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import kotlin.uuid.Uuid
 
 class AiProfileRepository(
-    private val aiProfileDao: AiProfileDao
+    private val aiProfileDao: AiProfileDao,
+    private val platformChainStore: AiPlatformChainStore = AiPlatformChainStore()
 ) : AiProfileGateway {
+
+    @Volatile
+    private var chainLoaded = false
+    private val chainFlow = MutableStateFlow<List<AiPlatformChainEntry>>(emptyList())
+    private val chainLock = Any()
+
+    private fun ensureChainLoaded(): List<AiPlatformChainEntry> {
+        if (chainLoaded) return chainFlow.value
+        synchronized(chainLock) {
+            if (!chainLoaded) {
+                chainFlow.value = platformChainStore.load()
+                chainLoaded = true
+            }
+        }
+        return chainFlow.value
+    }
+
+    override fun observePlatformChain(): Flow<List<AiPlatformChainEntry>> = flow {
+        emitAll(chainFlow)
+    }.also { ensureChainLoaded() }
+
+    override suspend fun savePlatformChain(entries: List<AiPlatformChainEntry>) {
+        val cleaned = entries
+            .filter { it.modelProfileId.isNotBlank() }
+            .distinctBy { it.modelProfileId }
+        synchronized(chainLock) {
+            chainFlow.value = cleaned
+            chainLoaded = true
+            platformChainStore.save(cleaned)
+        }
+    }
+
+    override suspend fun getPlatformChainModels(): List<AiModelConfig> = withContext(Dispatchers.IO) {
+        val saved = ensureChainLoaded()
+        val providerMap = aiProfileDao.observeProviders().firstOrNull().orEmpty()
+            .filter { it.enabled }
+            .associateBy { it.id }
+        val textModels = aiProfileDao.observeModels().firstOrNull().orEmpty()
+            .filter { model ->
+                model.enabled && providerMap[model.providerId]?.let { provider ->
+                    AiImageModels.isTextModel(provider.protocol, model.modelId, model.capabilities)
+                } == true
+            }
+        val textModelMap = textModels.associateBy { it.id }
+        val enabledById = saved.associate { it.modelProfileId to it.enabled }
+        // 与 UI 保持一致：保存的顺序优先，老配置/新导入模型自动追加到末尾并默认启用
+        val ordered = buildList {
+            saved.forEach { entry -> textModelMap[entry.modelProfileId]?.let { if (it !in this) add(it) } }
+            textModels.forEach { model -> if (model !in this) add(model) }
+        }
+        ordered
+            .filter { model -> enabledById[model.id] ?: true }
+            .mapNotNull { model ->
+                val provider = providerMap[model.providerId] ?: return@mapNotNull null
+                model.toConfig(provider)
+            }
+    }
 
     override fun observeProviders(): Flow<List<AiProviderProfile>> = aiProfileDao.observeProviders()
 

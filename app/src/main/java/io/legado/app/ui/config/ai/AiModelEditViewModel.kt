@@ -135,16 +135,8 @@ class AiModelEditViewModel(
             runCatching {
                 val model = aiProfileGateway.saveModel(_uiState.value.toDraft())
                 val preset = aiProfileGateway.setDefaultModel(model.id)
-                aiTextGateway.generate(
-                    AiGenerateRequest(
-                        model = preset.model,
-                        messages = listOf(
-                            AiMessage(AiMessageRole.SYSTEM, "Reply with OK only."),
-                            AiMessage(AiMessageRole.USER, "Connection test")
-                        ),
-                        params = preset.params.copy(maxOutputTokens = 16)
-                    )
-                ).getOrThrow()
+                // 单模型测试不能走平台降级，否则当前模型失败时会被别家平台的成功掩盖
+                aiTextGateway.testModel(preset.model).getOrThrow()
             }.onSuccess {
                 _effects.tryEmit(AiModelEditEffect.ShowMessage("AI connection test succeeded"))
             }.onFailure { error ->
