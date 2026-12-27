@@ -13,40 +13,28 @@ import java.io.File
  * 开关项点击取反后 `dismiss()`，对应 [AppAction.checked]（独立勾选），
  * **不是** [AppChoiceDropdown] 的 `selectedId` 单选。
  *
- * 迁移前发现 `AppActionMenu.LegacyActions`（Material）只读 `action.selected`、
- * 丢弃 `checked`；Mochi / COUI / Miuix 三支都已映射。本轮一并补齐并用契约锁住，
- * 否则 Material 主题下勾选态会静默消失。
- *
- * 本轮刻意不迁的是 `BookSourceScreen` / `RssSourceImportDialog` 的两处混合菜单——开关项
- * 点击后**不 dismiss**（菜单保持打开以便连续切换），与入口「先 dismiss 再 onAction」冲突。
- * 该冲突已在第十轮用「导入面板配置页」解决（见 [BatchImportConfigPageContractTest]），
- * 入口本身**没有也不需要**「动作后保持展开」能力。三个迁移文件里列表项
- * `dropdownContent` 的 `RoundDropdownMenuItem` 属于另一套菜单，仍不在本轮范围。
- *
  * 静态契约只保证结构与 ID 一致性，**不证明副作用、弹层定位或真机外观**。
  */
 class ToggleActionMenuContractTest {
 
     @Test
     fun materialLegacyActionsMapCheckedToSelection() {
-        val legacy = sourceOf(APP_ACTION_MENU)
-            .substringAfter("private fun LegacyActions(")
-            .substringBefore("\n@Composable")
+        val source = sourceOf(APP_ACTION_MENU)
         assertTrue(
-            "Material 分支未把 checked 映射到 isSelected，开关勾选态会丢失",
-            legacy.contains("isSelected = action.selected || action.checked == true"),
+            "入口未把 checked 映射到 isSelected，开关勾选态会丢失",
+            source.contains("isSelected = action.selected || action.checked == true"),
         )
         assertTrue(
-            "Material 分支未把 checked 映射到 semantics.selected",
-            legacy.contains("selected = action.selected || action.checked == true"),
+            "入口未把 checked 映射到 semantics.selected",
+            source.contains("selected = action.selected || action.checked == true"),
         )
         assertTrue(
-            "Material 分支的子项未把 checked 映射到 isSelected",
-            legacy.contains("isSelected = child.selected || child.checked == true"),
+            "入口的子项未把 checked 映射到 isSelected",
+            source.contains("isSelected = child.selected || child.checked == true"),
         )
         assertTrue(
-            "Material 分支的子项未把 checked 映射到 semantics.selected",
-            legacy.contains("selected = child.selected || child.checked == true"),
+            "入口的子项未把 checked 映射到 semantics.selected",
+            source.contains("selected = child.selected || child.checked == true"),
         )
     }
 

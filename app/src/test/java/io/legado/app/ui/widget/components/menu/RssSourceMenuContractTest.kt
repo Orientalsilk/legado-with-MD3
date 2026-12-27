@@ -16,9 +16,6 @@ import java.io.File
  *   （`RssSourceUiState.groupFilter`），展示名 `groupFilterName` 不能反推；
  * - 顶栏那颗 ⋮ 不再由 `AppActionMenu` 自己画裸 `IconButton`，改用 `TopBarActionSurface`，
  *   与同排 `TopBarActionButton` 共用尺寸、容器底色、液体玻璃与合并态。
- *
- * Miuix 的 `Icon*DropdownMenu` 必须由库自己渲染按钮，仍走库分支（非玻璃即
- * `MiuixIconButton`，玻璃走 `MiuixGlassActions`），本轮不动。
  */
 class RssSourceMenuContractTest {
 
@@ -78,14 +75,13 @@ class RssSourceMenuContractTest {
         assertTrue("未订阅过滤键", state.contains("combine(") && state.contains("groupFilterKey,"))
     }
 
-    /** 顶栏按钮壳：三引擎走同一处 `TopBarActionSurface`，Material 不再落裸 `IconButton`。 */
+    /** 顶栏按钮壳：统一入口走 `TopBarActionSurface`，Material 不再落裸 `IconButton`。 */
     @Test
     fun topBarShellIsSharedAcrossEngines() {
         val entry = codeOf(APP_ACTION_MENU)
-        assertEquals(
-            "Mochi / COUI / Material 三个 Icon 锚点分支都该走 TopBarActionSurface",
-            3,
-            Regex("TopBarActionSurface\\(").findAll(entry).count(),
+        assertTrue(
+            "统一入口未走 TopBarActionSurface",
+            entry.contains("TopBarActionSurface("),
         )
         assertFalse(
             "入口仍在自绘裸 IconButton",
@@ -94,11 +90,6 @@ class RssSourceMenuContractTest {
         assertTrue(
             "按钮壳未在 TopBarButton.kt 落地",
             codeOf(TOP_BAR_BUTTON).contains("fun TopBarActionSurface("),
-        )
-        // Miuix 的按钮仍由库渲染，不能顺手换掉。
-        assertTrue(
-            "Miuix 库分支被误改",
-            entry.contains("GlassIconDropdownMenu(") || entry.contains("OverlayIconDropdownMenu("),
         )
     }
 
