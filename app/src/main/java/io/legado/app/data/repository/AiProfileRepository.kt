@@ -75,25 +75,43 @@ class AiProfileRepository(
         val providerMap = aiProfileDao.observeProviders().firstOrNull().orEmpty()
             .filter { it.enabled }
             .associateBy { it.id }
-        val textModels = aiProfileDao.observeModels().firstOrNull().orEmpty()
+        // 与 UI 保持一致：只取可用于聊天/文本分析的模型，排除同平台导入的 TTS、向量等模型
+        val chatModels = aiProfileDao.observeModels().firstOrNull().orEmpty()
             .filter { model ->
                 model.enabled && providerMap[model.providerId]?.let { provider ->
-                    AiImageModels.isTextModel(provider.protocol, model.modelId, model.capabilities)
+                    AiImageModels.isChatModel(provider.protocol, model.modelId, model.capabilities)
                 } == true
             }
-        val textModelMap = textModels.associateBy { it.id }
-        val enabledById = saved.associate { it.modelProfileId to it.enabled }
-        // 与 UI 保持一致：保存的顺序优先，老配置/新导入模型自动追加到末尾并默认启用
-        val ordered = buildList {
-            saved.forEach { entry -> textModelMap[entry.modelProfileId]?.let { if (it !in this) add(it) } }
-            textModels.forEach { model -> if (model !in this) add(model) }
+        val chatModelMap = chatModels.associateBy { it.id }
+        val modelsByProvider = chatModels.groupBy { it.providerId }
+        // 平台级轮换：每个 Provider 只取一个选中的文本模型。旧的按模型展开的链数据
+        // 自动收敛到该 Provider 的首个文本模型，不会再把同一平台重复尝试多次。
+        val savedEntryByProvider = LinkedHashMap<String, AiPlatformChainEntry>()
+        saved.forEach { entry ->
+            val providerId = chatModelMap[entry.modelProfileId]?.providerId ?: return@forEach
+            if (providerId !in savedEntryByProvider) savedEntryByProvider[providerId] = entry
         }
-        ordered
-            .filter { model -> enabledById[model.id] ?: true }
-            .mapNotNull { model ->
-                val provider = providerMap[model.providerId] ?: return@mapNotNull null
-                model.toConfig(provider)
-            }
+        val defaultModelId = aiProfileDao.observePresets().firstOrNull().orEmpty()
+            .firstOrNull { it.taskType == AiTaskType.TRANSLATE_CHAPTER && it.isDefault }
+            ?.modelProfileId
+        val orderedProviderIds = buildList {
+            savedEntryByProvider.keys.forEach { if (it in modelsByProvider && it !in this) add(it) }
+            modelsByProvider.keys.forEach { if (it !in this) add(it) }
+        }
+        orderedProviderIds.mapNotNull { providerId ->
+            val provider = providerMap[providerId] ?: return@mapNotNull null
+            val models = modelsByProvider[providerId].orEmpty()
+            if (models.isEmpty()) return@mapNotNull null
+            val savedEntry = savedEntryByProvider[providerId]
+            if (savedEntry != null && !savedEntry.enabled) return@mapNotNull null
+            val selected = savedEntry?.modelProfileId
+                ?.takeIf { id -> models.any { it.id == id } }
+                ?.let { id -> models.first { it.id == id } }
+                ?: defaultModelId?.takeIf { id -> models.any { it.id == id } }
+                    ?.let { id -> models.first { it.id == id } }
+                ?: models.first()
+            selected.toConfig(provider)
+        }
     }
 
     override fun observeProviders(): Flow<List<AiProviderProfile>> = aiProfileDao.observeProviders()

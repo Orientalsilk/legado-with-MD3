@@ -1,6 +1,7 @@
 package io.legado.app.ui.config.ai
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,8 +15,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Refresh
@@ -104,6 +103,7 @@ fun AiConfigScreen(
     val scrollBehavior = GlassTopAppBarDefaults.defaultScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
     var showModelSheet by remember { mutableStateOf(false) }
+    var pickerProviderId by remember { mutableStateOf<String?>(null) }
     var pendingDeletePlatform by remember { mutableStateOf<AiPlatformListItemUi?>(null) }
 
     LaunchedEffect(Unit) {
@@ -119,7 +119,7 @@ fun AiConfigScreen(
             show = true,
             onDismissRequest = { pendingDeletePlatform = null },
             title = stringResource(R.string.ai_platform_delete_title),
-            text = stringResource(R.string.ai_platform_delete_confirm, target.providerName, target.modelName),
+            text = stringResource(R.string.ai_platform_delete_confirm, target.providerName),
             confirmText = stringResource(R.string.delete),
             onConfirm = {
                 onIntent(AiConfigIntent.DeletePlatform(target.modelProfileId))
@@ -156,6 +156,7 @@ fun AiConfigScreen(
                     onMove = { id, delta -> onIntent(AiConfigIntent.MovePlatform(id, delta)) },
                     onTest = { id -> onIntent(AiConfigIntent.TestPlatform(id)) },
                     onTestAll = { onIntent(AiConfigIntent.TestAllPlatforms) },
+                    onChangeModel = { platform -> pickerProviderId = platform.providerId },
                     onEdit = { platform -> onNavigateToProviderEdit(platform.providerId) },
                     onDelete = { platform -> pendingDeletePlatform = platform },
                     onAdd = { onNavigateToProviderEdit(null) }
@@ -274,6 +275,41 @@ fun AiConfigScreen(
             }
         }
     }
+    val pickerPlatform = pickerProviderId?.let { id -> state.platforms.firstOrNull { it.providerId == id } }
+    if (pickerPlatform != null) {
+        AppModalBottomSheet(
+            show = true,
+            onDismissRequest = { pickerProviderId = null },
+            title = stringResource(R.string.ai_platform_choose_model)
+        ) {
+            LazyColumn {
+                item {
+                    SplicedColumnGroup(title = pickerPlatform.providerName) {
+                        pickerPlatform.models.forEach { model ->
+                            ClickableSettingItem(
+                                title = model.modelName,
+                                description = model.modelId,
+                                trailingContent = if (model.modelProfileId == pickerPlatform.modelProfileId) {
+                                    { TextCard(text = stringResource(R.string.ai_current)) }
+                                } else {
+                                    null
+                                },
+                                onClick = {
+                                    onIntent(
+                                        AiConfigIntent.SelectPlatformModel(
+                                            providerId = pickerPlatform.providerId,
+                                            modelProfileId = model.modelProfileId
+                                        )
+                                    )
+                                    pickerProviderId = null
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -283,6 +319,7 @@ private fun PlatformRotationSection(
     onMove: (String, Int) -> Unit,
     onTest: (String) -> Unit,
     onTestAll: () -> Unit,
+    onChangeModel: (AiPlatformListItemUi) -> Unit,
     onEdit: (AiPlatformListItemUi) -> Unit,
     onDelete: (AiPlatformListItemUi) -> Unit,
     onAdd: () -> Unit
@@ -301,83 +338,90 @@ private fun PlatformRotationSection(
             style = LegadoTheme.typography.bodySmall,
             color = colors.onSurfaceVariant
         )
-        Spacer(Modifier.height(8.dp))
-        Column(
+        if (state.platforms.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            SmallTonalButton(
+                onClick = onTestAll,
+                modifier = Modifier
+                    .padding(horizontal = AppDimens.PageHorizontal)
+                    .fillMaxWidth(),
+                enabled = !state.isTestingAll && state.platforms.any { it.enabled },
+                icon = Icons.Default.Refresh,
+                text = stringResource(
+                    if (state.isTestingAll) R.string.ai_platform_testing_all else R.string.ai_platform_test_all
+                ),
+                containerColor = colors.secondaryContainer,
+                contentColor = colors.onSecondaryContainer
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        if (state.platforms.isEmpty()) {
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = AppDimens.PageHorizontal)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(AppShapes.Card))
+                    .background(colors.surfaceContainerLow)
+                    .padding(horizontal = 16.dp, vertical = 16.dp)
+            ) {
+                AppText(
+                    text = stringResource(R.string.ai_platform_empty),
+                    style = LegadoTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+        } else {
+            Column(
+                modifier = Modifier.padding(horizontal = AppDimens.PageHorizontal),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                state.platforms.forEachIndexed { index, platform ->
+                    PlatformCard(
+                        index = index,
+                        platform = platform,
+                        canMoveUp = index > 0,
+                        canMoveDown = index < state.platforms.lastIndex,
+                        isTestingAll = state.isTestingAll,
+                        onToggle = { onToggle(platform.providerId, it) },
+                        onMoveUp = { onMove(platform.providerId, -1) },
+                        onMoveDown = { onMove(platform.providerId, 1) },
+                        onTest = { onTest(platform.providerId) },
+                        onChangeModel = { onChangeModel(platform) },
+                        onEdit = { onEdit(platform) },
+                        onDelete = { onDelete(platform) }
+                    )
+                }
+            }
+        }
+        Row(
             modifier = Modifier
                 .padding(horizontal = AppDimens.PageHorizontal)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(AppShapes.Card))
                 .background(colors.surfaceContainerLow)
+                .clickable(onClick = onAdd)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            if (state.platforms.isEmpty()) {
-                AppText(
-                    text = stringResource(R.string.ai_platform_empty),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
-                    style = LegadoTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant
-                )
-                HorizontalDivider(
-                    thickness = 0.5.dp,
-                    color = colors.outlineVariant.copy(alpha = 0.45f)
-                )
-            } else {
-                state.platforms.forEachIndexed { index, platform ->
-                    PlatformRow(
-                        platform = platform,
-                        canMoveUp = index > 0,
-                        canMoveDown = index < state.platforms.lastIndex,
-                        isTestingAll = state.isTestingAll,
-                        onToggle = { onToggle(platform.modelProfileId, it) },
-                        onMoveUp = { onMove(platform.modelProfileId, -1) },
-                        onMoveDown = { onMove(platform.modelProfileId, 1) },
-                        onTest = { onTest(platform.modelProfileId) },
-                        onEdit = { onEdit(platform) },
-                        onDelete = { onDelete(platform) }
-                    )
-                    HorizontalDivider(
-                        thickness = 0.5.dp,
-                        color = colors.outlineVariant.copy(alpha = 0.45f)
-                    )
-                }
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onAdd)
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = null,
-                    tint = colors.primary
-                )
-                Spacer(Modifier.width(12.dp))
-                AppText(
-                    text = stringResource(R.string.ai_platform_add),
-                    style = LegadoTheme.typography.bodyLarge,
-                    color = colors.primary
-                )
-            }
-        }
-        if (state.platforms.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            Row(modifier = Modifier.padding(horizontal = AppDimens.PageHorizontal)) {
-                SmallTonalButton(
-                    onClick = onTestAll,
-                    enabled = !state.isTestingAll && state.platforms.any { it.enabled },
-                    icon = Icons.Default.Refresh,
-                    text = stringResource(
-                        if (state.isTestingAll) R.string.ai_platform_testing_all else R.string.ai_platform_test_all
-                    )
-                )
-            }
+            Icon(
+                imageVector = Icons.Default.Add,
+                contentDescription = null,
+                tint = colors.primary
+            )
+            Spacer(Modifier.width(12.dp))
+            AppText(
+                text = stringResource(R.string.ai_platform_add),
+                style = LegadoTheme.typography.bodyLarge,
+                color = colors.primary
+            )
         }
     }
 }
 
 @Composable
-private fun PlatformRow(
+private fun PlatformCard(
+    index: Int,
     platform: AiPlatformListItemUi,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
@@ -386,12 +430,19 @@ private fun PlatformRow(
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
     onTest: () -> Unit,
+    onChangeModel: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
     val colors = LegadoTheme.colorScheme
+    val shape = RoundedCornerShape(AppShapes.Card)
+    val keySummary = when {
+        platform.keyCount <= 0 -> stringResource(R.string.ai_platform_no_key)
+        platform.keyCount > 1 -> stringResource(R.string.ai_platform_key_count_rotating, platform.keyCount)
+        else -> stringResource(R.string.ai_platform_key_count, platform.keyCount)
+    }
     val statusLabel = when (platform.testState) {
-        AiPlatformTestState.Untested -> stringResource(R.string.ai_platform_status_untested)
+        AiPlatformTestState.Untested -> null
         AiPlatformTestState.Testing -> stringResource(R.string.ai_platform_status_testing)
         AiPlatformTestState.Available -> stringResource(R.string.ai_platform_status_available)
         AiPlatformTestState.Failed -> stringResource(R.string.ai_platform_status_failed)
@@ -404,13 +455,16 @@ private fun PlatformRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 8.dp)
+            .clip(shape)
+            .background(colors.surfaceContainerLow)
+            .border(0.5.dp, colors.outlineVariant.copy(alpha = 0.4f), shape)
+            .padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 10.dp)
     ) {
         Row(verticalAlignment = Alignment.Top) {
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     AppText(
-                        text = platform.providerName,
+                        text = "${index + 1}. ${platform.providerName}",
                         style = LegadoTheme.typography.titleMedium,
                         color = colors.onSurface,
                         maxLines = 1,
@@ -422,37 +476,28 @@ private fun PlatformRow(
                         TextCard(text = stringResource(R.string.ai_platform_primary))
                     }
                 }
-                Spacer(Modifier.height(2.dp))
-                AppText(
-                    text = platform.modelName + " · " + platform.modelId,
-                    style = LegadoTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(2.dp))
-                AppText(
-                    text = platform.baseUrl,
-                    style = LegadoTheme.typography.labelSmall,
-                    color = colors.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                AppText(
-                    text = platform.maskedKey,
-                    style = LegadoTheme.typography.labelSmall,
-                    color = colors.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
                 Spacer(Modifier.height(4.dp))
                 AppText(
-                    text = statusLabel,
-                    style = LegadoTheme.typography.labelSmall,
-                    color = statusColor,
+                    text = stringResource(
+                        R.string.ai_platform_model_summary,
+                        platform.modelId,
+                        keySummary
+                    ),
+                    style = LegadoTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (statusLabel != null) {
+                    Spacer(Modifier.height(4.dp))
+                    AppText(
+                        text = statusLabel,
+                        style = LegadoTheme.typography.labelSmall,
+                        color = statusColor,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 if (platform.testMessage.isNotBlank() && platform.testState == AiPlatformTestState.Failed) {
                     AppText(
                         text = platform.testMessage,
@@ -469,46 +514,42 @@ private fun PlatformRow(
                 onCheckedChange = onToggle
             )
         }
+        Spacer(Modifier.height(8.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onMoveUp, enabled = canMoveUp) {
-                Icon(
-                    imageVector = Icons.Default.KeyboardArrowUp,
-                    contentDescription = stringResource(R.string.ai_platform_move_up)
-                )
-            }
-            IconButton(onClick = onMoveDown, enabled = canMoveDown) {
-                Icon(
-                    imageVector = Icons.Default.KeyboardArrowDown,
-                    contentDescription = stringResource(R.string.ai_platform_move_down)
-                )
-            }
-            IconButton(
+            SmallTonalButton(
+                onClick = onMoveUp,
+                enabled = canMoveUp,
+                icon = Icons.Default.KeyboardArrowUp,
+                contentDescription = stringResource(R.string.ai_platform_move_up)
+            )
+            SmallTonalButton(
+                onClick = onMoveDown,
+                enabled = canMoveDown,
+                icon = Icons.Default.KeyboardArrowDown,
+                contentDescription = stringResource(R.string.ai_platform_move_down)
+            )
+            SmallTonalButton(
                 onClick = onTest,
-                enabled = !isTestingAll && platform.testState != AiPlatformTestState.Testing
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Refresh,
-                    contentDescription = stringResource(R.string.ai_platform_test_one),
-                    tint = colors.primary
-                )
-            }
-            IconButton(onClick = onEdit) {
-                Icon(
-                    imageVector = Icons.Default.Edit,
-                    contentDescription = stringResource(R.string.edit)
-                )
-            }
-            IconButton(onClick = onDelete) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = stringResource(R.string.delete),
-                    tint = colors.error
-                )
-            }
+                enabled = !isTestingAll && platform.testState != AiPlatformTestState.Testing,
+                text = stringResource(R.string.test)
+            )
+            SmallTonalButton(
+                onClick = onChangeModel,
+                text = stringResource(R.string.ai_platform_change_model)
+            )
+            SmallTonalButton(
+                onClick = onEdit,
+                text = stringResource(R.string.edit)
+            )
+            SmallTonalButton(
+                onClick = onDelete,
+                text = stringResource(R.string.delete),
+                contentColor = colors.error
+            )
         }
     }
 }

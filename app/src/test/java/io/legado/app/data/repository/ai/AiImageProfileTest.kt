@@ -45,4 +45,17 @@ class AiImageProfileTest {
         try { repository.setDefaultModel(model.id); fail("Expected a text-model guard") }
         catch (expected: IllegalArgumentException) { assertTrue(expected.message!!.contains("text model")) }
     }
+
+    @Test fun `text chat filter excludes tts audio and embedding models`() {
+        assertTrue(AiImageModels.isChatModel(AiProtocol.OPENAI_CHAT_COMPLETIONS, "mimo-v2.5-pro", ""))
+        assertTrue(AiImageModels.isChatModel(AiProtocol.OPENAI_CHAT_COMPLETIONS, "gemini-3-flash", ""))
+        assertFalse(AiImageModels.isChatModel(AiProtocol.OPENAI_CHAT_COMPLETIONS, "mimo-v2.5-tts", ""))
+        assertFalse(AiImageModels.isChatModel(AiProtocol.OPENAI_CHAT_COMPLETIONS, "mimo-v2.5-tts-voicedesign", ""))
+        assertFalse(AiImageModels.isChatModel(AiProtocol.OPENAI_CHAT_COMPLETIONS, "gemini-3.1-flash-tts-preview", ""))
+        assertFalse(AiImageModels.isChatModel(AiProtocol.OPENAI_CHAT_COMPLETIONS, "gpt-4o-audio-preview", ""))
+        assertFalse(AiImageModels.isChatModel(AiProtocol.OPENAI_CHAT_COMPLETIONS, "gpt-4o-realtime-preview", ""))
+        assertFalse(AiImageModels.isChatModel(AiProtocol.OPENAI_CHAT_COMPLETIONS, "text-embedding-3-large", ""))
+        assertFalse(AiImageModels.isChatModel(AiProtocol.OPENAI_CHAT_COMPLETIONS, "custom-model", "tts"))
+        assertFalse(AiImageModels.isChatModel(AiProtocol.OPENAI_CHAT_COMPLETIONS, "gpt-image-1", ""))
+    }
 }

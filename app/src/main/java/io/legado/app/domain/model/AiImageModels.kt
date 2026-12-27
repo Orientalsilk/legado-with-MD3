@@ -28,6 +28,24 @@ object AiImageModels {
     fun isTextModel(protocol: String, modelId: String, stored: String): Boolean =
         protocol !in AiProtocol.imageProtocols && inferCapabilities(modelId) == null && capabilities(modelId, stored).none { it in outputCapabilities }
 
+    /**
+     * 是否适合作为聊天/文本分析模型。除了排除图像输出模型，还要排除同一平台下一起导入的
+     * TTS、语音、向量、重排、审核等非聊天模型，否则它们会被误当成独立平台塞进轮换链。
+     */
+    private val nonChatModelTokens = listOf(
+        "tts", "audio", "realtime", "speech", "voice", "transcribe", "whisper",
+        "embedding", "embed", "rerank", "moderation", "music", "lyria",
+        "seedream", "seedance", "imagen", "dall-e", "sora", "veo", "video", "live"
+    )
+    private val nonChatCapabilities = setOf("tts", "audio", "realtime", "speech", "asr")
+
+    fun isChatModel(protocol: String, modelId: String, stored: String): Boolean {
+        if (!isTextModel(protocol, modelId, stored)) return false
+        val id = modelId.lowercase()
+        if (nonChatModelTokens.any { it in id }) return false
+        return capabilities(modelId, stored).none { it.lowercase() in nonChatCapabilities }
+    }
+
     fun editProtocol(protocol: String): String? = when (protocol) {
         in AiProtocol.imageProtocols -> protocol
         AiProtocol.OPENAI_CHAT_COMPLETIONS, AiProtocol.OPENAI_RESPONSES -> AiProtocol.OPENAI_IMAGES

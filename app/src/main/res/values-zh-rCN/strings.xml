@@ -2325,7 +2325,13 @@
     <string name="ai_platform_test_all">一键测试全部启用平台</string>
     <string name="ai_platform_testing_all">正在测试已启用平台…</string>
     <string name="ai_platform_delete_title">删除 AI 平台</string>
-    <string name="ai_platform_delete_confirm">确定从「%1$s」删除模型「%2$s」吗？相关的对话与分析预设可能需要重新选择模型。</string>
+    <string name="ai_platform_delete_confirm">确定删除「%1$s」平台及其全部模型吗？相关的对话与分析预设可能需要重新选择模型。</string>
+    <string name="ai_platform_change_model">改模型</string>
+    <string name="ai_platform_choose_model">选择模型</string>
+    <string name="ai_platform_model_summary">独立配置 · %1$s · %2$s</string>
+    <string name="ai_platform_key_count">%1$d Key</string>
+    <string name="ai_platform_key_count_rotating">%1$d Key（自动轮换）</string>
+    <string name="ai_platform_no_key">未配置 Key</string>
     <string name="ai_provider_database">供应商</string>
     <string name="ai_tasks">任务</string>
     <string name="ai_chapter_summary">章节梗概</string>

@@ -2269,7 +2269,13 @@
     <string name="ai_platform_test_all">Test all enabled platforms</string>
     <string name="ai_platform_testing_all">Testing enabled platforms…</string>
     <string name="ai_platform_delete_title">Delete AI platform</string>
-    <string name="ai_platform_delete_confirm">Delete model "%2$s" from "%1$s"? Related chat and analysis presets may need to be selected again.</string>
+    <string name="ai_platform_delete_confirm">Delete platform "%1$s" and all of its models? Related chat and analysis presets may need to be selected again.</string>
+    <string name="ai_platform_change_model">Change model</string>
+    <string name="ai_platform_choose_model">Choose model</string>
+    <string name="ai_platform_model_summary">Standalone · %1$s · %2$s</string>
+    <string name="ai_platform_key_count">%1$d Key</string>
+    <string name="ai_platform_key_count_rotating">%1$d Keys (auto-rotate)</string>
+    <string name="ai_platform_no_key">No key</string>
     <string name="ai_provider_database">Providers</string>
     <string name="ai_tasks">Tasks</string>
     <string name="ai_chapter_summary">Chapter Summary</string>

@@ -20,6 +20,7 @@ data class AiConfigUiState(
 
 @Stable
 data class AiPlatformListItemUi(
+    /** 当前为该平台选中的文本模型档案 id（用于请求与测试）。 */
     val modelProfileId: String,
     val providerId: String,
     val providerName: String,
@@ -28,8 +29,10 @@ data class AiPlatformListItemUi(
     val modelName: String,
     val modelId: String,
     val maskedKey: String,
+    val keyCount: Int = 0,
     val enabled: Boolean,
     val isPrimary: Boolean,
+    val models: ImmutableList<AiModelListItemUi> = persistentListOf(),
     val testState: AiPlatformTestState = AiPlatformTestState.Untested,
     val testMessage: String = ""
 )
@@ -76,10 +79,11 @@ data class AiModelListItemUi(
 
 sealed interface AiConfigIntent {
     data class SetDefaultModel(val modelProfileId: String) : AiConfigIntent
-    data class TogglePlatform(val modelProfileId: String, val enabled: Boolean) : AiConfigIntent
-    data class MovePlatform(val modelProfileId: String, val delta: Int) : AiConfigIntent
-    data class TestPlatform(val modelProfileId: String) : AiConfigIntent
-    data class DeletePlatform(val modelProfileId: String) : AiConfigIntent
+    data class TogglePlatform(val providerId: String, val enabled: Boolean) : AiConfigIntent
+    data class MovePlatform(val providerId: String, val delta: Int) : AiConfigIntent
+    data class TestPlatform(val providerId: String) : AiConfigIntent
+    data class DeletePlatform(val providerId: String) : AiConfigIntent
+    data class SelectPlatformModel(val providerId: String, val modelProfileId: String) : AiConfigIntent
     data object TestAllPlatforms : AiConfigIntent
 }
 
