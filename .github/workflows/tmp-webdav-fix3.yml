@@ -1,0 +1,34 @@
+name: tmp-webdav-fix3
+
+on:
+  push:
+    paths:
+      - .github/workflows/tmp-webdav-fix3.yml
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: feat/material3-theme-slim
+          fetch-depth: 0
+
+      - name: Download and apply patch
+        run: |
+          curl -fL --retry 3 -o /tmp/fix.patch 'https://aka.doubaocdn.com/s/ZUybmP5HKj'
+          wc -c /tmp/fix.patch
+          git apply --check /tmp/fix.patch
+          git apply /tmp/fix.patch
+
+      - name: Commit and push
+        run: |
+          git config user.name "Orientalsilk"
+          git config user.email "58197228+Orientalsilk@users.noreply.github.com"
+          rm -f .github/workflows/tmp-webdav-fix.yml .github/workflows/tmp-webdav-fix2.yml .github/workflows/tmp-webdav-fix3.yml
+          git add -A
+          git commit -m "fix(webdav): 修复坚果云地址校验与备份误报失败，优化输入项样式"
+          git push origin HEAD:feat/material3-theme-slim
