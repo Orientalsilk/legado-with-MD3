@@ -24,6 +24,61 @@ object MultiTtsSlaveProtocol {
     const val KEY_INSTRUCTION = "legado.instruction"
 
     /**
+     * 导演侧同角色合并发包的默认字数上限：
+     * 低于 MiMo 单次建议上限（~500 字），同时把碎句请求数压低约 5–10 倍，
+     * 显著降低 MiMo / Gemini 的 429 限流概率并保持自然上下文停顿。
+     */
+    const val MAX_MERGED_CHARS = 380
+
+    /**
+     * 判断相邻两条 cue 是否允许合并成同一次从属合成请求。
+     * 仅在音色、角色、情绪、变声预设完全一致且无音效/章节标题边界时合并。
+     */
+    fun canMergeCues(
+        first: ReadAloudPlaybackCue,
+        second: ReadAloudPlaybackCue,
+        maxChars: Int = MAX_MERGED_CHARS,
+    ): Boolean {
+        if (first.isChapterTitle || second.isChapterTitle) return false
+        if (first.soundEffect.isNotBlank() || second.soundEffect.isNotBlank()) return false
+        if (first.text.isBlank() || second.text.isBlank()) return false
+        if (first.voice?.id != second.voice?.id || first.voice?.revision != second.voice?.revision) return false
+        if (first.fallbackVoices.map { it.id } != second.fallbackVoices.map { it.id }) return false
+        if (roleTypeValue(first) != roleTypeValue(second)) return false
+        if (first.characterId != second.characterId || first.characterName != second.characterName) return false
+        if (first.emotion.trim().lowercase() != second.emotion.trim().lowercase()) return false
+        if (first.voiceEffect != second.voiceEffect) return false
+        if (first.characterPerformance != second.characterPerformance) return false
+        // 加 1 预留合并时的句间分隔符。
+        return first.text.length + 1 + second.text.length <= maxChars
+    }
+
+    /**
+     * 将相邻可合并的同角色/同情绪 cue 合并为更少、更完整的请求单元。
+     * 保留原集合顺序，且 [ReadAloudPlaybackCue.chapterStart] / [ReadAloudPlaybackCue.chapterEnd] 覆盖整段范围。
+     */
+    fun mergeSameRoleCues(
+        cues: List<ReadAloudPlaybackCue>,
+        maxChars: Int = MAX_MERGED_CHARS,
+    ): List<ReadAloudPlaybackCue> {
+        if (cues.size <= 1) return cues
+        val merged = ArrayList<ReadAloudPlaybackCue>(cues.size)
+        for (cue in cues) {
+            val prev = merged.lastOrNull()
+            if (prev != null && canMergeCues(prev, cue, maxChars)) {
+                merged[merged.lastIndex] = prev.copy(
+                    text = "${prev.text}
+${cue.text}",
+                    chapterEnd = maxOf(prev.chapterEnd, cue.chapterEnd),
+                )
+            } else {
+                merged.add(cue)
+            }
+        }
+        return merged
+    }
+
+    /**
      * 句间停顿由 Legado 播放/排队层统一控制，所以这里显式传 0，让 MultiTTS 不再
      * 追加自己的标点尾停顿；否则同一段静音会被两边各加一次。
      */
