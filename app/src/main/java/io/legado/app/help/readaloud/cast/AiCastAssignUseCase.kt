@@ -311,6 +311,7 @@ class AiCastAssignUseCase(
                         val profile = profiles.firstOrNull { it.id == row.id }
                             ?: profiles.firstOrNull { it.name == row.name }
                         AiCastPayload.Character(
+                            id = row.id,
                             name = row.name,
                             pool = row.poolLabel,
                             aliases = profile?.aliasNames().orEmpty()
@@ -339,9 +340,7 @@ class AiCastAssignUseCase(
                 val retrySystemPrompt = if (attempt == 0) {
                     systemPrompt
                 } else {
-                    systemPrompt + "\n补充分配任务：上一轮有锚点遗漏。本次 pending 是唯一尚未分配的序号。" +
-                        "必须逐个输出 pending 中的每一个序号，不得省略；即使说话人不确定，也按上下文给最可能的角色主名。" +
-                        "不要重复输出已处理序号，不要改写正文，不要只返回有把握的部分。"
+                    systemPrompt + "\n" + MISSING_CAST_RETRY_INSTRUCTION
                 }
                 try {
                     val parsed = parseResponse(
@@ -495,7 +494,7 @@ class AiCastAssignUseCase(
             val name = raw.take(24)
             // 池只给全新角色挑；已有角色一律原样复用，否则同一个人会被换出一堆音色
             val pool = resolvePool(answer.pool, pools, known)
-            var character = matchOrCreate(bookUrl, name, pool, known, profiles)
+            var character = matchOrCreate(bookUrl, name, pool, known, profiles, answer.characterId)
             if (character.poolLabel.isBlank() && pool.isNotBlank()) {
                 // 档案里池为空时补上；非空一律不改，改了就等于换声音
                 character = character.copy(poolLabel = pool, updatedAt = System.currentTimeMillis())
@@ -543,7 +542,9 @@ class AiCastAssignUseCase(
         pool: String,
         characters: List<CastCharacter>,
         profiles: MutableList<BookCharacterProfile>,
+        preferredId: String = "",
     ): CastCharacter {
+        resolveActiveById(preferredId, characters, profiles)?.let { return it }
         val canonicalName = canonicalCastName(name, characters, profiles)
         if (canonicalName != null) {
             // The official profile ID is authoritative. Prefer its exact cast row before
@@ -698,7 +699,9 @@ class AiCastAssignUseCase(
             val length = lines[index].length + 1
             val midRun = pending > 0 && index > from &&
                 lineOrdinals[index].isNotEmpty() && lineOrdinals[index - 1].isNotEmpty()
-            if ((chars + length > EXCERPT_CHARS || pending >= MAX_PENDING) && !midRun) {
+            val softExceeded = chars + length > EXCERPT_CHARS || pending >= MAX_PENDING
+            val hardExceeded = chars + length > HARD_MAX_EXCERPT_CHARS || pending >= HARD_MAX_PENDING
+            if (hardExceeded || (softExceeded && !midRun)) {
                 if (pending > 0) windows += windowOf(lines, lineOrdinals, from, index)
                 from = index
                 chars = 0
@@ -775,10 +778,14 @@ class AiCastAssignUseCase(
                 val pool = obj.get("pool")
                     ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }
                     ?.asString.orEmpty()
+                val characterId = obj.get("characterId")
+                    ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }
+                    ?.asString?.trim().orEmpty()
                 AiCastPayload.Assignment(
                     i = ordinal,
                     name = name,
                     pool = pool,
+                    characterId = characterId,
                 )
             } ?: error("AI 回复缺少 assignments 数组；思考内容不等于最终分配结果")
             val memoryElement = root.get("memory")
@@ -840,6 +847,16 @@ internal fun protectedCastOrdinals(assignments: List<ChapterRoleAssignment>): Se
         .toSet()
 
 /**
+ * 补问只负责重新检查遗漏项，不得把「补齐数量」凌驾于当前预设的判断标准之上。
+ * 尤其在默认的证据优先策略下，证据不足的锚点应继续留空，而不是被迫猜一个人物。
+ */
+internal const val MISSING_CAST_RETRY_INSTRUCTION =
+    "补充分配任务：上一轮有锚点遗漏。本次 pending 是唯一尚未分配的序号。" +
+        "请重新检查这些锚点及其完整前后文，并严格遵守当前分配要求。" +
+        "若当前分配要求允许不确定项留空，不要为了补齐数量而猜测；只有存在上下文证据支持时才输出分配。" +
+        "不要重复输出已处理序号，不要改写正文。"
+
+/**
  * 把 AI 给的称呼归并到本书已有角色的**主名**；归不到返回 null（确实是本书没出现过的人）。
  *
  * 别名权威在 `book_character_profiles.aliasesJson`（与本书角色记忆双向同步，
@@ -859,16 +876,33 @@ internal fun protectedCastOrdinals(assignments: List<ChapterRoleAssignment>): Se
  * 气泡为空），按名字优先会一直命中它，于是「重新分配也修不回来」；
  * 按档案找回带气泡的那一条，重跑一次那一章就正了。
  */
+internal fun resolveActiveById(
+    preferredId: String,
+    characters: List<CastCharacter>,
+    profiles: List<BookCharacterProfile>,
+): CastCharacter? {
+    val id = preferredId.trim()
+    if (id.isEmpty()) return null
+    val profile = profiles.firstOrNull { it.id == id }
+    if (profile != null && profile.status != BookCharacterProfile.STATUS_ACTIVE) return null
+    return characters.firstOrNull { it.id == id }
+}
+
 internal fun canonicalCastName(
     name: String,
     characters: List<CastCharacter>,
     profiles: List<BookCharacterProfile>,
 ): String? {
     val byName = characters.firstOrNull { it.name == name }
-    val anchor = profiles.firstOrNull { profile ->
+    val activeMatches = profiles.filter { profile ->
         profile.status == BookCharacterProfile.STATUS_ACTIVE &&
             (profile.name == name || profile.aliasNames().contains(name))
-    } ?: return byName?.name
+    }
+    if (activeMatches.isEmpty()) return byName?.name
+    // 多个启用档案同时命中时：仅当有唯一精确主名命中才消歧，否则宁可不静默取第一个，防止错配。
+    val anchor = activeMatches.singleOrNull()
+        ?: activeMatches.filter { it.name == name }.singleOrNull()
+        ?: return null
     val resolved = characters.firstOrNull { it.id == anchor.id }
         ?: characters.firstOrNull { it.name == anchor.name }
     return (resolved ?: byName)?.name ?: anchor.name
@@ -888,6 +922,8 @@ internal fun failureReason(error: Throwable): String =
 /** 一次请求送多少正文 / 多少个锚点；跨块时带上文最后几条已定说话人。 */
 private const val EXCERPT_CHARS = 9000
 private const val MAX_PENDING = 120
+private const val HARD_MAX_EXCERPT_CHARS = 15000
+private const val HARD_MAX_PENDING = 200
 /** 首轮之外最多补问两次，只重试仍未分配的锚点。 */
 private const val MAX_MISSING_RETRIES = 2
 private const val PREVIOUS_SPEAKERS = 12
@@ -922,6 +958,7 @@ private val PlaceholderNames = setOf(
  */
 private object AiCastPayload {
     data class Character(
+        @SerializedName("id") val id: String = "",
         @SerializedName("name") val name: String,
         @SerializedName("pool") val pool: String,
         /**
@@ -963,6 +1000,6 @@ private object AiCastPayload {
         @SerializedName("bookMemory") val bookMemory: String,
     )
 
-    data class Assignment(val i: Int, val name: String, val pool: String)
+    data class Assignment(val i: Int, val name: String, val pool: String, val characterId: String = "")
     data class Response(val assignments: List<Assignment>, val memory: String?)
 }

@@ -47,7 +47,7 @@ class RefineSpeechWithAiUseCase(
         val profiles = activeProfiles(bookUrl)
         val characterRevision = profiles
             .sortedBy(BookCharacterProfile::id)
-            .joinToString("|") { "${it.id}:${it.updatedAt}" }
+            .joinToString("|") { "${it.id}:${it.name}:${it.aliasesJson}:${it.status}" }
         val promptHash = MD5Utils.md5Encode(systemPrompt(preset, mode))
         // Include only non-secret model settings that can change the generated analysis.
         val modelHash = MD5Utils.md5Encode(

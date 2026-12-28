@@ -105,6 +105,29 @@ class AiCastIdentityTest {
         assertEquals("李小花", canonicalCastName("小花", emptyList(), profiles))
     }
 
+    @Test
+    fun `ambiguous alias shared by two active profiles returns null instead of guessing first`() {
+        val characters = listOf(character("c1", "李明"), character("c2", "李强"))
+        val profiles = listOf(
+            profile("c1", "李明", aliases = listOf("队长")),
+            profile("c2", "李强", aliases = listOf("队长")),
+        )
+        assertNull(canonicalCastName("队长", characters, profiles))
+    }
+
+    @Test
+    fun `resolveActiveById prefers active existing id and rejects disabled profiles`() {
+        val c1 = character("c1", "李明")
+        val c2 = character("c2", "李强")
+        val profiles = listOf(
+            profile("c1", "李明", status = BookCharacterProfile.STATUS_ACTIVE),
+            profile("c2", "李强", status = BookCharacterProfile.STATUS_DISABLED),
+        )
+        assertEquals(c1, resolveActiveById("c1", listOf(c1, c2), profiles))
+        assertNull(resolveActiveById("c2", listOf(c1, c2), profiles))
+        assertNull(resolveActiveById("missing", listOf(c1, c2), profiles))
+    }
+
     private companion object {
         const val BOOK = "file:///book"
     }
