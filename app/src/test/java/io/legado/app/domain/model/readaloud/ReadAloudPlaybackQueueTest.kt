@@ -106,6 +106,22 @@ class ReadAloudPlaybackQueueTest {
         assertEquals(regexVoice, titled.cues[1].voice)
     }
 
+    @Test
+    fun `withTransformedCues preserves narration seek and chapter title`() {
+        val narrator = ReadAloudVoice("n", "system", "engine", "", "旁白")
+        val merged = ReadAloudPlaybackQueue.from(
+            listOf(item("甲乙", 0, 0), item("丙丁", 2, 0)),
+            narration = SpeechVoiceSelection(voice = narrator),
+        ).withTransformedCues { cues ->
+            listOf(cues[0].copy(text = cues[0].text + cues[1].text, chapterEnd = cues[1].chapterEnd))
+        }.withChapterTitle("第 1 章")
+
+        assertEquals(2, merged.cues.size)
+        assertEquals(narrator, merged.cues.first().voice)
+        assertEquals("甲乙丙丁", merged.cues[1].text)
+        assertEquals(ReadAloudPlaybackCursor(1, 3), merged.cursorAt(3))
+    }
+
     private fun item(
         text: String,
         start: Int,

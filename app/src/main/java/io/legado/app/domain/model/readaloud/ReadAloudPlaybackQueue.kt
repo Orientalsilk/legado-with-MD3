@@ -95,6 +95,18 @@ class ReadAloudPlaybackQueue private constructor(
         (cursor.cueIndex + 1).takeIf { it in cues.indices }
             ?.let { ReadAloudPlaybackCursor(it, 0) }
 
+    fun withTransformedCues(
+        transform: (List<ReadAloudPlaybackCue>) -> List<ReadAloudPlaybackCue>,
+    ): ReadAloudPlaybackQueue {
+        if (cues.size <= 1) return this
+        val next = transform(cues)
+        if (next === cues || next.size == cues.size) return this
+        require(next.zipWithNext().none { (left, right) -> left.chapterEnd > right.chapterStart }) {
+            "Playback cues must not overlap"
+        }
+        return ReadAloudPlaybackQueue(next, narration)
+    }
+
     fun withChapterTitle(title: String): ReadAloudPlaybackQueue {
         val normalizedTitle = title.trim()
         if (normalizedTitle.isEmpty() || isEmpty || cues.first().isChapterTitle) return this

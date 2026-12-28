@@ -73,6 +73,7 @@ import io.legado.app.help.glide.ImageLoader
 import io.legado.app.help.readaloud.cast.CastSpeechOverlay
 import io.legado.app.help.readaloud.cast.RegexCastRuleStore
 import io.legado.app.help.readaloud.cast.RegexCastSplitter
+import io.legado.app.help.readaloud.playback.MultiTtsSlaveProtocol
 import io.legado.app.lib.permission.Permissions
 import io.legado.app.lib.permission.PermissionsCompat
 import io.legado.app.model.ReadAloud
@@ -646,6 +647,7 @@ abstract class BaseReadAloudService : BaseService(),
         }
         return runCatching {
             ReadAloudPlaybackQueue.from(plan, narration)
+                .withTransformedCues { MultiTtsSlaveProtocol.mergeSameRoleCues(it) }
         }.onFailure {
             AppLog.put("创建多角色播放队列失败，使用原朗读方式\n${it.localizedMessage}", it)
         }.getOrDefault(ReadAloudPlaybackQueue.Empty)
