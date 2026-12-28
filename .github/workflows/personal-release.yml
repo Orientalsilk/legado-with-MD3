@@ -84,5 +84,4 @@ jobs:
           name: legado-md3-personal
           path: |
             app/build/outputs/apk/appCore/release/*arm64-v8a*.apk
-            app/build/outputs/apk/appCore/release/*universal*.apk
           if-no-files-found: error
