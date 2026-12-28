@@ -22,6 +22,7 @@ internal class GuardedTtsAudioInputStream private constructor(
     ) : this(PushbackInputStream(source, ID3_HEADER_SIZE), maxBytes, maxId3TagBytes)
 
     private var bytesRead = 0L
+    private var pushbackRemaining = 0
 
     init {
         require(maxBytes > 0)
@@ -41,7 +42,10 @@ internal class GuardedTtsAudioInputStream private constructor(
                     header[2] != '3'.code.toByte())
             ) break
         }
-        if (count > 0) pushback.unread(header, 0, count)
+        if (count > 0) {
+            pushback.unread(header, 0, count)
+            pushbackRemaining = count
+        }
         if (count != ID3_HEADER_SIZE ||
             header[0] != 'I'.code.toByte() ||
             header[1] != 'D'.code.toByte() ||
@@ -64,7 +68,10 @@ internal class GuardedTtsAudioInputStream private constructor(
     override fun read(): Int {
         checkLimit()
         val value = pushback.read()
-        if (value >= 0) bytesRead++
+        if (value >= 0) {
+            if (pushbackRemaining > 0) pushbackRemaining--
+            bytesRead++
+        }
         return value
     }
 
@@ -77,8 +84,13 @@ internal class GuardedTtsAudioInputStream private constructor(
             checkLimit()
             return -1
         }
-        val count = pushback.read(buffer, offset, allowed)
-        if (count > 0) bytesRead += count
+        // Return peeked header bytes immediately instead of blocking on the socket to fill buffer.
+        val maxChunk = if (pushbackRemaining > 0) minOf(allowed, pushbackRemaining) else allowed
+        val count = pushback.read(buffer, offset, maxChunk)
+        if (count > 0) {
+            if (pushbackRemaining > 0) pushbackRemaining -= count
+            bytesRead += count
+        }
         return count
     }
 
