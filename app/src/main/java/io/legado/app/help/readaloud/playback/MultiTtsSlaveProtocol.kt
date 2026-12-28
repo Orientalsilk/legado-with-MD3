@@ -67,8 +67,7 @@ object MultiTtsSlaveProtocol {
             val prev = merged.lastOrNull()
             if (prev != null && canMergeCues(prev, cue, maxChars)) {
                 merged[merged.lastIndex] = prev.copy(
-                    text = "${prev.text}
-${cue.text}",
+                    text = "${prev.text}\n${cue.text}",
                     chapterEnd = maxOf(prev.chapterEnd, cue.chapterEnd),
                 )
             } else {
