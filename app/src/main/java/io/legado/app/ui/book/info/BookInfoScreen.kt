@@ -761,28 +761,28 @@ private fun BookInfoTransparentTopAppBar(
         scrolledContainerColor = resolvedColor,
     )
 
-        MediumFlexibleTopAppBar(
-            modifier = hazeState?.let { Modifier.responsiveHazeEffectFixedStyle(it) } ?: Modifier,
-            title = { AppText(text = "", maxLines = 1) },
-            navigationIcon = {
-                // This M3 slot contributes 4dp itself. Complete the outer margin.
-                TopBarNavigationButton(
-                    onClick = onBackPressed,
-                )
-            },
-            actions = {
-                Box(modifier = Modifier.padding(end = slotEdgePadding)) {
-                    TopBarActionsRow {
-                        BookInfoTopBarActions(
-                            state = state,
-                            onMenuAction = onMenuAction,
-                        )
-                    }
+    MediumFlexibleTopAppBar(
+        modifier = hazeState?.let { Modifier.responsiveHazeEffectFixedStyle(it) } ?: Modifier,
+        title = { AppText(text = "", maxLines = 1) },
+        navigationIcon = {
+            // This M3 slot contributes 4dp itself. Complete the outer margin.
+            TopBarNavigationButton(
+                onClick = onBackPressed,
+            )
+        },
+        actions = {
+            Box(modifier = Modifier.padding(end = slotEdgePadding)) {
+                TopBarActionsRow {
+                    BookInfoTopBarActions(
+                        state = state,
+                        onMenuAction = onMenuAction,
+                    )
                 }
-            },
-            scrollBehavior = (scrollBehavior as? M3GlassScrollBehavior)?.m3Behavior,
-            colors = topBarColors,
-        )
+            }
+        },
+        scrollBehavior = (scrollBehavior as? M3GlassScrollBehavior)?.m3Behavior,
+        colors = topBarColors,
+    )
 }
 
 @Composable

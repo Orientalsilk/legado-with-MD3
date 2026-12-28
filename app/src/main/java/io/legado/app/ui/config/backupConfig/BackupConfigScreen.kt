@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -76,6 +77,7 @@ fun BackupConfigRouteScreen(
     viewModel: BackupConfigViewModel = koinViewModel(),
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val state = viewModel.uiState.collectAsStateWithLifecycle().value
     val snackbarHostState = remember { SnackbarHostState() }
     val selectBackupPathLauncher = rememberLauncherForActivityResult(
@@ -124,11 +126,11 @@ fun BackupConfigRouteScreen(
                 is BackupConfigEffect.ShowMessage -> {
                     val message = effect.argument?.let { arg ->
                         if (effect.messageRes == R.string.test_sync_status_fail) {
-                            "${context.getString(effect.messageRes)}\n$arg"
+                            "${resources.getString(effect.messageRes)}\n$arg"
                         } else {
-                            context.getString(effect.messageRes, arg)
+                            resources.getString(effect.messageRes, arg)
                         }
-                    } ?: context.getString(effect.messageRes)
+                    } ?: resources.getString(effect.messageRes)
                     snackbarHostState.showSnackbar(message)
                 }
             }

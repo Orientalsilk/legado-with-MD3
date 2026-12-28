@@ -118,32 +118,32 @@ fun SearchBar(
     }
 
     val resolvedTrailingIcon = trailingIcon ?: clearIcon
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 4.dp),
-                shape = RoundedCornerShape(32.dp),
-                color = if (backgroundColor == Color.Unspecified) MaterialTheme.colorScheme.surfaceContainerHigh
-                else backgroundColor,
-                border = if (backgroundColor == Color.Unspecified) {
-                    BorderStroke(1.dp, LegadoTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-                } else null,
-            ) {
-                AppDenseTextField(
-                    state = textFieldState,
-                    modifier = modifier
-                        .fillMaxWidth()
-                        .focusRequester(focusRequester),
-                    placeholder = { AppText(resolvedPlaceholder) },
-                    placeholderText = resolvedPlaceholder,
-                    leadingIcon = leadingIcon,
-                    trailingIcon = resolvedTrailingIcon,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    onKeyboardAction = {
-                        submitSearch(textFieldState.text.toString())
-                    },
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    backgroundColor = Color.Transparent
-                )
-            }
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 4.dp),
+        shape = RoundedCornerShape(32.dp),
+        color = if (backgroundColor == Color.Unspecified) MaterialTheme.colorScheme.surfaceContainerHigh
+        else backgroundColor,
+        border = if (backgroundColor == Color.Unspecified) {
+            BorderStroke(1.dp, LegadoTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+        } else null,
+    ) {
+        AppDenseTextField(
+            state = textFieldState,
+            modifier = modifier
+                .fillMaxWidth()
+                .focusRequester(focusRequester),
+            placeholder = { AppText(resolvedPlaceholder) },
+            placeholderText = resolvedPlaceholder,
+            leadingIcon = leadingIcon,
+            trailingIcon = resolvedTrailingIcon,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            onKeyboardAction = {
+                submitSearch(textFieldState.text.toString())
+            },
+            lineLimits = TextFieldLineLimits.SingleLine,
+            backgroundColor = Color.Transparent
+        )
+    }
     }

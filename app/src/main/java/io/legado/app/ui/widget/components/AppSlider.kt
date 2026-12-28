@@ -23,15 +23,15 @@ fun AppSlider(
         label = accessibilityLabel,
         value = accessibilityValue,
     )
-            Slider(
-                value = value,
-                onValueChange = onValueChange,
-                modifier = sliderModifier,
-                enabled = enabled,
-                valueRange = valueRange,
-                steps = steps,
-                onValueChangeFinished = onValueChangeFinished
-            )
+    Slider(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = sliderModifier,
+        enabled = enabled,
+        valueRange = valueRange,
+        steps = steps,
+        onValueChangeFinished = onValueChangeFinished
+    )
 }
 
 internal fun Modifier.sliderAccessibility(
