@@ -826,8 +826,8 @@ private fun BookshelfRailGroupMenu(
     onSelectGroup: suspend (Long) -> Unit,
 ) {
     val groups = state.groups
-    AppActionMenu(
-        groups = persistentListOf(
+    val menuGroups = remember(groups, state.selectedGroupId) {
+        persistentListOf(
             AppActionGroup(
                 id = "bookshelf_rail_groups",
                 actions = groups.map { group ->
@@ -838,7 +838,10 @@ private fun BookshelfRailGroupMenu(
                     )
                 }.toImmutableList(),
             ),
-        ),
+        )
+    }
+    AppActionMenu(
+        groups = menuGroups,
         onAction = { id ->
             val groupId = id.removePrefix(BookshelfRailGroupMenuIdPrefix).toLongOrNull()
             if (groupId != null) {

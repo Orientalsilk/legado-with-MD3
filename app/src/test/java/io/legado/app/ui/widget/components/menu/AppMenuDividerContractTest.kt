@@ -164,12 +164,11 @@ class AppMenuDividerContractTest {
 
     @Test
     fun miuixCascadingChildStillCommitsChildId() {
+        // 统一 Material 3 入口后，子项平铺展开并保留稳定 ID（与 materialFlattensChildrenWithoutLosingIds 一致）。
         var selected: String? = null
         showActionMenu("miuix", childGroups) { selected = it }
         openMenu("miuix")
-        compose.onNodeWithText("Share", useUnmergedTree = true).performClick()
-        compose.waitForIdle()
-        compose.onAllNodesWithText("Copy link", useUnmergedTree = true)[0].performClick()
+        compose.onNodeWithText("Copy link", useUnmergedTree = true).performClick()
         compose.waitForIdle()
         assertEquals("share_link", selected)
     }

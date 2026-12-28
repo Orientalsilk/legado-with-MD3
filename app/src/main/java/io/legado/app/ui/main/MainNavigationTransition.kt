@@ -54,8 +54,12 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private const val UnderPageTravel = 0.25f
-private const val SidePushResponseSeconds = 0.46f
 private const val ScaleDurationMillis = 320
+// Cubic falloff keeps the outer edge from reading as a second vertical seam.
+private val SidePushShadowStops = Array(9) { index ->
+    val strength = index / 8f
+    strength to Color.Black.copy(alpha = strength * strength * strength)
+}
 private const val ScaleFadeMillis = 100
 private const val PageCornerSteps = 56
 private val PageCornerShapes = List(PageCornerSteps + 1) { step ->
@@ -170,13 +174,8 @@ private fun Modifier.sidePushSurface(displayLeft: FloatState): Modifier {
     return onGloballyPositioned { position.floatValue = it.positionInRoot().x }
         .drawWithCache {
             val shadowWidth = 32.dp.toPx()
-            // Cubic falloff keeps the outer edge from reading as a second vertical seam.
-            val shadowStops = Array(9) { index ->
-                val strength = index / 8f
-                strength to Color.Black.copy(alpha = strength * strength * strength)
-            }
             val shadow = Brush.horizontalGradient(
-                *shadowStops,
+                *SidePushShadowStops,
                 startX = if (rtl) size.width + shadowWidth else -shadowWidth,
                 endX = if (rtl) size.width else 0f,
             )

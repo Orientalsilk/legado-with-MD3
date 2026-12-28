@@ -39,13 +39,12 @@ class SettingItemAnchorContractTest {
     @Test
     fun settingItemKeepsMenuInsideTrailingSlot() {
         val source = sourceOf(SETTING_ITEM)
+        assertFalse("仍在按引擎切换 useOptionAnchor", source.contains("useOptionAnchor"))
+        val trailingSlot = source.substringAfter("val trailing: @Composable () -> Unit = {", "")
+        assertTrue("找不到 trailing 槽", trailingSlot.isNotEmpty())
         assertTrue(
             "SettingItem 的菜单应挂在 trailing 槽",
-            source.contains("if (!useOptionAnchor) menu()"),
-        )
-        assertTrue(
-            "取值锚点特例丢失",
-            source.contains("if (useOptionAnchor) menu()"),
+            trailingSlot.contains("menu()"),
         )
     }
 

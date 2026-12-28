@@ -28,8 +28,8 @@ class MainScreenRailGroupMenuContractTest {
         assertEquals("仍手画 RoundDropdownMenu", 0, Regex("RoundDropdownMenu").findAll(source).count())
         assertTrue("缺少共用组件", source.contains("private fun BookshelfRailGroupMenu("))
         assertEquals(
-            "应有 Route 声明 + 两处调用",
-            3,
+            "应有 Route 声明 + 一处调用",
+            2,
             Regex("BookshelfRailGroupMenuRoute\\(").findAll(source).count(),
         )
         assertTrue("受控模式下 trigger 应为空", source.contains("trigger = {}"))
@@ -43,8 +43,8 @@ class MainScreenRailGroupMenuContractTest {
         assertFalse("调用点仍传 expanded", source.contains("expanded = showGroupMenu"))
         assertTrue("受控弹层应恒展开", source.contains("embeddedExpanded = true"))
         assertEquals(
-            "两处入口都应保留 showGroupMenu 门控",
-            2,
+            "入口应保留 showGroupMenu 门控",
+            1,
             Regex("destination == MainDestination\\.Bookshelf && showGroupMenu")
                 .findAll(source).count(),
         )
@@ -54,8 +54,8 @@ class MainScreenRailGroupMenuContractTest {
     @Test
     fun bothSitesProvideSizedAnchorContainer() {
         assertEquals(
-            "两处入口应各有一个 matchParentSize 锚点容器",
-            2,
+            "入口应有一个 matchParentSize 锚点容器",
+            1,
             Regex("modifier = Modifier\\.matchParentSize\\(\\)").findAll(codeOf(MAIN_SCREEN)).count(),
         )
     }
@@ -82,13 +82,13 @@ class MainScreenRailGroupMenuContractTest {
     fun dismissReturnsToCaller() {
         val source = codeOf(MAIN_SCREEN)
         assertEquals(
-            "两处入口都应接关闭回调",
-            2,
+            "入口应接关闭回调",
+            1,
             Regex("onDismissRequest = \\{ showGroupMenu = false \\}").findAll(source).count(),
         )
         assertEquals(
-            "长按应写入两处各自的局部状态",
-            2,
+            "长按应写入局部状态",
+            1,
             Regex("showGroupMenu = true").findAll(source).count(),
         )
     }
@@ -117,8 +117,8 @@ class MainScreenRailGroupMenuContractTest {
             Regex("rememberCoroutineScope\\(\\)").findAll(source).count(),
         )
         assertEquals(
-            "两处入口都应把页面 scope 传进菜单",
-            2,
+            "入口应把页面 scope 传进菜单",
+            1,
             Regex("scope = coroutineScope").findAll(source).count(),
         )
         assertTrue("Route 未接收外部 scope", source.contains("scope: CoroutineScope,"))

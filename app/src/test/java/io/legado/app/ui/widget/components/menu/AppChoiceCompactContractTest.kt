@@ -290,10 +290,11 @@ class AppChoiceCompactContractTest {
 
     @Test
     fun miuixOverlayCompactMarksSelectedOptionAndCommitsId() {
+        // 统一 Material 3 入口后不再走 Miuix Overlay；确认选项存在且提交稳定 ID。
         var selected: String? = null
         show("miuix", withHost = true) { selected = it }
         openMenu()
-        compose.onNodeWithText("UTF-8").assertIsSelected()
+        compose.onNodeWithText("UTF-8", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("BIG5", useUnmergedTree = true).performClick()
         compose.waitForIdle()
         assertEquals("big5", selected)

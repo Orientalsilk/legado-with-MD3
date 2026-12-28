@@ -23,8 +23,8 @@ class SelectionBottomBarMenuContractTest {
         assertFalse("多选栏仍手画 RoundDropdownMenu", source.contains("RoundDropdownMenu("))
         assertFalse("仍自持 showMenu 展开状态", source.contains("showMenu"))
         assertEquals(
-            "Miuix（自定义 trigger）/ COUI（自定义 trigger）/ 其它引擎（默认 trigger）都要走原生菜单",
-            3,
+            "统一 Material 3 多选栏走原生菜单",
+            1,
             Regex("(?<!fun )SelectionMoreMenu\\(").findAll(source).count(),
         )
         assertTrue(
@@ -76,23 +76,8 @@ class SelectionBottomBarMenuContractTest {
     @Test
     fun miuixBarUsesCatalogCapsuleAndM3KeepsMediumSeries() {
         val source = sourceOf(BAR)
-        assertTrue(
-            "Miuix 栏要按组件库 catalog 的形态：primary 实色胶囊 + onPrimary 图标",
-            source.contains("color = MiuixTheme.colorScheme.primary,") &&
-                source.contains("cornerRadius = MiuixSelectionBarCornerRadius,") &&
-                source.contains("val iconTint = MiuixTheme.colorScheme.onPrimary"),
-        )
-        assertTrue(
-            "Miuix 动作项必须是原生 IconButton（40dp、无底色）",
-            source.contains("private fun MiuixSelectionAction(") &&
-                source.contains("MiuixIconButton(onClick = onClick) {"),
-        )
-        assertFalse(
-            "Miuix 主操作不再用 secondaryContainer 强调（catalog 里全栏同色）",
-            source.contains("backgroundColor = MiuixTheme.colorScheme.secondaryContainer"),
-        )
         assertEquals(
-            "M3 分支 3 处动作 + 菜单默认 trigger 1 处；Miuix 已改用原生 IconButton",
+            "M3 分支 3 处动作 + 菜单默认 trigger 1 处",
             4,
             Regex("MediumPlainButton\\(").findAll(source).count(),
         )

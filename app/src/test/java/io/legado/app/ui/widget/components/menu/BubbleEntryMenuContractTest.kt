@@ -83,8 +83,8 @@ class BubbleEntryMenuContractTest {
             entry.contains("color = if (action.destructive) LegadoTheme.colorScheme.error"),
         )
         assertTrue(
-            "COUI 分支未落 destructive 图标色",
-            entry.contains("iconTint = if (action.destructive) destructiveTint else null"),
+            "Material 子项未落 destructive 文字色",
+            entry.contains("color = if (child.destructive) LegadoTheme.colorScheme.error"),
         )
     }
 

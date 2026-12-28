@@ -22,7 +22,7 @@ class MenuTriggerShapeContractTest {
             source.contains("triggerShape: Shape = CircleShape"),
         )
         val clips = Regex("clipTriggerShape\\(triggerShape\\)").findAll(source).count()
-        assertTrue("四个引擎分支都应裁剪（实际 $clips 处）", clips >= 4)
+        assertTrue("统一 Material 3 入口须按 triggerShape 裁剪（实际 $clips 处）", clips >= 1)
     }
 
     @Test
@@ -80,12 +80,7 @@ class MenuTriggerShapeContractTest {
         val card = sourceOf("io/legado/app/ui/widget/components/card/GlassCard.kt")
         assertTrue(
             "卡片层须有公开的形状解析入口",
-            card.contains("fun resolveBaseCardShape(cornerRadius: Dp = MiuixCardDefaults.CornerRadius): Shape"),
-        )
-        assertTrue(
-            "解析须同时覆盖主题圆角覆盖与 Mochi 连续曲率轮廓",
-            card.contains("overrideBaseCardCornerRadius") &&
-                card.contains("composeEngine == ComposeEngine.Mochi"),
+            card.contains("fun resolveBaseCardShape(cornerRadius: Dp = DefaultCardCornerRadius): Shape"),
         )
         assertTrue(
             "BaseCard 必须复用该解析结果",

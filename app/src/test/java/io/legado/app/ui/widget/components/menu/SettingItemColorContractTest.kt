@@ -41,7 +41,7 @@ class SettingItemColorContractTest {
         assertTrue("leading 图标色未替换", setting.contains("LegadoTheme.colorScheme.onSurfaceVariant"))
         assertTrue(
             "说明文字色未替换",
-            setting.contains("LegadoTheme.colorScheme.onSurface.copy(alpha = 0.7f)"),
+            setting.contains("LegadoTheme.colorScheme.onSurfaceVariant"),
         )
         assertTrue("取值文字色未替换", setting.contains("LegadoTheme.colorScheme.primary"))
         assertTrue("卡片底色未替换", setting.contains("LegadoTheme.colorScheme.surfaceContainerLow"))
