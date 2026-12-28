@@ -132,12 +132,10 @@ class MultiTtsSlaveProtocolTest {
 
         val merged = MultiTtsSlaveProtocol.mergeSameRoleCues(listOf(c1, c2, c3, c4), maxChars = 100)
         assertEquals(2, merged.size)
-        assertEquals("第一句。
-第二句。", merged[0].text)
+        assertEquals("第一句。\n第二句。", merged[0].text)
         assertEquals(0, merged[0].chapterStart)
         assertEquals(8, merged[0].chapterEnd)
-        assertEquals("第三句。
-第四句。", merged[1].text)
+        assertEquals("第三句。\n第四句。", merged[1].text)
         assertEquals(8, merged[1].chapterStart)
         assertEquals(16, merged[1].chapterEnd)
 
