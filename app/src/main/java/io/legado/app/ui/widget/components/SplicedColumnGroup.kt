@@ -22,14 +22,8 @@ import io.legado.app.ui.theme.AppShapes
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.title.AdaptiveTitle
 
-// 保留旧符号以兼容设置项组件；主题精简后设置分组始终走统一的 Material 样式。
-internal val LocalMochiSettingsGroup = staticCompositionLocalOf { false }
-internal val LocalCouiSettingsGroup = staticCompositionLocalOf<CouiSettingsGroupState?> { null }
-
 /** 标记当前设置项位于 [SplicedColumnGroup] 的统一容器内：子项自身不再重复画卡片。 */
 internal val LocalSplicedColumnGroup = staticCompositionLocalOf { false }
-
-internal class CouiSettingsGroupState
 
 val LocalSplicedColumnGroupState = compositionLocalOf {
     SplicedColumnGroupState(

@@ -27,8 +27,8 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Prepare pinned UI forks
-        uses: ./.github/actions/prepare-ui-forks
+      - name: Set up Android SDK
+        uses: ./.github/actions/setup-android-sdk
 
       - name: Clear 18PlusList.txt
         run: echo "" > "$GITHUB_WORKSPACE/app/src/main/assets/18PlusList.txt"

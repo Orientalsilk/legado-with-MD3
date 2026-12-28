@@ -29,8 +29,8 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Prepare pinned UI forks
-        uses: ./.github/actions/prepare-ui-forks
+      - name: Set up Android SDK
+        uses: ./.github/actions/setup-android-sdk
 
       - name: Remove Aliyun mirrors (unreliable in CI)
         run: sed -i '/maven.aliyun.com/d' settings.gradle

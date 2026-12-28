@@ -44,8 +44,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.legado.app.ui.theme.AppShapes
 import io.legado.app.ui.theme.LegadoTheme
-import io.legado.app.ui.widget.components.LocalMochiSettingsGroup
-import io.legado.app.ui.widget.components.LocalCouiSettingsGroup
 import io.legado.app.ui.widget.components.LocalSplicedColumnGroup
 import io.legado.app.ui.widget.components.card.SettingCard
 import io.legado.app.ui.widget.components.menu.AppChoiceDropdown
@@ -105,7 +103,7 @@ fun SettingItem(
     val menuSelect = onChoiceSelect
     val hasChoiceMenu = menuOptions != null && menuSelect != null
     val isExpandable = expandContent != null && onExpandChange != null
-    val grouped = LocalMochiSettingsGroup.current || LocalCouiSettingsGroup.current != null || LocalSplicedColumnGroup.current
+    val grouped = LocalSplicedColumnGroup.current
     // 受控弹层：本行负责开合与锚点位置，四引擎入口只渲染弹层，不包可点节点。
     // 撑满取值区是必需的：Miuix 的 popup 要按调用点 bounds 定位，0 尺寸容器量不到锚点，
     // 弹层不会出现。

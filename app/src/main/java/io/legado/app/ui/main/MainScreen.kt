@@ -262,7 +262,6 @@ fun MainScreen(
     }
     val labelVisibilityMode = mainUiState.labelVisibilityMode
     val isUnlabeled = labelVisibilityMode == "unlabeled"
-    val isCoui = false
     val useFloatingBottomBar =
         shouldUseHomePlaybackCapsule(
             onMainRoute = true, showBottomView = mainUiState.showBottomView,
@@ -689,7 +688,6 @@ fun MainScreen(
                                             } else customIconPath,
                                             selected = selected,
                                             tint = tint,
-                                            useCouiIcons = isCoui,
                                         )
                                         if (
                                             showLabel && (alwaysShowLabel || selected)
@@ -862,19 +860,18 @@ private fun NavigationIcon(
     customIconPath: String,
     modifier: Modifier = Modifier,
     tint: Color = Color.Unspecified,
-    useCouiIcons: Boolean = false,
 ) {
     if (customIconPath.isNotEmpty()) {
         AsyncImage(
             model = customIconPath,
             contentDescription = null,
-            modifier = modifier.size(if (useCouiIcons) 24.dp else 40.dp)
+            modifier = modifier.size(40.dp)
         )
     } else {
         AppIcon(
             AppIcons.mainDestination(destination, selected),
             contentDescription = null,
-            modifier = if (useCouiIcons) modifier.size(24.dp) else modifier,
+            modifier = modifier,
             tint = tint,
         )
     }

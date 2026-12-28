@@ -8,8 +8,6 @@ import com.materialkolor.PaletteStyle
  */
 object ThemeResolver {
 
-    internal const val COMPOSE_ENGINE_COUI = "coui"
-
     fun resolveThemeMode(value: String): AppThemeMode = AppThemeMode.Default
 
     fun resolvePaletteStyle(value: String?): PaletteStyle = PaletteStyle.TonalSpot
@@ -19,11 +17,6 @@ object ThemeResolver {
     fun resolveComposeEngine(value: String): ComposeEngine = ComposeEngine.Material
 
     internal fun useFloatingBottomBar(engine: ComposeEngine, preference: Boolean): Boolean = preference
-
-    /** 模糊/玻璃效果已从应用主题中移除。 */
-    fun isBlurSupported(): Boolean = false
-
-    fun isCouiSupported(): Boolean = false
 
     fun resolveColorSpecVersion(colorSpec: ThemeColorSpec): com.materialkolor.dynamiccolor.ColorSpec.SpecVersion =
         com.materialkolor.dynamiccolor.ColorSpec.SpecVersion.SPEC_2021
