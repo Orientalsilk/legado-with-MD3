@@ -128,16 +128,16 @@ class MultiTtsSlaveProtocolTest {
         val c1 = cue(SpeechRoleType.Narrator, null, emotion = "calm").copy(text = "第一句。", chapterStart = 0, chapterEnd = 4)
         val c2 = cue(SpeechRoleType.Narrator, null, emotion = "CALM").copy(text = "第二句。", chapterStart = 4, chapterEnd = 8)
         val c3 = cue(SpeechRoleType.Character, "c-lin", "林黛玉", emotion = "sad").copy(text = "第三句。", chapterStart = 8, chapterEnd = 12)
-        val c4 = cue(SpeechRoleType.Character, "c-lin", "林黛玉", emotion = "sad").copy(text = "第四句。", chapterStart = 12, chapterEnd = 16)
+        val c4 = cue(SpeechRoleType.Character, "c-lin", "林黛玉", emotion = "sad").copy(text = "第四句。", chapterStart = 13, chapterEnd = 17)
 
         val merged = MultiTtsSlaveProtocol.mergeSameRoleCues(listOf(c1, c2, c3, c4), maxChars = 100)
         assertEquals(2, merged.size)
-        assertEquals("第一句。\n第二句。", merged[0].text)
+        assertEquals("第一句。第二句。", merged[0].text)
         assertEquals(0, merged[0].chapterStart)
         assertEquals(8, merged[0].chapterEnd)
         assertEquals("第三句。\n第四句。", merged[1].text)
         assertEquals(8, merged[1].chapterStart)
-        assertEquals(16, merged[1].chapterEnd)
+        assertEquals(17, merged[1].chapterEnd)
 
         val capped = MultiTtsSlaveProtocol.mergeSameRoleCues(listOf(c1, c2), maxChars = 7)
         assertEquals(2, capped.size)
@@ -145,17 +145,20 @@ class MultiTtsSlaveProtocolTest {
 
     @Test
     fun `canMergeCues stops at chapter title sound effect and emotion boundaries`() {
-        val base = cue(SpeechRoleType.Narrator, null, emotion = "calm").copy(text = "甲")
-        val title = base.copy(isChapterTitle = true)
-        val withFx = base.copy(soundEffect = "door.mp3")
-        val otherEmotion = base.copy(emotion = "angry")
-        val otherEffect = base.copy(voiceEffect = "echo")
+        val base = cue(SpeechRoleType.Narrator, null, emotion = "calm").copy(text = "甲", chapterStart = 0, chapterEnd = 1)
+        val next = base.copy(chapterStart = 1, chapterEnd = 2)
+        val title = base.copy(isChapterTitle = true, chapterStart = 0, chapterEnd = 0)
+        val withFx = next.copy(soundEffect = "door.mp3")
+        val otherEmotion = next.copy(emotion = "angry")
+        val otherEffect = next.copy(voiceEffect = "echo")
+        val gapTooWide = base.copy(chapterStart = 3, chapterEnd = 4)
 
-        assertFalse(MultiTtsSlaveProtocol.canMergeCues(title, base))
+        assertFalse(MultiTtsSlaveProtocol.canMergeCues(title, next))
         assertFalse(MultiTtsSlaveProtocol.canMergeCues(base, withFx))
         assertFalse(MultiTtsSlaveProtocol.canMergeCues(base, otherEmotion))
         assertFalse(MultiTtsSlaveProtocol.canMergeCues(base, otherEffect))
-        assertTrue(MultiTtsSlaveProtocol.canMergeCues(base, base))
+        assertFalse(MultiTtsSlaveProtocol.canMergeCues(base, gapTooWide))
+        assertTrue(MultiTtsSlaveProtocol.canMergeCues(base, next))
     }
 
     private fun cue(

@@ -6,7 +6,7 @@ import io.legado.app.domain.model.readaloud.ReadAloudPlaybackCue
 import io.legado.app.domain.model.readaloud.SpeechRoleType
 
 /**
- * Legado → MultiTTS 的从属合成协议。
+ * Legado  MultiTTS 的从属合成协议。
  *
  * 阅读器是总导演：分句、说话人、角色、情绪、节奏都在这里定；MultiTTS 只按本次
  * TextToSpeech 请求的 extras 发声。其它系统 TTS 引擎会忽略不认识的键，因此无需按
@@ -25,7 +25,7 @@ object MultiTtsSlaveProtocol {
 
     /**
      * 导演侧同角色合并发包的默认字数上限：
-     * 低于 MiMo 单次建议上限（~500 字），同时把碎句请求数压低约 5–10 倍，
+     * 低于 MiMo 单次建议上限（~500 字），同时把碎句请求数压低约 510 倍，
      * 显著降低 MiMo / Gemini 的 429 限流概率并保持自然上下文停顿。
      */
     const val MAX_MERGED_CHARS = 380
@@ -42,6 +42,8 @@ object MultiTtsSlaveProtocol {
         if (first.isChapterTitle || second.isChapterTitle) return false
         if (first.soundEffect.isNotBlank() || second.soundEffect.isNotBlank()) return false
         if (first.text.isBlank() || second.text.isBlank()) return false
+        val gap = second.chapterStart - first.chapterEnd
+        if (gap != 0 && gap != 1) return false
         if (first.voice?.id != second.voice?.id || first.voice?.revision != second.voice?.revision) return false
         if (first.fallbackVoices.map { it.id } != second.fallbackVoices.map { it.id }) return false
         if (roleTypeValue(first) != roleTypeValue(second)) return false
@@ -49,13 +51,12 @@ object MultiTtsSlaveProtocol {
         if (first.emotion.trim().lowercase() != second.emotion.trim().lowercase()) return false
         if (first.voiceEffect != second.voiceEffect) return false
         if (first.characterPerformance != second.characterPerformance) return false
-        // 加 1 预留合并时的句间分隔符。
-        return first.text.length + 1 + second.text.length <= maxChars
+        return first.text.length + gap + second.text.length <= maxChars
     }
 
     /**
      * 将相邻可合并的同角色/同情绪 cue 合并为更少、更完整的请求单元。
-     * 保留原集合顺序，且 [ReadAloudPlaybackCue.chapterStart] / [ReadAloudPlaybackCue.chapterEnd] 覆盖整段范围。
+     * 保留原集合顺序，并严格维持 [ReadAloudPlaybackCue] 的 `chapterEnd == chapterStart + text.length` 不变式。
      */
     fun mergeSameRoleCues(
         cues: List<ReadAloudPlaybackCue>,
@@ -66,9 +67,11 @@ object MultiTtsSlaveProtocol {
         for (cue in cues) {
             val prev = merged.lastOrNull()
             if (prev != null && canMergeCues(prev, cue, maxChars)) {
+                val gap = cue.chapterStart - prev.chapterEnd
+                val separator = if (gap == 1) "\n" else ""
                 merged[merged.lastIndex] = prev.copy(
-                    text = "${prev.text}\n${cue.text}",
-                    chapterEnd = maxOf(prev.chapterEnd, cue.chapterEnd),
+                    text = prev.text + separator + cue.text,
+                    chapterEnd = cue.chapterEnd,
                 )
             } else {
                 merged.add(cue)
