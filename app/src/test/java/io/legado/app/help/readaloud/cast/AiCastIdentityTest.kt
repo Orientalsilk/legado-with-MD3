@@ -113,6 +113,7 @@ class AiCastIdentityTest {
             profile("c2", "李强", aliases = listOf("队长")),
         )
         assertNull(canonicalCastName("队长", characters, profiles))
+        org.junit.Assert.assertTrue(isAmbiguousAlias("队长", profiles))
     }
 
     @Test

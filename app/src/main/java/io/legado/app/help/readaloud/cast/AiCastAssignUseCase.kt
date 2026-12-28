@@ -332,6 +332,7 @@ class AiCastAssignUseCase(
             var remaining = activeWindow.pending
             val resolvedSpeakers = ArrayList<AiCastPayload.Speaker>()
             var attempt = 0
+            val allowsUnassigned = systemPrompt.contains("允许漏分")
             while (remaining.isNotEmpty() && attempt <= MAX_MISSING_RETRIES && !aiUnavailable) {
                 val retryPayload = payload.copy(
                     pending = remaining,
@@ -374,6 +375,7 @@ class AiCastAssignUseCase(
                     resolvedSpeakers += newlyAssigned
                     remaining = missingCastOrdinals(activeWindow.pending, resolvedSpeakers.map { it.i })
                     attempt++
+                    if (allowsUnassigned) break
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -390,8 +392,11 @@ class AiCastAssignUseCase(
                 }
             }
 
-            // AI 未完成的锚点交给离线规则补充；已写入的 AI 结果不会再次进入 pending。
-            assignOffline(remaining)
+            // 仅在 AI 失败/不可用，或当前预设明确要求逐条必答时才回退离线规则；
+            // 证据优先模式下 AI 主动留空的锚点保持未分配，走默认旁白音。
+            if (aiUnavailable || !allowsUnassigned) {
+                assignOffline(remaining)
+            }
             // 只把 AI 已确认的结果传给下一窗口，避免离线猜测反过来污染 AI 的判断。
             previousSpeakers = (previousSpeakers + resolvedSpeakers).takeLast(PREVIOUS_SPEAKERS)
         }
@@ -494,6 +499,10 @@ class AiCastAssignUseCase(
             val name = raw.take(24)
             // 池只给全新角色挑；已有角色一律原样复用，否则同一个人会被换出一堆音色
             val pool = resolvePool(answer.pool, pools, known)
+            if (answer.characterId.isBlank() && isAmbiguousAlias(name, profiles)) {
+                // 多个启用档案共用同一别名且 AI 未给出稳定 characterId：留空走默认音，绝不新建同名/别名角色。
+                continue
+            }
             var character = matchOrCreate(bookUrl, name, pool, known, profiles, answer.characterId)
             if (character.poolLabel.isBlank() && pool.isNotBlank()) {
                 // 档案里池为空时补上；非空一律不改，改了就等于换声音
@@ -886,6 +895,17 @@ internal fun resolveActiveById(
     val profile = profiles.firstOrNull { it.id == id }
     if (profile != null && profile.status != BookCharacterProfile.STATUS_ACTIVE) return null
     return characters.firstOrNull { it.id == id }
+}
+
+internal fun isAmbiguousAlias(
+    name: String,
+    profiles: List<BookCharacterProfile>,
+): Boolean {
+    val activeMatches = profiles.filter { profile ->
+        profile.status == BookCharacterProfile.STATUS_ACTIVE &&
+            (profile.name == name || profile.aliasNames().contains(name))
+    }
+    return activeMatches.size > 1 && activeMatches.count { it.name == name } != 1
 }
 
 internal fun canonicalCastName(
