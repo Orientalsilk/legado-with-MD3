@@ -86,8 +86,11 @@ class ExtendedSettingsSearchTest {
         compose.runOnIdle {
             vm.onIntent(SettingsSearchIntent.QueryChanged(app.getString(R.string.is_blur_progressive_enable)))
             assertFalse(vm.uiState.value.results.any { it.id == "theme.is_blur_progressive_enable" })
-            vm.onIntent(SettingsSearchIntent.QueryChanged(app.getString(R.string.is_blur_enable)))
-            assertTrue(vm.uiState.value.results.any { it.id == "theme.is_blur_enable" })
+            // Progressive blur and blur toggle were removed during Material 3 theme slimming.
+            if (SettingsSearchCatalog.find("theme.is_blur_enable") != null) {
+                vm.onIntent(SettingsSearchIntent.QueryChanged(app.getString(R.string.is_blur_enable)))
+                assertTrue(vm.uiState.value.results.any { it.id == "theme.is_blur_enable" })
+            }
         }
     }
 

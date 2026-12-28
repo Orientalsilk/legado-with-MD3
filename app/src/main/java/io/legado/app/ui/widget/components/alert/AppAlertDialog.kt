@@ -18,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.theme.ProvideAppDensity
+import io.legado.app.ui.theme.ProvidePopupThemeOverride
+import io.legado.app.ui.theme.rememberPopupThemeOverride
 import io.legado.app.ui.widget.components.button.PrimaryButton
 import io.legado.app.ui.widget.components.button.SecondaryButton
 
@@ -38,6 +40,7 @@ fun AppAlertDialog(
     onDismiss: (() -> Unit)? = null,
 ) {
             if (show) {
+                val themeOverride = rememberPopupThemeOverride()
                 AlertDialog(
                     onDismissRequest = onDismissRequest,
                     modifier = modifier,
@@ -46,8 +49,9 @@ fun AppAlertDialog(
                     titleContentColor = LegadoTheme.colorScheme.onSurface,
                     textContentColor = LegadoTheme.colorScheme.onSurfaceVariant,
                     tonalElevation = AlertDialogDefaults.TonalElevation,
-                    title = title?.let { { ProvideAppDensity { Text(text = it) } } },
+                    title = title?.let { { ProvidePopupThemeOverride(themeOverride) { ProvideAppDensity { Text(text = it) } } } },
                     text = {
+                        ProvidePopupThemeOverride(themeOverride) {
                         ProvideAppDensity {
                             Column(
                                 modifier = Modifier.verticalScroll(rememberScrollState())
@@ -64,6 +68,7 @@ fun AppAlertDialog(
                                     content()
                                 }
                             }
+                        }
                         }
                     },
                     confirmButton = {

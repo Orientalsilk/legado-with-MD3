@@ -36,6 +36,10 @@ internal class GuardedTtsAudioInputStream private constructor(
             val read = pushback.read(header, count, header.size - count)
             if (read < 0) break
             count += read
+            if (count >= 3 && (header[0] != 'I'.code.toByte() ||
+                    header[1] != 'D'.code.toByte() ||
+                    header[2] != '3'.code.toByte())
+            ) break
         }
         if (count > 0) pushback.unread(header, 0, count)
         if (count != ID3_HEADER_SIZE ||

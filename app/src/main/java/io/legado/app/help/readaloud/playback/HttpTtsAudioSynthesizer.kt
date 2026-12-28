@@ -138,9 +138,9 @@ class HttpTtsAudioSynthesizer(private val repository: HttpTtsRepository) {
                 }
                 override fun available(): Int =
                     if (closed.get()) 0 else try { input.available() } catch (_: java.io.IOException) { 0 }
-                override fun read(): Int = consume { input.read() }
+                override fun read(): Int = if (closed.get()) -1 else consume { input.read() }
                 override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
-                    consume { input.read(buffer, offset, length) }
+                    if (closed.get()) -1 else consume { input.read(buffer, offset, length) }
 
                 private inline fun consume(read: () -> Int): Int = try {
                     read().also { if (it < 0 && !headerValidating.get()) close() }

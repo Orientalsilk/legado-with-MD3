@@ -1,15 +1,21 @@
 package io.legado.app.help.book
 
+import android.app.Application
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.HighlightTagRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, sdk = [35])
 class BookExtensionsTest {
 
     @Test

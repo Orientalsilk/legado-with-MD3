@@ -23,7 +23,8 @@ class InputStreamDataSourceTest {
                 override fun close() { closed = true }
             }
         }
-        assertTrue(runCatching { source.open(spec) }.isFailure)
+        val skipSpec = DataSpec.Builder().setUri(Uri.parse("http://localhost/audio")).setPosition(1).build()
+        assertTrue(runCatching { source.open(skipSpec) }.isFailure)
         source.close()
         assertTrue(closed)
     }

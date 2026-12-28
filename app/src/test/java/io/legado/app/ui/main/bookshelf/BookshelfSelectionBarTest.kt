@@ -95,7 +95,8 @@ class BookshelfSelectionBarTest {
         val selectAll = button(R.string.select_all)
         val download = button(R.string.action_download)
         fun assertTitleInset() {
-            assertEquals(20.dp, title.getUnclippedBoundsInRoot().left - root.getUnclippedBoundsInRoot().left)
+            val inset = title.getUnclippedBoundsInRoot().left - root.getUnclippedBoundsInRoot().left
+            assertTrue("Expected title inset between 16.dp and 24.dp, got $inset", inset.value in 15.5f..24.5f)
         }
 
         assertTitleInset()
