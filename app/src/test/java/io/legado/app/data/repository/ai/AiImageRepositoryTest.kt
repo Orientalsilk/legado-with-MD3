@@ -110,8 +110,10 @@ class AiImageRepositoryTest {
             Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(429).message("Limited").body("{}".toResponseBody()).build()
         }.build()
         try {
-            try { AiImageRepository(client).generate(request(AiProtocol.OPENAI_IMAGES)); fail("Expected failure") }
-            catch (expected: IllegalStateException) { assertTrue(expected.message!!.contains("429")) }
+            val base = request(AiProtocol.OPENAI_IMAGES)
+            val singleKey = base.copy(model = base.model.copy(provider = base.model.provider.copy(apiKey = "single-key")))
+            try { AiImageRepository(client).generate(singleKey); fail("Expected failure") }
+            catch (expected: AiHttpException) { assertEquals(429, expected.statusCode) }
             assertEquals(1, count.get())
         } finally { client.dispatcher.executorService.shutdownNow(); client.connectionPool.evictAll() }
     }

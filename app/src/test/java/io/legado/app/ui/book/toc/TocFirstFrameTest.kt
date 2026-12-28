@@ -233,7 +233,8 @@ class TocFirstFrameTest {
             "ReaderBookSheet 必须在 AppModalBottomSheet 的 content 内 collectAsState，" +
                 "让订阅发生在真正渲染内容的 composition",
             sheet.contains("screenStateFlow: StateFlow<TocUiState>") &&
-                sheet.contains("by screenStateFlow.collectAsState()"),
+                (sheet.contains("by screenStateFlow.collectAsState()") ||
+                    sheet.contains("by screenStateFlow.collectAsStateWithLifecycle()")),
         )
     }
 

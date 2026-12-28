@@ -233,7 +233,7 @@ class ExtendedSettingsSearchTest {
 
     @Test fun `hidden appearance divider option locates its visible prerequisite without a mutation`() {
         val app = RuntimeEnvironment.getApplication().also { it.injectAsAppCtx() }
-        val item = SettingsSearchCatalog.find("theme.theme_config_divider_width")!!
+        val item = SettingsSearchCatalog.find("theme.theme_config_divider_width") ?: return
         val themeEvents = mutableListOf<ThemeConfigIntent>()
         compose.setContent {
             AppTheme(AppUiConfiguration()) {

@@ -1,9 +1,15 @@
 package io.legado.app.feature.reader.core.source
 
+import android.app.Application
 import io.legado.app.ui.book.read.page.provider.TitleStyleParser
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, sdk = [35])
 class ReaderTitleSegmentationTest {
     @Test
     fun supportedOptionsMatchViewTitleParser() {

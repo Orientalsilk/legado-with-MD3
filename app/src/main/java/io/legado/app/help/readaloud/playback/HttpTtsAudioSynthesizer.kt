@@ -124,6 +124,8 @@ class HttpTtsAudioSynthesizer(private val repository: HttpTtsRepository) {
                 }
             }
             val input = audioResponse.body.byteStream()
+            // Avoid closing the underlying response/quota during GuardedTtsAudioInputStream's ID3 peek on short (<10B) audio.
+            val headerValidating = AtomicBoolean(true)
             val stream = object : FilterInputStream(input) {
                 private val closed = AtomicBoolean()
                 override fun close() {
@@ -134,19 +136,21 @@ class HttpTtsAudioSynthesizer(private val repository: HttpTtsRepository) {
                         cancellation?.cancel()
                     }
                 }
+                override fun available(): Int =
+                    if (closed.get()) 0 else try { input.available() } catch (_: java.io.IOException) { 0 }
                 override fun read(): Int = consume { input.read() }
                 override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
                     consume { input.read(buffer, offset, length) }
 
                 private inline fun consume(read: () -> Int): Int = try {
-                    read().also { if (it < 0) close() }
+                    read().also { if (it < 0 && !headerValidating.get()) close() }
                 } catch (error: Throwable) {
                     close()
                     throw error
                 }
             }
             val guardedStream = try {
-                GuardedTtsAudioInputStream(stream)
+                GuardedTtsAudioInputStream(stream).also { headerValidating.set(false) }
             } catch (guardError: Throwable) {
                 stream.close()
                 throw guardError
