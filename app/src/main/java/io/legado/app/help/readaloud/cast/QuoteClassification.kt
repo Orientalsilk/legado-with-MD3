@@ -1,5 +1,7 @@
 package io.legado.app.help.readaloud.cast
 
+import io.legado.app.feature.reader.core.cast.CastMarkers
+
 /**
  * 双引号的轻量本地分类（零联网、不改锚点序号）：
  * 1. 内心活动双引号（如 `他心想：“…”` / `暗道：“…”`）：保留给对应角色，并标记为心声以自动套「心声混响」。
