@@ -405,8 +405,12 @@ object CastAssignmentStore {
         val tracker = CastMarkers.CastQuoteTracker()
         val ordinals = HashSet<Int>()
         paragraphs.forEach { paragraph ->
-            paragraph.forEach { ch ->
-                if (tracker.feed(ch) && ch in CastMarkers.SingleQuoteOpens) {
+            for ((pos, ch) in paragraph.withIndex()) {
+                if (tracker.feed(ch) && (
+                        ch in CastMarkers.SingleQuoteOpens ||
+                            QuoteClassification.isThoughtDoubleQuote(paragraph, pos)
+                        )
+                ) {
                     ordinals += tracker.lastCastOrdinal
                 }
             }

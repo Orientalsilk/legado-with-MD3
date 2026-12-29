@@ -201,8 +201,17 @@ class AiCastAssignUseCase(
             val hits = ArrayList<Pair<Int, Int>>()
             for ((pos, ch) in paragraph.withIndex()) {
                 if (tracker.feed(ch)) {
-                    hits += tracker.lastCastOrdinal to pos
-                    if (ch in CastMarkers.SingleQuoteOpens) thoughtOrdinals += tracker.lastCastOrdinal
+                    val ordinal = tracker.lastCastOrdinal
+                    val isSingle = ch in CastMarkers.SingleQuoteOpens
+                    if (isSingle || QuoteClassification.isThoughtDoubleQuote(paragraph, pos)) {
+                        thoughtOrdinals += ordinal
+                    }
+                    // 表强调的非对白双引号直接留给旁白，不进入 pending / 不消耗 AI；
+                    // tracker.feed 已执行，章节锚点序号与渲染侧保持严格一致。
+                    if (!isSingle && QuoteClassification.isEmphasisDoubleQuote(paragraph, pos, ch)) {
+                        continue
+                    }
+                    hits += ordinal to pos
                 }
             }
             anchors += hits
