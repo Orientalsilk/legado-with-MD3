@@ -30,24 +30,39 @@ object AiCastDialogStats {
                     .textList,
                 adaptSpecialStyle = AppConfig.adaptSpecialStyle,
             )
-            val tracker = CastMarkers.CastQuoteTracker()
-            var anchors = 0
-            for (paragraph in paragraphs) {
-                for (ch in paragraph) {
-                    if (tracker.feed(ch)) anchors++
-                }
-            }
+            val eligibleOrdinals = assignableCastOrdinals(paragraphs)
             val assigned = countValidChapterAssignments(
                 appDb.chapterRoleAssignmentDao.getForChapter(bookUrl, chapterIndex),
-                anchors,
+                eligibleOrdinals,
             )
-            assigned to anchors
+            assigned to eligibleOrdinals.size
         }
 }
 
 
 /**
- * 只统计当前正文中仍存在的对话锚点。
+ * 可分配的对话锚点序号集合（= 与 AI 分配同一口径：锚点计数走 [CastMarkers.CastQuoteTracker]，
+ * 跳过表强调的非对白双引号 [QuoteClassification.isEmphasisAnchor]）。
+ *
+ * 不能拿「锚点总数」当范围 `0 until n`：表强调的锚点照样消耗序号却永远不会被分配，
+ * 序号出现空洞后，后面的已分配行会被范围裁掉（界面永远显示「没分完」）。
+ */
+internal fun assignableCastOrdinals(paragraphs: List<String>): Set<Int> {
+    val tracker = CastMarkers.CastQuoteTracker()
+    val ordinals = HashSet<Int>()
+    for (paragraph in paragraphs) {
+        for ((pos, ch) in paragraph.withIndex()) {
+            if (!tracker.feed(ch)) continue
+            if (QuoteClassification.isEmphasisAnchor(paragraph, pos, ch)) continue
+            ordinals += tracker.lastCastOrdinal
+        }
+    }
+    return ordinals
+}
+
+
+/**
+ * 只统计当前正文里仍存在、且确实可分配的对话锚点。
  *
  * 章节正文被更新或重新解析后，旧分配行可能保留更大的 quoteOrdinal；
  * 这些行不对应当前正文，不能虚增已分配数或让 UI 误报「全部完成」。
@@ -55,9 +70,9 @@ object AiCastDialogStats {
  */
 internal fun countValidChapterAssignments(
     assignments: List<ChapterRoleAssignment>,
-    dialogueCount: Int,
+    eligibleOrdinals: Set<Int>,
 ): Int = assignments.count { row ->
-    row.quoteOrdinal in 0 until dialogueCount &&
+    row.quoteOrdinal in eligibleOrdinals &&
         row.characterId.isNotBlank() &&
         row.characterName.isNotBlank()
 }

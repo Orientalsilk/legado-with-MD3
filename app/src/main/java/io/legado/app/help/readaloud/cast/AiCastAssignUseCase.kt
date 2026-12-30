@@ -208,7 +208,7 @@ class AiCastAssignUseCase(
                     }
                     // 表强调的非对白双引号直接留给旁白，不进入 pending / 不消耗 AI；
                     // tracker.feed 已执行，章节锚点序号与渲染侧保持严格一致。
-                    if (!isSingle && QuoteClassification.isEmphasisDoubleQuote(paragraph, pos, ch)) {
+                    if (QuoteClassification.isEmphasisAnchor(paragraph, pos, ch)) {
                         continue
                     }
                     hits += ordinal to pos
@@ -508,11 +508,11 @@ class AiCastAssignUseCase(
             val name = raw.take(24)
             // 池只给全新角色挑；已有角色一律原样复用，否则同一个人会被换出一堆音色
             val pool = resolvePool(answer.pool, pools, known)
-            if (answer.characterId.isBlank() && isAmbiguousAlias(name, profiles)) {
-                // 多个启用档案共用同一别名且 AI 未给出稳定 characterId：留空走默认音，绝不新建同名/别名角色。
-                continue
-            }
+            // 歧义别名（多个启用档案共用「队长」）的拦截放在 matchOrCreate 里、resolveActiveById 之后：
+            // 只看 characterId 是否为空会漏掉「带了 id 但那个 id 已停用/不存在」——那样照样会新建一个
+            // 顶着共用别名的重复角色行。
             var character = matchOrCreate(bookUrl, name, pool, known, profiles, answer.characterId)
+                ?: continue
             if (character.poolLabel.isBlank() && pool.isNotBlank()) {
                 // 档案里池为空时补上；非空一律不改，改了就等于换声音
                 character = character.copy(poolLabel = pool, updatedAt = System.currentTimeMillis())
@@ -561,8 +561,11 @@ class AiCastAssignUseCase(
         characters: List<CastCharacter>,
         profiles: MutableList<BookCharacterProfile>,
         preferredId: String = "",
-    ): CastCharacter {
+    ): CastCharacter? {
         resolveActiveById(preferredId, characters, profiles)?.let { return it }
+        // 多个启用档案共用同一别名（如两个「队长」），且 AI 给的 characterId 为空或指向已停用/不存在的档案：
+        // 留空走默认音，绝不新建一个顶着共用别名的重复角色行。
+        if (isAmbiguousAlias(name, profiles)) return null
         val canonicalName = canonicalCastName(name, characters, profiles)
         if (canonicalName != null) {
             // The official profile ID is authoritative. Prefer its exact cast row before

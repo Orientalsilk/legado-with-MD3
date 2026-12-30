@@ -100,7 +100,8 @@ class ReadAloudPlaybackQueue private constructor(
     ): ReadAloudPlaybackQueue {
         if (cues.size <= 1) return this
         val next = transform(cues)
-        if (next === cues || next.size == cues.size) return this
+        // 只有「原样返回」才短路：原先用 size 相等判断，任何等长改写（替换文本/语音）都被静默吞掉
+        if (next === cues || next == cues) return this
         require(next.zipWithNext().none { (left, right) -> left.chapterEnd > right.chapterStart }) {
             "Playback cues must not overlap"
         }

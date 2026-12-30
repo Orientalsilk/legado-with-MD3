@@ -368,26 +368,45 @@ class SystemTtsFileSynthesizer(
         val instance = withTimeoutOrNull(ENGINE_INIT_TIMEOUT_MS) {
             withContext(Dispatchers.Main.immediate) {
                 suspendCancellableCoroutine { continuation ->
-                    lateinit var creating: TextToSpeech
-                    val listener = TextToSpeech.OnInitListener { status ->
-                        if (!continuation.isActive) return@OnInitListener
+                    // 不能直接在 listener 里读构造结果：TextToSpeech 构造时若绑定引擎同步失败
+                    // （引擎被禁用/没装，bindTtsService 失败）会**同步**回调 onInit(ERROR)，
+                    // 那时 `creating` 还没赋值，lateinit 读它会抛 UninitializedPropertyAccessException
+                    // 从构造函数里穿出来。这里先把同步回调的状态记下，构造返回后统一收尾。
+                    val holder = arrayOfNulls<TextToSpeech>(1)
+                    var pendingStatus: Int? = null
+                    fun settle(status: Int, created: TextToSpeech) {
+                        if (!continuation.isActive) {
+                            if (status != TextToSpeech.SUCCESS) runCatching { created.shutdown() }
+                            return
+                        }
                         if (status == TextToSpeech.SUCCESS) {
-                            tts = creating
+                            tts = created
                             activeEngine = engine
                             voiceCatalog = null
                             voiceIsDefault = true
-                            continuation.resume(creating)
+                            continuation.resume(created)
                         } else {
-                            creating.shutdown()
+                            runCatching { created.shutdown() }
                             continuation.resume(null)
                         }
                     }
-                    creating = if (engine.isBlank()) {
+                    val listener = TextToSpeech.OnInitListener { status ->
+                        val created = holder[0]
+                        if (created == null) {
+                            // 构造期间的同步回调：交给构造返回后的收尾统一处理
+                            pendingStatus = status
+                        } else {
+                            settle(status, created)
+                        }
+                    }
+                    val created = if (engine.isBlank()) {
                         TextToSpeech(appContext, listener)
                     } else {
                         TextToSpeech(appContext, listener, engine)
                     }
-                    continuation.invokeOnCancellation { creating.shutdown() }
+                    holder[0] = created
+                    pendingStatus?.let { settle(it, created) }
+                    continuation.invokeOnCancellation { runCatching { created.shutdown() } }
                 }
             }
         }

@@ -393,6 +393,10 @@ object CastSpeechOverlay {
         effectsOfQuote: Map<Int, String> = emptyMap(),
     ): List<Span> {
         val markers = paragraphs.map { CastMarkers.findMarkers(it.text) }
+        // 段内「标记起点 → 下标」查表：原先每个开引号都对整段标记线性扫一遍，整章引号多时是 O(引号数×标记数)
+        val markerIndexByStart: List<Map<Int, Int>> = markers.map { own ->
+            if (own.isEmpty()) emptyMap() else own.withIndex().associate { (index, marker) -> marker.start to index }
+        }
         val claimed = markers.map { BooleanArray(it.size) }
         val spans = ArrayList<Span>()
         // 与注入/胶囊同一套锚点计数：段级变声器存在分配表里，靠引号序号才认领得到
@@ -403,7 +407,7 @@ object CastSpeechOverlay {
             val text = paragraph.text
             if (text.isEmpty()) return@forEachIndexed
             val base = paragraph.chapterPosition
-            val own = markers[paragraphIndex]
+            val ownIndexByStart = markerIndexByStart[paragraphIndex]
             for ((offset, ch) in text.withIndex()) {
                 val isAnchor = tracker.feed(ch)
                 // 收口判据与 CastMarkers.CastQuoteTracker.feed 同规则：栈顶等这个闭号就收，
@@ -449,9 +453,7 @@ object CastSpeechOverlay {
                             Open(
                                 close = close,
                                 at = base + offset,
-                                marker = own.indexOfFirst { m -> m.start == offset + 1 }
-                                    .takeIf { it >= 0 }
-                                    ?.let { paragraphIndex to it },
+                                marker = ownIndexByStart[offset + 1]?.let { paragraphIndex to it },
                                 ordinal = if (isAnchor) tracker.lastCastOrdinal else -1,
                             ),
                         )

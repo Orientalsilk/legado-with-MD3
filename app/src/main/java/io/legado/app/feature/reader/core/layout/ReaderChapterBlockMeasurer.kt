@@ -11,6 +11,7 @@ import io.legado.app.feature.reader.core.style.ReaderCharacterStyle
 import io.legado.app.feature.reader.core.style.ReaderCharacterStyleResolver
 import io.legado.app.feature.reader.core.style.ReaderCompiledStyleRanges
 import io.legado.app.feature.reader.core.style.ReaderStyleRange
+import io.legado.app.help.readaloud.cast.QuoteClassification
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlin.coroutines.cancellation.CancellationException
@@ -306,6 +307,18 @@ class ReaderChapterBlockMeasurer(
             var droppedActionImage = false
             var nextRubyGroupId = 0
             val inline = mutableListOf<ReaderMeasuredInlineItem>()
+            val activeCastTracker = if (!isTitle && castFeed) castTracker else null
+            // 与 AI 分配/统计同一口径的抹平正文（把已注入的标记剔掉，喂给跟踪器的就是这个字符流）：
+            // 表强调的非对白双引号（`所谓“天才”二字`）不是可分配锚点，不能给它合成「未分配」占位胶囊。
+            val castPlainText: String = if (activeCastTracker != null) buildString {
+                items.forEach { item ->
+                    if (item is ReaderChapterInlineSource.Text) {
+                        splitCastPieces(item.value).forEach { (text, _) -> append(text) }
+                    }
+                }
+            } else ""
+            /** 本段已经喂给 [CastMarkers.CastQuoteTracker] 的字符数 = 当前字符在 [castPlainText] 里的下标。 */
+            var castFedInParagraph = 0
             fun flushInline(skipBlank: Boolean = false) {
                 if (inline.isEmpty()) return
                 // Processed paragraphs include indentation even when they contain only an image.
@@ -354,9 +367,8 @@ class ReaderChapterBlockMeasurer(
                         val rubyText = item.style.ruby?.takeIf { it.isNotEmpty() }
                         val inlineStart = inline.size
                         // 多角色分配：按标记切段；无标记时单段，行为与原版一致
-                        val castActive = castTracker != null && !isTitle && castFeed
                         val castPieces: List<Pair<String, CastMarkers.Match?>> =
-                            if (castActive) splitCastPieces(item.value) else listOf(item.value to null)
+                            if (activeCastTracker != null) splitCastPieces(item.value) else listOf(item.value to null)
                         var offset = 0
                         for ((pieceText, pieceMarker) in castPieces) {
                         val pieceEnd = offset + pieceText.length
@@ -425,9 +437,18 @@ class ReaderChapterBlockMeasurer(
                                 baselineShiftPx = baselineShift,
                             )
                             offset += cluster.length
-                            if (castActive) {
+                            if (activeCastTracker != null) {
                                 var anchorHere = false
-                                for (ch in cluster) if (castTracker.feed(ch)) anchorHere = true
+                                for (ch in cluster) {
+                                    val fed = activeCastTracker.feed(ch)
+                                    if (fed && !QuoteClassification.isEmphasisAnchor(
+                                            castPlainText, castFedInParagraph, ch,
+                                        )
+                                    ) {
+                                        anchorHere = true
+                                    }
+                                    castFedInParagraph++
+                                }
                                 // 锚点恰在段尾且后面是标记 → 交给标记的已分配胶囊
                                 if (anchorHere && !(offset == pieceEnd && pieceMarker != null)) {
                                     inline += ReaderMeasuredInlineItem.RoleCast(
@@ -437,7 +458,7 @@ class ReaderChapterBlockMeasurer(
                                         raw = "",
                                         name = "",
                                         voicePoolLabel = "",
-                                        quoteOrdinal = castTracker.lastCastOrdinal,
+                                        quoteOrdinal = activeCastTracker.lastCastOrdinal,
                                     )
                                 }
                             }

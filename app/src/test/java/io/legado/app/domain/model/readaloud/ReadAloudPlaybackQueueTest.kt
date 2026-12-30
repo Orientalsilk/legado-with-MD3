@@ -122,6 +122,19 @@ class ReadAloudPlaybackQueueTest {
         assertEquals(ReadAloudPlaybackCursor(1, 3), merged.cursorAt(3))
     }
 
+    /** 等长改写不能被当成「没变」吞掉：并句只是特例，按未变就直接返回原始队列会静默丢改动。 */
+    @Test
+    fun `withTransformedCues applies a same size rewrite`() {
+        val rewritten = queue.withTransformedCues { cues ->
+            cues.map { it.copy(characterName = "改写后") }
+        }
+
+        assertEquals("改写后", rewritten.cues.first().characterName)
+        // 内容原样返回时仍短路回原队列
+        val same = queue.withTransformedCues { it.toList() }
+        assertEquals(queue.cues, same.cues)
+    }
+
     private fun item(
         text: String,
         start: Int,

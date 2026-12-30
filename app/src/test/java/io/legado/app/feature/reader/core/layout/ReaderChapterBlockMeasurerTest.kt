@@ -3,6 +3,7 @@ package io.legado.app.feature.reader.core.layout
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import io.legado.app.feature.reader.bookForegroundOverrides
+import io.legado.app.feature.reader.core.cast.CastMarkers
 import io.legado.app.feature.reader.core.model.ReaderElement
 import io.legado.app.feature.reader.core.model.ReaderImageDrawLayout
 import io.legado.app.feature.reader.core.model.ReaderTextStyle
@@ -301,6 +302,40 @@ class ReaderChapterBlockMeasurerTest {
         assertEquals(listOf(10f, 10f), glyphs.map { it.widthPx })
         assertEquals(listOf(9, 9), glyphs.map { it.style.colorArgb })
         assertEquals(listOf(0, 1), paragraphs.last().items.map { it.chapterPosition })
+    }
+
+    /**
+     * 表强调的双引号（`所谓“天才”二字`）不是可分配锚点：测量侧不能给它合成「未分配」占位胶囊，
+     * 否则强调词后面会永远挂着一个点不动的人形气泡，而且序号要与 AI 分配/统计口径保持一致。
+     */
+    @Test
+    fun castPlaceholderCapsuleSkipsEmphasisQuotes() = runBlocking {
+        val source = ReaderChapterSourceParser.parse(
+            chapterIndex = 0,
+            title = "",
+            paragraphs = listOf(
+                "他冷笑一声，所谓“天才”二字不过如此。",
+                "他说：“第一句。”",
+                "她点头：“第二句。”",
+            ),
+            includeTitle = false,
+            adaptSpecialStyle = false,
+            castLabels = emptyMap(),
+        )
+        val measurer = ReaderChapterBlockMeasurer(
+            bodyShaper = shaper,
+            titleShaper = shaper,
+            imageDimensionsResolver = { null },
+            castTracker = CastMarkers.CastQuoteTracker(),
+            castPlaceholderWidthPx = { 8f },
+            castCapsuleHeightPx = 8f,
+        )
+        val result = measurer.measure(source, style) as ReaderChapterMeasureResult.Success
+        val placeholders = result.blocks
+            .filterIsInstance<ReaderMeasuredBlock.InlineParagraph>()
+            .flatMap { it.items }
+            .filterIsInstance<ReaderMeasuredInlineItem.RoleCast>()
+        assertEquals(listOf(1, 2), placeholders.map { it.quoteOrdinal })
     }
 
     private val shaper = ReaderTextShaper { text -> GlyphClusters(text.map(Char::toString), FloatArray(text.length) { 10f }) }

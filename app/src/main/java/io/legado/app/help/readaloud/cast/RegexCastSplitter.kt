@@ -149,4 +149,24 @@ object RegexCastSplitter {
             .filter { it.isNotBlank() }
             .distinct()
             .joinToString(SOUND_SEPARATOR)
+
+    /**
+     * 解析音效串 → (路径, 延迟千分位)。[split] 的生产端唯一，朗读服务
+     * [io.legado.app.service.BaseReadAloudService.takeCueSounds] 的解析端走这里。
+     *
+     * 延迟后缀按**最后一个** `#` 拆、且要求后缀是 1–4 位纯数字：文件名本身带 `#`
+     * （如 `/sdcard/music#1.mp3`）时不能被截成 `/sdcard/music` 去找一个不存在的文件。
+     */
+    fun parseSounds(sound: String): List<Pair<String, Int>> {
+        if (sound.isBlank()) return emptyList()
+        return sound.split(SOUND_SEPARATOR).filter { it.isNotBlank() }.map { entry ->
+            val at = entry.lastIndexOf(OFFSET_SEPARATOR)
+            val suffix = if (at > 0) entry.substring(at + 1) else ""
+            if (at > 0 && suffix.length in 1..4 && suffix.all { it.isDigit() }) {
+                entry.substring(0, at) to (suffix.toIntOrNull() ?: 0)
+            } else {
+                entry to 0
+            }
+        }
+    }
 }

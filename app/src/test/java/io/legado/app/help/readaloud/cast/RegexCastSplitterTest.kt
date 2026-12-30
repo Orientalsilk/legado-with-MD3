@@ -131,4 +131,13 @@ class RegexCastSplitterTest {
         assertTrue("缩进那一截不该成块", result.parts.isEmpty())
         assertEquals("/boom", result.trailingSound)
     }
+
+    @Test
+    fun `parseSounds keeps hash inside a file path and reads the trailing delay`() {
+        assertEquals(
+            listOf("/sdcard/music#1.mp3" to 0, "/sdcard/boom.mp3" to 350, "/sdcard/a.mp3" to 1000),
+            RegexCastSplitter.parseSounds("/sdcard/music#1.mp3\n/sdcard/boom.mp3#350\n/sdcard/a.mp3#1000"),
+        )
+        assertEquals(emptyList<Pair<String, Int>>(), RegexCastSplitter.parseSounds("  "))
+    }
 }

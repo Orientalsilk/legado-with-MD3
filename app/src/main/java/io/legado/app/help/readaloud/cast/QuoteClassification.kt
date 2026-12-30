@@ -45,8 +45,21 @@ internal object QuoteClassification {
         if (ch in CastMarkers.SingleQuoteOpens) return false
         val prefix = recentClauseBefore(paragraph, openPos)
         if (prefix.isEmpty()) return false
-        return THOUGHT_CUES.any { prefix.contains(it) }
+        // 只认**紧贴引号收尾**的念头提示语（「他心想：」「她心里暗道，」）：它把引号当宾语。
+        // 原先用 prefix.contains(…)，叙述里先出现「心里/心中」再把对白甩出去的句子
+        // （「他看着心里发慌，转头喊道：“快跑！”」）会被误判成心声、平白套上混响。
+        val cue = clauseTailBeforeQuote(prefix)
+        return cue.isNotEmpty() && THOUGHT_CUES.any { cue.endsWith(it) }
     }
+
+    /**
+     * 这个开引号是不是「表强调、留给旁白」的锚点（单引号心声永不算）。
+     *
+     * AI 分配、章节统计（[AiCastDialogStats]）与正文未分配占位胶囊（ReaderChapterBlockMeasurer）
+     * 必须共用这一条规则：任何一处漏掉，都会出现「永远分不完的锚点」或「强调词后面挂个未分配气泡」。
+     */
+    fun isEmphasisAnchor(paragraph: String, openPos: Int, openChar: Char): Boolean =
+        openChar !in CastMarkers.SingleQuoteOpens && isEmphasisDoubleQuote(paragraph, openPos, openChar)
 
     /**
      * 判断 `paragraph[openPos]` 这个开双引号是否为表强调/专有名词的非对白引用。
@@ -107,5 +120,19 @@ internal object QuoteClassification {
             }
         }
         return paragraph.substring(cut, openPos).trim()
+    }
+
+    /** 子句分隔符：取引号前最后一个子句（「转头喊道：“…”」里的「转头喊道」）。 */
+    private const val CUE_CLAUSE_SEPARATORS = "，,；;：:、\n"
+
+    /** 提示语与引号之间可能夹的标点/空白（「他心想： “…”」「她心里暗道，」）。 */
+    private const val CUE_TRAILING_TRIM = "：:，,、；;—-\t "
+
+    private fun clauseTailBeforeQuote(prefix: String): String {
+        var end = prefix.length
+        while (end > 0 && (prefix[end - 1] in CUE_TRAILING_TRIM || prefix[end - 1].isWhitespace())) end--
+        var start = end
+        while (start > 0 && prefix[start - 1] !in CUE_CLAUSE_SEPARATORS) start--
+        return prefix.substring(start, end)
     }
 }

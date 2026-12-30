@@ -3,9 +3,11 @@ package io.legado.app.help.readaloud.playback
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import io.legado.app.constant.AppLog
 import io.legado.app.data.entities.BgmSceneMark
 import io.legado.app.help.readaloud.cast.BgmPoolStore
 import io.legado.app.help.readaloud.cast.BgmSceneStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -41,6 +43,16 @@ class ReadAloudBgmPlayer(private val context: Context) {
      * 而且再没人能停它（服务已经没了），听起来就是「朗读停了 BGM 还在播」。
      */
     private var syncJob: Job? = null
+
+    /**
+     * 正在进行的那次换曲（[switchTo]）。
+     *
+     * 换曲期间 `player` 被先置空、旧曲挂在 `pendingMedia` 上淡出，所以这段窗口里
+     * `player == null` 既可能是「没有音乐」也可能是「换曲在途」。只有记住这个任务，
+     * [stop] 才能在「场景已经没有音乐」时把它取消掉——否则淡出结束后照样会 prepare
+     * 并起播新曲（用户听到的就是离开场景后还响了一耳朵新音乐）。
+     */
+    private var switchJob: Job? = null
 
     private var bookUrl = ""
     private var chapterIndex = -1
@@ -100,15 +112,23 @@ class ReadAloudBgmPlayer(private val context: Context) {
         val ordinal = ordinalAt(chapterPosition)
         syncJob?.cancel()
         syncJob = scope.launch {
-            if (marksVersion != BgmSceneStore.version) {
-                marks = withContext(Dispatchers.IO) { BgmSceneStore.marks(bookUrl, chapterIndex) }
-                marksVersion = BgmSceneStore.version
+            // 这条协程跑在 Dispatchers.Main + SupervisorJob 上：读库/解析配乐文件若抛异常，
+            // 未捕获会直接在主线程重抛把朗读进程带崩。背景音乐只是辅轨，失败记日志即可。
+            try {
+                if (marksVersion != BgmSceneStore.version) {
+                    marks = withContext(Dispatchers.IO) { BgmSceneStore.marks(bookUrl, chapterIndex) }
+                    marksVersion = BgmSceneStore.version
+                }
+                // 读库期间用户可能已经取消朗读：这里不拦，回来就会凭空起一条没人能停的配乐
+                if (released) return@launch
+                masterVersion = BgmPoolStore.volumeVersion
+                val mark = if (onTitle || ordinal < 0) null else marks.lastOrNull { it.paragraphOrdinal <= ordinal }
+                applyMark(mark)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                AppLog.put("背景音乐同步失败", e)
             }
-            // 读库期间用户可能已经取消朗读：这里不拦，回来就会凭空起一条没人能停的配乐
-            if (released) return@launch
-            masterVersion = BgmPoolStore.volumeVersion
-            val mark = if (onTitle || ordinal < 0) null else marks.lastOrNull { it.paragraphOrdinal <= ordinal }
-            applyMark(mark)
         }
     }
 
@@ -131,6 +151,7 @@ class ReadAloudBgmPlayer(private val context: Context) {
         // 而服务已经销毁，再也没有人停它。整个作用域一起收掉。
         syncJob?.cancel()
         fadeJob?.cancel()
+        switchJob = null
         scope.cancel()
         releaseQuietly(player)
         player = null
@@ -220,73 +241,80 @@ class ReadAloudBgmPlayer(private val context: Context) {
         val old = player
         player = null
         pendingMedia = old
-        fadeJob = scope.launch {
-            val fadeOut = BgmPoolStore.fadeOut()
-            val fadeIn = BgmPoolStore.fadeIn()
-            if (old != null) {
-                // finally：淡出任务被取消（换场景、暂停、停止朗读）也必须把上一条停掉，
-                // 否则它会带着 isLooping 一直放下去
-                try {
-                    if (fadeOut && runCatching { old.isPlaying }.getOrDefault(false)) {
-                        ramp(old, FADE_MS, oldVolume, 0f)
-                    }
-                } finally {
-                    releaseQuietly(old)
-                    if (pendingMedia === old) pendingMedia = null
-                }
-            }
-            if (released) return@launch
-            val next = MediaPlayer().apply {
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                        .build(),
-                )
-            }
-            pendingMedia = next
-            val ok = runCatching {
-                next.setDataSource(path)
-                next.prepare()
-            }.isSuccess
-            if (!ok || released) {
-                releaseQuietly(next)
-                if (pendingMedia === next) pendingMedia = null
-                currentPath = null
-                return@launch
-            }
-            // 短音效/提示音（< 15 秒）只在进入场景时播 1 次；长曲/长环境音才循环铺底。
-            val durationMs = runCatching { next.duration }.getOrDefault(0)
-            val isOneShot = durationMs in 1 until LOOP_THRESHOLD_MS
-            next.isLooping = !isOneShot
-            if (isOneShot) {
-                next.setOnCompletionListener { mp ->
-                    scope.launch {
-                        if (player === mp) {
-                            oneShotFinished = true
-                            player = null
+        val job = scope.launch {
+            val self = coroutineContext[Job]
+            try {
+                val fadeOut = BgmPoolStore.fadeOut()
+                val fadeIn = BgmPoolStore.fadeIn()
+                if (old != null) {
+                    // finally：淡出任务被取消（换场景、暂停、停止朗读）也必须把上一条停掉，
+                    // 否则它会带着 isLooping 一直放下去
+                    try {
+                        if (fadeOut && runCatching { old.isPlaying }.getOrDefault(false)) {
+                            ramp(old, FADE_MS, oldVolume, 0f)
                         }
-                        if (pendingMedia === mp) pendingMedia = null
-                        releaseQuietly(mp)
+                    } finally {
+                        releaseQuietly(old)
+                        if (pendingMedia === old) pendingMedia = null
                     }
                 }
+                if (released) return@launch
+                val next = MediaPlayer().apply {
+                    setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                            .build(),
+                    )
+                }
+                pendingMedia = next
+                val ok = runCatching {
+                    next.setDataSource(path)
+                    next.prepare()
+                }.isSuccess
+                if (!ok || released) {
+                    releaseQuietly(next)
+                    if (pendingMedia === next) pendingMedia = null
+                    currentPath = null
+                    return@launch
+                }
+                // 短音效/提示音（< 15 秒）只在进入场景时播 1 次；长曲/长环境音才循环铺底。
+                val durationMs = runCatching { next.duration }.getOrDefault(0)
+                val isOneShot = durationMs in 1 until LOOP_THRESHOLD_MS
+                next.isLooping = !isOneShot
+                if (isOneShot) {
+                    next.setOnCompletionListener { mp ->
+                        scope.launch {
+                            if (player === mp) {
+                                oneShotFinished = true
+                                player = null
+                            }
+                            if (pendingMedia === mp) pendingMedia = null
+                            releaseQuietly(mp)
+                        }
+                    }
+                }
+                player = next
+                currentPath = path
+                val effFadeInMs = if (!fadeIn) {
+                    0L
+                } else if (isOneShot) {
+                    min(ONE_SHOT_FADE_IN_MS, max(0L, durationMs / 5L))
+                } else {
+                    FADE_MS
+                }
+                appliedVolume = if (effFadeInMs > 0L) 0f else targetVolume
+                next.setVolume(appliedVolume, appliedVolume)
+                // 朗读此时是暂停状态：只挂好播放器，起播交给 resume()
+                if (paused) return@launch
+                runCatching { next.start() }
+                if (effFadeInMs > 0L) ramp(next, effFadeInMs, 0f, targetVolume)
+            } finally {
+                if (switchJob === self) switchJob = null
             }
-            player = next
-            currentPath = path
-            val effFadeInMs = if (!fadeIn) {
-                0L
-            } else if (isOneShot) {
-                min(ONE_SHOT_FADE_IN_MS, max(0L, durationMs / 5L))
-            } else {
-                FADE_MS
-            }
-            appliedVolume = if (effFadeInMs > 0L) 0f else targetVolume
-            next.setVolume(appliedVolume, appliedVolume)
-            // 朗读此时是暂停状态：只挂好播放器，起播交给 resume()
-            if (paused) return@launch
-            runCatching { next.start() }
-            if (effFadeInMs > 0L) ramp(next, effFadeInMs, 0f, targetVolume)
         }
+        fadeJob = job
+        switchJob = job
     }
 
     private suspend fun ramp(media: MediaPlayer, durationMs: Long, from: Float, to: Float) {
@@ -302,12 +330,27 @@ class ReadAloudBgmPlayer(private val context: Context) {
     /**
      * 停：把在播的这条按缓出走完再释放。
      *
-     * 没有音乐在播就直接返回，**不要碰 fadeJob**：朗读位置离开场景之后，每一次进度回调都会
-     * 再调一次这里，而进度回调大约 200ms 一次、淡出要 900ms——先 cancel 会让上一趟淡出
-     * 走到一半就被 `releaseQuietly` 硬切，用户听到的就是「突然停」而不是「慢慢变小」。
+     * 没有音乐在播、也没有换曲在途时直接返回，**不要碰 fadeJob**：朗读位置离开场景之后，
+     * 每一次进度回调都会再调一次这里，而进度回调大约 200ms 一次、淡出要 900ms——先 cancel
+     * 会让上一趟淡出走到一半就被 `releaseQuietly` 硬切，用户听到的就是「突然停」而不是「慢慢变小」。
+     *
+     * 唯一的例外是「换曲在途」（[switchJob] 还活着）：那段时间 `player` 同样是 null，
+     * 不取消的话淡出/准备走完会照样把新曲起播出来——而当前场景已经不要音乐了。
      */
     private fun stop() {
-        val media = player ?: return
+        val media = player
+        if (media == null) {
+            if (switchJob?.isActive == true) {
+                switchJob = null
+                fadeJob?.cancel()
+                fadeJob = null
+                releaseQuietly(pendingMedia)
+                pendingMedia = null
+                currentPath = null
+                oneShotFinished = false
+            }
+            return
+        }
         currentPath = null
         player = null
         oneShotFinished = false

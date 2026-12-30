@@ -911,15 +911,7 @@ abstract class BaseReadAloudService : BaseService(),
         val cue = playbackQueue.cues.getOrNull(index) ?: return emptyList()
         if (cue.soundEffect.isBlank() || cue === soundedCue) return emptyList()
         soundedCue = cue
-        return cue.soundEffect
-            .split(RegexCastSplitter.SOUND_SEPARATOR)
-            .filter { it.isNotBlank() }
-            .map { entry ->
-                val at = entry.indexOf(RegexCastSplitter.OFFSET_SEPARATOR)
-                val path = if (at > 0) entry.substring(0, at) else entry
-                val permille = if (at > 0) entry.substring(at + 1).toIntOrNull() ?: 0 else 0
-                path to permille
-            }
+        return RegexCastSplitter.parseSounds(cue.soundEffect)
     }
 
     /** 系统 TTS 直读那条路没有文件时长可依据，命中就立刻响。 */
