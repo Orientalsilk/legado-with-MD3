@@ -70,6 +70,8 @@ class ReadAloudBgmPlayer(private val context: Context) {
     private var pendingMedia: MediaPlayer? = null
     private var lastPosition = -1
     private var lastOnTitle = false
+    /** 短音效（< 15s）单次播完后置 true，避免暂停恢复或同一场景内反复重播。 */
+    private var oneShotFinished = false
 
     @Volatile
     private var released = false
@@ -119,7 +121,7 @@ class ReadAloudBgmPlayer(private val context: Context) {
     /** 朗读恢复：接着播暂停所在那条；已切出场景或已停止就没有音乐。 */
     fun resume() {
         paused = false
-        if (released || currentPath == null) return
+        if (released || currentPath == null || oneShotFinished) return
         runCatching { player?.start() }
     }
 
@@ -135,6 +137,7 @@ class ReadAloudBgmPlayer(private val context: Context) {
         releaseQuietly(pendingMedia)
         pendingMedia = null
         currentPath = null
+        oneShotFinished = false
     }
 
     /** 段序号：位置表按升序，取最后一个不晚于当前位置的段。 */
@@ -152,6 +155,8 @@ class ReadAloudBgmPlayer(private val context: Context) {
         if (mark == null) {
             stop()
             currentMark = null
+            currentPath = null
+            oneShotFinished = false
             return
         }
         val sameScene = currentMark?.paragraphOrdinal == mark.paragraphOrdinal &&
@@ -169,6 +174,8 @@ class ReadAloudBgmPlayer(private val context: Context) {
         val resolved = withContext(Dispatchers.IO) { BgmSceneStore.resolve(mark) } ?: run {
             stop()
             currentMark = mark
+            currentPath = null
+            oneShotFinished = false
             return
         }
         if (released) return
@@ -206,6 +213,7 @@ class ReadAloudBgmPlayer(private val context: Context) {
     /** 换曲：按「背景音乐池 → 设置」里的缓入/缓出独立开关做音量渐变，两个都不开就硬切。 */
     private fun switchTo(path: String, target: Float) {
         fadeJob?.cancel()
+        oneShotFinished = false
         // 上一首淡出的起点是它此刻的真实音量，用新目标当起点会让小声的曲子突然变大声
         val oldVolume = appliedVolume
         targetVolume = target.coerceIn(0f, 1f)
@@ -239,7 +247,6 @@ class ReadAloudBgmPlayer(private val context: Context) {
             pendingMedia = next
             val ok = runCatching {
                 next.setDataSource(path)
-                next.isLooping = true
                 next.prepare()
             }.isSuccess
             if (!ok || released) {
@@ -248,14 +255,37 @@ class ReadAloudBgmPlayer(private val context: Context) {
                 currentPath = null
                 return@launch
             }
+            // 短音效/提示音（< 15 秒）只在进入场景时播 1 次；长曲/长环境音才循环铺底。
+            val durationMs = runCatching { next.duration }.getOrDefault(0)
+            val isOneShot = durationMs in 1 until LOOP_THRESHOLD_MS
+            next.isLooping = !isOneShot
+            if (isOneShot) {
+                next.setOnCompletionListener { mp ->
+                    scope.launch {
+                        if (player === mp) {
+                            oneShotFinished = true
+                            player = null
+                        }
+                        if (pendingMedia === mp) pendingMedia = null
+                        releaseQuietly(mp)
+                    }
+                }
+            }
             player = next
             currentPath = path
-            appliedVolume = if (fadeIn) 0f else targetVolume
+            val effFadeInMs = if (!fadeIn) {
+                0L
+            } else if (isOneShot) {
+                min(ONE_SHOT_FADE_IN_MS, max(0L, durationMs / 5L))
+            } else {
+                FADE_MS
+            }
+            appliedVolume = if (effFadeInMs > 0L) 0f else targetVolume
             next.setVolume(appliedVolume, appliedVolume)
             // 朗读此时是暂停状态：只挂好播放器，起播交给 resume()
             if (paused) return@launch
             runCatching { next.start() }
-            if (fadeIn) ramp(next, FADE_MS, 0f, targetVolume)
+            if (effFadeInMs > 0L) ramp(next, effFadeInMs, 0f, targetVolume)
         }
     }
 
@@ -280,6 +310,7 @@ class ReadAloudBgmPlayer(private val context: Context) {
         val media = player ?: return
         currentPath = null
         player = null
+        oneShotFinished = false
         fadeJob?.cancel()
         pendingMedia = media
         fadeJob = scope.launch {
@@ -304,5 +335,9 @@ class ReadAloudBgmPlayer(private val context: Context) {
     private companion object {
         /** 渐变时长：场景切换处 0.9 秒，够听出「换了」又不会盖过人声。 */
         const val FADE_MS = 900L
+        /** 低于此时长（15 秒）视为短音效/提示音，只播 1 次不循环。 */
+        const val LOOP_THRESHOLD_MS = 15_000
+        /** 短音效淡入上限：避免长渐变吞掉开头。 */
+        const val ONE_SHOT_FADE_IN_MS = 200L
     }
 }
