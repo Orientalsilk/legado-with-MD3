@@ -927,9 +927,9 @@ class TTSReadAloudService : BaseReadAloudService(), KoinComponent {
             val msg =
                 "onRangeStart nowSpeak:$nowSpeak pageIndex:$pageIndex utteranceId:$utteranceId start:$start end:$end frame:$frame"
             LogUtils.d(TAG, msg)
-            if (moveToReadAloudPage(position)) {
-                upTtsProgress(position)
-            }
+            // 同页内 moveToReadAloudPage 会返回 false，仍需推进高亮与进度
+            moveToReadAloudPage(position)
+            upTtsProgress(position)
         }
 
         override fun onError(utteranceId: String?, errorCode: Int) = postTtsCallback {
