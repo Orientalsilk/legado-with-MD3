@@ -112,9 +112,12 @@ object CastMarkers {
             }
             for ((open, close) in QuotePairs) {
                 if (ch == open) {
-                    // 未闭合的直引号/撇号，或排印误写/多段续说漏闭的中文开引号 `“` 会卡死栈导致后续整章丢锚点：
-                    // 中文正文里 `“` 不嵌套在 `“`/`"`/`'` 内，遇新 `“` 且栈内全是这三类时直接清栈恢复。
-                    if (ch == '“' && stack.isNotEmpty() && stack.all { it.close == '”' || it.close == '"' || it.close == '\'' }) {
+                    // 中文排印里多段续说（段尾不闭 `”`、下段开头再写 `“`）、漏闭 `‘` 或混入直引号/撇号，
+                    // 以及 `“` 与 `‘` 复合未闭合都会卡死栈并吞掉后续整章胶囊；
+                    // `“` 作为外层台词起点不嵌套在 `”`/`’`/`"`/`'` 内，遇之清栈自愈。
+                    if (ch == '“' && stack.isNotEmpty() &&
+                        stack.all { it.close == '”' || it.close == '’' || it.close == '"' || it.close == '\'' }
+                    ) {
                         stack.clear()
                     }
                     val numbered = stack.isEmpty()

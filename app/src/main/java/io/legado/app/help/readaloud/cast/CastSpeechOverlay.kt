@@ -439,8 +439,10 @@ object CastSpeechOverlay {
                 }
                 for ((open, close) in CastMarkers.QuotePairs) {
                     if (ch == open) {
-                        // 与 CastMarkers.CastQuoteTracker.feed 同规则：栈内全是 `”`/`"`/`'` 时遇 `“` 清栈恢复。
-                        if (ch == '“' && stack.isNotEmpty() && stack.all { it.close == '”' || it.close == '"' || it.close == '\'' }) {
+                        // 与 CastMarkers.CastQuoteTracker.feed 同规则：栈内全是 `”`/`’`/`"`/`'` 时遇 `“` 清栈自愈。
+                        if (ch == '“' && stack.isNotEmpty() &&
+                            stack.all { it.close == '”' || it.close == '’' || it.close == '"' || it.close == '\'' }
+                        ) {
                             stack.clear()
                         }
                         stack.add(
