@@ -85,6 +85,9 @@ internal object QuoteClassification {
         // 3. 含句末标点：按完整台词保留
         if (inner.any { it in SENTENCE_ENDINGS }) return false
 
+        // 3.5. 紧跟冒号引导的引号（如 `说了句：“没事”` / `看着她：“你来了”`）：按真对白保留
+        if (beforeAll.endsWith('：') || beforeAll.endsWith(':')) return false
+
         // 4. 前文末尾带明显说话动词（如 `他说：“走”`）：保留给角色
         val trimmedClause = clauseBefore.trimEnd('：', ':', '，', ',', '、', '—', '-', ' ')
         if (SPEECH_CUES.any { trimmedClause.endsWith(it) }) return false

@@ -439,6 +439,10 @@ object CastSpeechOverlay {
                 }
                 for ((open, close) in CastMarkers.QuotePairs) {
                     if (ch == open) {
+                        // 与 CastMarkers.CastQuoteTracker.feed 同规则：栈内全是直引号时遇 `“` 清栈恢复。
+                        if (ch == '“' && stack.isNotEmpty() && stack.all { it.close == '"' || it.close == '\'' }) {
+                            stack.clear()
+                        }
                         stack.add(
                             Open(
                                 close = close,
