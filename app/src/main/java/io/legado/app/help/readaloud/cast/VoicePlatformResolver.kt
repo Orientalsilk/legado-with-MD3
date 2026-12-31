@@ -153,6 +153,19 @@ object VoicePlatformResolver {
         val raw = displayName?.trim().orEmpty()
         if (raw.isEmpty()) return null
         val lower = raw.lowercase(Locale.ROOT)
+        // 未收录的 cloud 引擎统一显示为「云端 · <token>」，老数据前缀按 cloud_<token> 还原。
+        val cloudLabel = "云端"
+        if (lower.startsWith(cloudLabel) && isBoundary(lower, cloudLabel.length)) {
+            val rest = raw.substring(cloudLabel.length)
+                .trimStart(' ', '\u3000', '·', '•', ':', '：', '|', '｜', '-')
+            val token = rest.takeWhile { c ->
+                c != ' ' && c != '\u3000' && c != '·' && c != '•' && c != ':' &&
+                    c != '：' && c != '|' && c != '｜' && c != '_'
+            }.trim().lowercase(Locale.ROOT)
+            if (token.isNotEmpty() && token != "引擎") {
+                return platformOf("$CLOUD_UNKNOWN_PREFIX$token")
+            }
+        }
         for ((token, code) in PREFIX_TOKENS) {
             if (!lower.startsWith(token)) continue
             if (!isBoundary(lower, token.length)) continue
