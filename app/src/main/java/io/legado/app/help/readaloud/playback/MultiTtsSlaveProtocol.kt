@@ -95,7 +95,7 @@ object MultiTtsSlaveProtocol {
         putString(KEY_ROLE_TYPE, roleTypeValue(cue))
         putString(KEY_EMOTION, cue?.emotion.orEmpty())
         putInt(KEY_PAUSE_AFTER_MS, 0)
-        bookName?.trim()?.takeIf { it.isNotEmpty() }?.let {
+        sanitizeBookName(bookName)?.let {
             putString(KEY_BOOK_NAME, it)
         }
         styleFor(cue, styleOverride)?.let {
@@ -118,6 +118,22 @@ object MultiTtsSlaveProtocol {
         styleOverride?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
         val emotion = cue?.emotion?.trim()?.lowercase().orEmpty()
         return STYLE_BY_EMOTION[emotion]
+    }
+
+    private const val MAX_BOOK_NAME_LENGTH = 120
+    private val BOOK_NAME_WHITESPACE = Regex("[\\s\\u00A0\\u3000]+")
+
+    /**
+     * 压平换行/制表符等空白并截断超长书名，与 MultiTTS 接收侧保持同一口径，
+     * 避免异常书源把整段简介塞进 Bundle 和「当前在听」状态。
+     */
+    private fun sanitizeBookName(raw: String?): String? {
+        val collapsed = raw?.replace(BOOK_NAME_WHITESPACE, " ")?.trim().orEmpty()
+        if (collapsed.isEmpty()) return null
+        if (collapsed.length <= MAX_BOOK_NAME_LENGTH) return collapsed
+        var end = MAX_BOOK_NAME_LENGTH
+        if (Character.isHighSurrogate(collapsed[end - 1])) end--
+        return collapsed.substring(0, end).trim().ifEmpty { null }
     }
 
     private val STYLE_BY_EMOTION = mapOf(

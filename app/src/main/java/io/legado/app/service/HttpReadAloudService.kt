@@ -738,7 +738,7 @@ class HttpReadAloudService : BaseReadAloudService(),
                         // 已经在 downloadAudioSentence 里记过账，不能重复计数）。
                         var fileName: String? = null
                         val finished = withTimeoutOrNull(AUDIO_DOWNLOAD_SENTENCE_TIMEOUT_MS) {
-                            fileName = downloadAudioSentence(bookUrl, prepared, index, raw, httpTts, generation, counters)
+                            fileName = downloadAudioSentence(bookUrl, prepared, index, raw, httpTts, generation, counters, book.name)
                             true
                         }
                         if (finished == null) {
@@ -769,6 +769,7 @@ class HttpReadAloudService : BaseReadAloudService(),
         httpTts: HttpTTS,
         generation: Long,
         counters: ReadAloudAudioStore.DownloadCounters,
+        bookName: String?,
     ): String? {
         val content = speechText(raw)
         val routedVoice = voiceForCue(prepared.queue, index, httpTts)
@@ -781,7 +782,7 @@ class HttpReadAloudService : BaseReadAloudService(),
             return finishAudioDownloadSentence(bookUrl, fileName, generation, counters)
         }
         if (synthesizeCueWithSystemFile(
-                routedVoice, cue, content, prepared.chapterTitle, httpTts, fileName
+                routedVoice, cue, content, prepared.chapterTitle, httpTts, fileName, bookName
             )
         ) {
             return finishAudioDownloadSentence(bookUrl, fileName, generation, counters)
@@ -859,6 +860,7 @@ class HttpReadAloudService : BaseReadAloudService(),
         chapterTitle: String,
         httpTts: HttpTTS,
         fileName: String,
+        bookName: String?,
     ): Boolean {
         if (routedVoice.engineType != ReadAloudVoice.ENGINE_SYSTEM) {
             return synthesizeSingleCue(routedVoice, cue, content, chapterTitle, httpTts)
@@ -890,7 +892,7 @@ class HttpReadAloudService : BaseReadAloudService(),
                         output,
                         config.speechRate ?: 1f,
                         config.pitch ?: 1f,
-                        MultiTtsSlaveProtocol.params(cue, bookName = bookSession.book?.name),
+                        MultiTtsSlaveProtocol.params(cue, bookName = bookName),
                     )
                 }
             }
@@ -1018,7 +1020,9 @@ class HttpReadAloudService : BaseReadAloudService(),
         exoPlayer.clearMediaItems()
         downloadTask?.cancel()
         preDownloadJob?.cancel()
-        val bookUrl = bookSession.book?.bookUrl
+        val sessionBook = bookSession.book
+        val bookUrl = sessionBook?.bookUrl
+        val bookName = sessionBook?.name
         val generation = playbackGeneration
         downloadTask = execute {
             startupCacheSweepJob?.join()
@@ -1100,6 +1104,7 @@ class HttpReadAloudService : BaseReadAloudService(),
                                         characterPerformance = characterPerformance,
                                         cueRoleType = cueRoleType,
                                         cue = cue,
+                                        bookName = bookName,
                                     )
                                 }
 
@@ -1128,6 +1133,7 @@ class HttpReadAloudService : BaseReadAloudService(),
                                             characterPerformance = characterPerformance,
                                             cueRoleType = cueRoleType,
                                             cue = cue,
+                                            bookName = bookName,
                                         )
                                     }
                                     if (attemptResult.isSuccess) {
@@ -1183,6 +1189,7 @@ class HttpReadAloudService : BaseReadAloudService(),
                                                     characterPerformance = characterPerformance,
                                                     cueRoleType = cueRoleType,
                                                     cue = cue,
+                                                    bookName = bookName,
                                                 )
                                             }
                                             if (attemptResult.isFailure) {
@@ -1349,6 +1356,7 @@ class HttpReadAloudService : BaseReadAloudService(),
 
     private suspend fun preDownloadAudios(httpTts: HttpTTS) {
         val book = bookSession.book ?: return
+        val bookName = book.name
         val currentIdx = bookSession.chapterIndex
         val limit = readAloudSettings.audioPreDownloadNum
         val concurrency = synthesisConcurrency()
@@ -1364,7 +1372,7 @@ class HttpReadAloudService : BaseReadAloudService(),
                 val targetIndex = currentIdx + i
                 val chapter = appDb.bookChapterDao.getChapter(book.bookUrl, targetIndex) ?: break
                 val prepared = getPreDownloadChapter(book, chapter) ?: continue
-                val chapterFailed = synthesizeChapterCues(prepared, httpTts, concurrency)
+                val chapterFailed = synthesizeChapterCues(prepared, httpTts, concurrency, bookName)
                 consecutiveFailures = if (chapterFailed) consecutiveFailures + 1 else 0
             }
         } catch (e: CancellationException) {
@@ -1382,6 +1390,7 @@ class HttpReadAloudService : BaseReadAloudService(),
         prepared: PreDownloadChapter,
         httpTts: HttpTTS,
         concurrency: Int,
+        bookName: String?,
     ): Boolean = coroutineScope {
         val semaphore = kotlinx.coroutines.sync.Semaphore(concurrency)
         val failedCount = AtomicInteger(0)
@@ -1402,7 +1411,7 @@ class HttpReadAloudService : BaseReadAloudService(),
                     // 不再像以前那样静默跳过，导致预下载看起来成功但缓存里一句都没有。
                     val success = if (routedVoice.engineType == ReadAloudVoice.ENGINE_SYSTEM) {
                         synthesizeCueWithSystemFile(
-                            routedVoice, cue, content, prepared.chapterTitle, httpTts, fileName,
+                            routedVoice, cue, content, prepared.chapterTitle, httpTts, fileName, bookName,
                         )
                     } else {
                         if (hasSpeakFile(fileName)) return@async
@@ -2038,6 +2047,7 @@ class HttpReadAloudService : BaseReadAloudService(),
         characterPerformance: CharacterPerformanceProfile?,
         cueRoleType: SpeechRoleType,
         cue: io.legado.app.domain.model.readaloud.ReadAloudPlaybackCue?,
+        bookName: String?,
     ) {
         when (voice.engineType) {
             ReadAloudVoice.ENGINE_SYSTEM -> {
@@ -2056,7 +2066,7 @@ class HttpReadAloudService : BaseReadAloudService(),
                         output,
                         config.speechRate ?: 1f,
                         config.pitch ?: 1f,
-                        MultiTtsSlaveProtocol.params(cue, bookName = bookSession.book?.name),
+                        MultiTtsSlaveProtocol.params(cue, bookName = bookName),
                     )
                 }
                 if (!success) {

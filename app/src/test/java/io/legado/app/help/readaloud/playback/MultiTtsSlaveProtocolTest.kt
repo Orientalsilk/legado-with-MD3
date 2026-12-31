@@ -57,6 +57,20 @@ class MultiTtsSlaveProtocolTest {
 
         val missing = MultiTtsSlaveProtocol.params(cue)
         assertFalse(missing.containsKey(MultiTtsSlaveProtocol.KEY_BOOK_NAME))
+
+        val flattened = MultiTtsSlaveProtocol.params(
+            cue,
+            bookName = "  《贞观\r\n大闲人》\t第二部  ",
+        )
+        assertEquals(
+            "《贞观 大闲人》 第二部",
+            flattened.getString(MultiTtsSlaveProtocol.KEY_BOOK_NAME),
+        )
+
+        val truncated = MultiTtsSlaveProtocol.params(cue, bookName = "书".repeat(200))
+        val book = truncated.getString(MultiTtsSlaveProtocol.KEY_BOOK_NAME)
+        assertNotNull(book)
+        assertEquals(120, book!!.length)
     }
 
     @Test

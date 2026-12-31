@@ -277,6 +277,9 @@ abstract class BaseReadAloudService : BaseService(),
     private var prepareReadAloudGeneration = 0L
     private var playAfterPreparation: Boolean? = null
     private var preparedBookGeneration = bookSession.state.value.generation
+    /** 当前已准备章节所属的书名快照；合成/预取跨线程时不再回读可变的 bookSession。 */
+    @Volatile
+    protected var preparedBookName: String? = null
     private var cover: Bitmap =
         BitmapFactory.decodeResource(appCtx.resources, R.drawable.ic_launcher)
     var pageChanged = false
@@ -600,6 +603,7 @@ abstract class BaseReadAloudService : BaseService(),
                 val shouldPlay = playAfterPreparation == true
                 playAfterPreparation = null
                 preparedBookGeneration = prepared.generation
+                preparedBookName = prepared.book?.name
                 this@BaseReadAloudService.pageIndex = pageIndex
                 readerReadAloudChapter = preparedChapter
                 readAloudBgm.onChapter(prepared.book?.bookUrl.orEmpty(), preparedChapter.chapterIndex, bgmPositions)
