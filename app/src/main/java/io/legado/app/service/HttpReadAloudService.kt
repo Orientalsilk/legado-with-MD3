@@ -890,7 +890,7 @@ class HttpReadAloudService : BaseReadAloudService(),
                         output,
                         config.speechRate ?: 1f,
                         config.pitch ?: 1f,
-                        MultiTtsSlaveProtocol.params(cue),
+                        MultiTtsSlaveProtocol.params(cue, bookName = bookSession.book?.name),
                     )
                 }
             }
@@ -2056,7 +2056,7 @@ class HttpReadAloudService : BaseReadAloudService(),
                         output,
                         config.speechRate ?: 1f,
                         config.pitch ?: 1f,
-                        MultiTtsSlaveProtocol.params(cue),
+                        MultiTtsSlaveProtocol.params(cue, bookName = bookSession.book?.name),
                     )
                 }
                 if (!success) {

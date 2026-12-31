@@ -22,6 +22,7 @@ object MultiTtsSlaveProtocol {
     const val KEY_PAUSE_AFTER_MS = "legado.pause_after_ms"
     const val KEY_STYLE = "legado.style"
     const val KEY_INSTRUCTION = "legado.instruction"
+    const val KEY_BOOK_NAME = "legado.book.name"
 
     /**
      * 导演侧同角色合并发包的默认字数上限：
@@ -87,12 +88,16 @@ object MultiTtsSlaveProtocol {
     fun params(
         cue: ReadAloudPlaybackCue?,
         styleOverride: String? = null,
+        bookName: String? = null,
     ): Bundle = Bundle().apply {
         putString(KEY_SLAVE, "1")
         putString(KEY_ROLE_NAME, cue?.characterName.orEmpty())
         putString(KEY_ROLE_TYPE, roleTypeValue(cue))
         putString(KEY_EMOTION, cue?.emotion.orEmpty())
         putInt(KEY_PAUSE_AFTER_MS, 0)
+        bookName?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            putString(KEY_BOOK_NAME, it)
+        }
         styleFor(cue, styleOverride)?.let {
             putString(KEY_STYLE, it)
         }

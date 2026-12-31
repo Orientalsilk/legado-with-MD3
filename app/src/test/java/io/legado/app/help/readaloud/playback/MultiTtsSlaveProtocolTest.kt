@@ -47,6 +47,19 @@ class MultiTtsSlaveProtocolTest {
     }
 
     @Test
+    fun `params carry current book name so follower can replace stale notification book`() {
+        val cue = cue(roleType = SpeechRoleType.Narrator, characterId = null)
+        val params = MultiTtsSlaveProtocol.params(cue, bookName = "  贞观大闲人  ")
+        assertEquals("贞观大闲人", params.getString(MultiTtsSlaveProtocol.KEY_BOOK_NAME))
+
+        val blank = MultiTtsSlaveProtocol.params(cue, bookName = "   ")
+        assertFalse(blank.containsKey(MultiTtsSlaveProtocol.KEY_BOOK_NAME))
+
+        val missing = MultiTtsSlaveProtocol.params(cue)
+        assertFalse(missing.containsKey(MultiTtsSlaveProtocol.KEY_BOOK_NAME))
+    }
+
+    @Test
     fun `unknown role with character id is treated as dialogue not narration`() {
         val withCharacter = cue(
             roleType = SpeechRoleType.Unknown,

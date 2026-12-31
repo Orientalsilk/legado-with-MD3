@@ -356,7 +356,7 @@ class TTSReadAloudService : BaseReadAloudService(), KoinComponent {
             speak(
                 spoken.text,
                 queueMode,
-                MultiTtsSlaveProtocol.params(playbackQueue.cues.getOrNull(nowSpeak)),
+                MultiTtsSlaveProtocol.params(playbackQueue.cues.getOrNull(nowSpeak), bookName = bookSession.book?.name),
                 utteranceId,
             )
         }.getOrElse {
@@ -399,7 +399,7 @@ class TTSReadAloudService : BaseReadAloudService(), KoinComponent {
                     speak(
                         text,
                         queueMode,
-                        MultiTtsSlaveProtocol.params(playbackQueue.cues.getOrNull(i)),
+                        MultiTtsSlaveProtocol.params(playbackQueue.cues.getOrNull(i), bookName = bookSession.book?.name),
                         utteranceId,
                     )
                 }.getOrElse {
@@ -611,7 +611,7 @@ class TTSReadAloudService : BaseReadAloudService(), KoinComponent {
                 speak(
                     spoken.text,
                     TextToSpeech.QUEUE_ADD,
-                    MultiTtsSlaveProtocol.params(playbackQueue.cues[cue]),
+                    MultiTtsSlaveProtocol.params(playbackQueue.cues[cue], bookName = bookSession.book?.name),
                     utteranceId,
                 )
             }.getOrElse {
