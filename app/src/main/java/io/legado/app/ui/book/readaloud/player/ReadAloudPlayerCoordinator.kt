@@ -20,6 +20,8 @@ import io.legado.app.domain.model.settings.ReadAloudContentSplitMode
 import io.legado.app.domain.model.settings.ReadAloudTimerMode
 import io.legado.app.domain.usecase.SyncReadAloudVoicesUseCase
 import io.legado.app.feature.reader.core.readaloud.ReaderReadAloudChapter
+import io.legado.app.help.readaloud.cast.VoicePlatformResolver
+import io.legado.app.help.readaloud.cast.VoicePoolStore
 import io.legado.app.lib.dialogs.SelectItem
 import io.legado.app.model.ReadAloud
 import io.legado.app.model.ReadAloudSessionStore
@@ -151,11 +153,12 @@ class ReadAloudPlayerCoordinator(
         bookWithChapters,
         readAloudSettingsGateway.settings,
         voiceGateway.observeVoices(),
-    ) { session, (book, chapters, bindings), settings, voicesList ->
+        VoicePoolStore.observeVoiceLabels(),
+    ) { session, (book, chapters, bindings), settings, voicesList, voicePoolLabels ->
         val playback = session.playback
         val currentEngine = (ReadAloud.bookSession.book ?: ReadBook.book)?.getTtsEngine()
             ?: settings.ttsEngine
-        val voiceItems = mapVoiceItems(voicesList, bindings, currentEngine)
+        val voiceItems = mapVoiceItems(voicesList, bindings, currentEngine, voicePoolLabels)
         ReadAloudPlayerSourceState(
             bookUrl = book.bookUrl,
             bookName = book.bookName,
@@ -444,6 +447,7 @@ class ReadAloudPlayerCoordinator(
         voicesList: List<ReadAloudVoice>,
         bindings: List<BookVoiceBinding>,
         currentEngine: String?,
+        voicePoolLabels: Map<String, String> = emptyMap(),
     ): ImmutableList<ReadAloudVoiceItemUi> {
         val narratorBinding = bindings.firstOrNull {
             it.subjectType == BookVoiceBinding.SUBJECT_NARRATOR &&
@@ -455,19 +459,36 @@ class ReadAloudPlayerCoordinator(
             .filter { it.speakerId.isBlank() && it.displayName.isNotBlank() }
             .associate { voice -> (voice.engineType to voice.engineId) to voice.displayName }
         return voicesList.filter { it.enabled && it.available && !it.excluded }.map { voice ->
+            val engineName = engineDisplayNames[voice.engineType to voice.engineId]
+                ?: engineTypeLabel(voice.engineType)
+            val displayName = voice.displayName.ifBlank { voice.speakerId }
+            val platform = if (voice.speakerId.isBlank()) {
+                null
+            } else {
+                VoicePlatformResolver.resolve(
+                    engineType = voice.engineType,
+                    engineId = voice.engineId,
+                    speakerId = voice.speakerId,
+                    displayName = displayName,
+                    engineName = engineName,
+                )
+            }
             ReadAloudVoiceItemUi(
                 id = voice.id,
-                name = voice.displayName.ifBlank { voice.speakerId },
+                name = displayName,
                 engineType = voice.engineType,
                 engineId = voice.engineId,
-                engineName = engineDisplayNames[voice.engineType to voice.engineId]
-                    ?: engineTypeLabel(voice.engineType),
+                engineName = engineName,
                 isSelected = isReadAloudVoiceSelected(
                     voice = voice,
                     narratorVoiceId = narratorBinding?.voiceId,
                     currentEngine = currentEngine,
                 ),
                 isEngineDefault = voice.speakerId.isBlank(),
+                speakerId = voice.speakerId,
+                platformKey = platform?.key.orEmpty(),
+                platformName = platform?.label.orEmpty(),
+                poolName = voicePoolLabels[voice.id].orEmpty(),
             )
         }.toImmutableList()
     }

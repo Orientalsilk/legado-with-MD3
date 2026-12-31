@@ -3498,6 +3498,7 @@
     <string name="cloud_tts_edit_voice_binding_notice">The engine and native voice cannot be changed while editing, to keep character assignments stable.</string>
     <string name="cloud_tts_step_voice">Voice</string>
     <string name="cloud_tts_search_voice">Search voice, language or ID</string>
+    <string name="cloud_tts_search_voice_platform">Search voice, platform, pool or ID</string>
     <string name="cloud_tts_loading_voices">Loading voices…</string>
     <string name="cloud_tts_no_matching_voice">No matching voice</string>
     <string name="cloud_tts_selected">Selected</string>

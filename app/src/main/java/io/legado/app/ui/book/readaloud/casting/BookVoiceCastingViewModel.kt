@@ -10,6 +10,7 @@ import io.legado.app.domain.gateway.ReadStyleGateway
 import io.legado.app.domain.model.readaloud.BookVoiceBinding
 import io.legado.app.domain.model.readaloud.ReadAloudVoice
 import io.legado.app.help.readaloud.cast.BookCastStore
+import io.legado.app.help.readaloud.cast.VoicePlatformResolver
 import io.legado.app.help.readaloud.cast.VoicePoolStore
 import io.legado.app.ui.book.knowledge.deleteCharacterAvatar
 import kotlinx.collections.immutable.toImmutableList
@@ -134,12 +135,23 @@ class BookVoiceCastingViewModel(
             )
         }
         val voiceOptions = voices.map { voice ->
+            val engineName = engineNames[voice.id] ?: voice.engineId
+            val platform = VoicePlatformResolver.resolve(
+                engineType = voice.engineType,
+                engineId = voice.engineId,
+                speakerId = voice.speakerId,
+                displayName = voice.displayName,
+                engineName = engineName,
+            )
             VoiceOptionUi(
                 id = voice.id,
                 name = voice.displayName,
                 engineType = voice.engineType,
-                engineName = engineNames[voice.id] ?: voice.engineId,
+                engineName = engineName,
                 selectable = voice.available && voice.enabled,
+                speakerId = voice.speakerId,
+                platformKey = platform?.key.orEmpty(),
+                platformName = platform?.label.orEmpty(),
             )
         }.sortedWith(
             compareByDescending<VoiceOptionUi> { it.selectable }

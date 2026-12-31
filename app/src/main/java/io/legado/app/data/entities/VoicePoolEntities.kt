@@ -92,3 +92,10 @@ data class VoicePoolMember(
     @ColumnInfo(defaultValue = "1")
     val enabled: Boolean = true,
 )
+/** 朗读音色面板用的轻量投影：一条成员关系对应的池名与启用状态。 */
+data class VoicePoolLabelRow(
+    val voiceId: String,
+    val poolName: String,
+    val enabled: Boolean,
+)
+

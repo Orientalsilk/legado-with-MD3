@@ -7,6 +7,8 @@ import io.legado.app.data.entities.ReadAloudVoiceEntity
 import io.legado.app.data.entities.VoicePoolEntity
 import io.legado.app.data.entities.VoicePoolGroupEntity
 import io.legado.app.domain.model.readaloud.ReadAloudVoice
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import org.koin.core.context.GlobalContext
 import java.util.UUID
 
@@ -104,6 +106,20 @@ object VoicePoolStore {
         }
         prefs().edit().putBoolean(KEY_GROUPS_SEEDED, true).apply()
     }
+
+    /**
+     * 音色 id → 主声音池名（仅启用池内启用成员）。
+     *
+     * 只做展示分组与搜索，不参与角色分配；池/成员变动时 Room 会重新发射，
+     * 音色面板无需重新进入即可看到新分组。
+     */
+    fun observeVoiceLabels(): Flow<Map<String, String>> =
+        appDb.voicePoolDao.observeVoicePoolLabels().map { rows ->
+            rows.asSequence()
+                .filter { it.enabled && it.poolName.isNotBlank() }
+                .groupBy({ it.voiceId }, { it.poolName })
+                .mapValues { (_, names) -> names.distinct().first() }
+        }
 
     /** 分组树（DFS 拉平，带 depth/path），根层在前、子组紧跟其父。 */
     suspend fun listGroups(): List<CastGroupRow> {

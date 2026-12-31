@@ -53,11 +53,14 @@ object CastAssignmentStore {
         val voiceEffect: String,
     )
 
-    /** 候选音色：poolNames = 所属声音池集合（选了池时音色下拉只显示该池成员）。 */
+    /** 候选音色：poolNames = 所属声音池集合；platform* 用于下拉分组与跨平台搜索。 */
     data class VoiceOption(
         val id: String,
         val displayName: String,
         val poolNames: Set<String>,
+        val platformKey: String = "",
+        val platformName: String = "",
+        val searchText: String = "",
     )
 
     /** 分配弹层一次性数据（候选 + 当前分配回填 + 池/音色全集供行内编辑）。 */
@@ -157,7 +160,27 @@ object CastAssignmentStore {
         val poolOf = VoicePoolStore.voicePoolMap()
         val effects = VoiceEffectStore.enabledNames()
         val voices = appDb.readAloudVoiceDao.getEnabledVoices()
-            .map { VoiceOption(it.id, it.displayName, poolOf[it.id].orEmpty()) }
+            .map { voice ->
+                val platform = VoicePlatformResolver.resolve(
+                    engineType = voice.engineType,
+                    engineId = voice.engineId,
+                    speakerId = voice.speakerId,
+                    displayName = voice.displayName,
+                    engineName = "",
+                )
+                VoiceOption(
+                    id = voice.id,
+                    displayName = voice.displayName,
+                    poolNames = poolOf[voice.id].orEmpty(),
+                    platformKey = platform?.key.orEmpty(),
+                    platformName = platform?.label.orEmpty(),
+                    searchText = listOf(
+                        platform?.key.orEmpty(),
+                        platform?.label.orEmpty(),
+                        voice.speakerId,
+                    ).joinToString(" "),
+                )
+            }
         val assignment = appDb.chapterRoleAssignmentDao.getOne(bookUrl, chapterIndex, ordinal)
         val character = assignment?.let { appDb.castCharacterDao.getById(it.characterId) }
         return SheetData(

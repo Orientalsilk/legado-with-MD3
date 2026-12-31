@@ -7,8 +7,10 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
 import io.legado.app.data.entities.VoicePoolEntity
+import io.legado.app.data.entities.VoicePoolLabelRow
 import io.legado.app.data.entities.VoicePoolGroupEntity
 import io.legado.app.data.entities.VoicePoolMember
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface VoicePoolDao {
@@ -39,6 +41,15 @@ interface VoicePoolDao {
 
     @Query("SELECT * FROM voice_pool_members")
     suspend fun getAllMembers(): List<VoicePoolMember>
+
+    /** 音色 → 声音池归属（监听成员表变化，供朗读音色面板按声音池分组）。 */
+    @Query(
+        "SELECT m.voiceId AS voiceId, p.name AS poolName, " +
+            "(p.enabled AND m.enabled) AS enabled " +
+            "FROM voice_pool_members m INNER JOIN voice_pools p ON p.id = m.poolId " +
+            "ORDER BY p.name COLLATE NOCASE"
+    )
+    fun observeVoicePoolLabels(): Flow<List<VoicePoolLabelRow>>
 
     @Query("SELECT * FROM voice_pool_members WHERE poolId = :poolId")
     suspend fun getMembers(poolId: String): List<VoicePoolMember>

@@ -73,11 +73,23 @@ import io.legado.app.ui.widget.components.text.AppText
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
-/** 下拉候选项：key 为稳定 id（角色 id / 音色 id / 池名），label 为显示文本。 */
+/**
+ * 下拉候选项：key 为稳定 id（角色 id / 音色 id / 池名），label 为显示文本。
+ *
+ * [group] 非空时列表按它分段（音色按平台归类：bdetts / 小米语音 / Google Gemini 等）；
+ * [searchText] 放不进 label 的搜索关键词（平台名、平台键、speakerId 等），输入筛选时一起匹配。
+ */
 data class CastOption(
     val key: String,
     val label: String,
-)
+    val group: String = "",
+    val searchText: String = "",
+) {
+    fun matches(query: String): Boolean =
+        label.contains(query, ignoreCase = true) ||
+            searchText.contains(query, ignoreCase = true) ||
+            group.contains(query, ignoreCase = true)
+}
 
 /**
  * 角色分配悬浮窗的键盘作用域：窗口内置空 [LocalSoftwareKeyboardController]，Compose 侧的
@@ -283,7 +295,7 @@ fun CastFieldStack(
                     if (!spec.hasDropdown || browseAllId == spec.id || query.isEmpty()) {
                         spec.options
                     } else {
-                        spec.options.filter { it.label.contains(query, ignoreCase = true) }
+                        spec.options.filter { it.matches(query) }
                     }
                 }
                 CastFieldShell(
@@ -395,7 +407,7 @@ private const val CANDIDATE_FADE_OUT_MS = 110
 
 /** 候选列表的圆角与最大高度（与圆角下拉菜单同一档圆角）。 */
 private val CANDIDATE_CORNER_RADIUS = 16.dp
-private val CANDIDATE_MAX_HEIGHT = 200.dp
+private val CANDIDATE_MAX_HEIGHT = 240.dp
 
 /** 整屏唯一的那个真输入框。 */
 @Composable
@@ -484,20 +496,36 @@ private fun CastOptionList(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
             )
         }
-        options.forEach { option ->
-            AppText(
-                text = option.label,
-                style = LegadoTheme.typography.bodyLarge,
-                color = LegadoTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    // 同三角：选项可点击但绝不可聚焦，否则点中项就抢走输入框焦点→键盘收起
-                    .focusProperties { canFocus = false }
-                    .clickable { onSelected(option) }
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-            )
+        // 按 group 聚合，不能假设上游传入顺序已经按平台排好：数据库按 displayName 排序时，
+        // 同一平台的音色会被其它平台/旧数据隔开；如果只在相邻项之间打标题，会重复出现多个同名分组头。
+        options.groupBy { it.group }.forEach { (group, groupOptions) ->
+            if (group.isNotBlank()) {
+                AppText(
+                    text = group,
+                    style = LegadoTheme.typography.labelMediumEmphasized,
+                    color = LegadoTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 2.dp),
+                )
+            }
+            groupOptions.forEach { option ->
+                AppText(
+                    text = option.label,
+                    style = LegadoTheme.typography.bodyLarge,
+                    color = LegadoTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        // 同三角：选项可点击但绝不可聚焦，否则点中项就抢走输入框焦点→键盘收起
+                        .focusProperties { canFocus = false }
+                        .clickable { onSelected(option) }
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                )
+            }
         }
     }
 }

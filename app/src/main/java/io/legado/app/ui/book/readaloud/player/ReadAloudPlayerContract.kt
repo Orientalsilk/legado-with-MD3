@@ -63,6 +63,14 @@ data class ReadAloudVoiceItemUi(
     val isSelected: Boolean = false,
     /** 引擎级条目（没有具体 speaker），在音色列表里作为该引擎的默认音色。 */
     val isEngineDefault: Boolean = false,
+    /** 引擎原始音色键（MultiTTS 的 value），搜索与平台归类都要用到。 */
+    val speakerId: String = "",
+    /** 平台归类键，如 bdetts / cloud_gemini；无平台信息时为空。 */
+    val platformKey: String = "",
+    /** 平台显示名，如 bdetts / 小米语音 / Google Gemini。 */
+    val platformName: String = "",
+    /** 主声音池名，如 男性青年 / 女性青年；未入池时为空。 */
+    val poolName: String = "",
 )
 
 sealed interface ReadAloudPlayerSheet {

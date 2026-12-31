@@ -159,7 +159,14 @@ fun CastRoleEditorPanel(
     val voiceOptions = remember(data.voices, pool) {
         data.voices
             .filter { pool.isBlank() || it.poolNames.contains(pool.trim()) }
-            .map { CastOption(it.id, it.displayName) }
+            .map {
+                CastOption(
+                    key = it.id,
+                    label = it.displayName,
+                    group = it.platformName,
+                    searchText = listOf(it.platformKey, it.platformName, it.searchText).joinToString(" "),
+                )
+            }
     }
     Column(
         modifier = Modifier
@@ -297,10 +304,22 @@ fun CastNarratorEditorPanel(
     val options = remember(voices, defaultLabel) {
         listOf(CastOption("", defaultLabel)) +
             voices.filter { it.selectable }.map { voice ->
+                val platform = voice.platformName.ifBlank { voice.engineName }
+                val label = if (platform.isBlank() || voice.name.contains(platform, ignoreCase = true)) {
+                    voice.name
+                } else {
+                    "${voice.name} · $platform"
+                }
                 CastOption(
-                    voice.id,
-                    listOf(voice.name, voice.engineName)
-                        .filter(String::isNotBlank).joinToString(" · "),
+                    key = voice.id,
+                    label = label,
+                    group = voice.platformName,
+                    searchText = listOf(
+                        voice.platformKey,
+                        voice.platformName,
+                        voice.engineName,
+                        voice.speakerId,
+                    ).joinToString(" "),
                 )
             }
     }

@@ -57,6 +57,9 @@ data class VoiceOptionUi(
     /** 引擎显示名（查不到时退回原始 engineId）。 */
     val engineName: String,
     val selectable: Boolean,
+    val speakerId: String = "",
+    val platformKey: String = "",
+    val platformName: String = "",
 )
 
 enum class CastingSubjectKind {

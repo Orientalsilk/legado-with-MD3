@@ -28,6 +28,35 @@ class VoicePoolTransferMultiTtsTest {
     }
 
     @Test
+    fun `adds platform prefix for legacy unprefixed entries without touching existing prefixes`() {
+        val legacy = """
+            男性青年:
+            - !!org.nobody.multitts.tts.role.VoiceItem
+              activate: true
+              group: 男性青年
+              name: Algieba
+              value: cloud_gemini_Algieba
+            - !!org.nobody.multitts.tts.role.VoiceItem
+              activate: true
+              group: 男性青年
+              name: bdetts·国学大师24k
+              value: bdetts_guoxue24k
+            - !!org.nobody.multitts.tts.role.VoiceItem
+              activate: true
+              group: 男性青年
+              name: 星河
+              value: xiaomi_xinghe
+        """.trimIndent()
+
+        val voices = VoicePoolTransfer.parseMultiTts(legacy).pools.single().voices
+
+        assertEquals("Google Gemini · Algieba", voices[0].displayName)
+        assertEquals("cloud_gemini_Algieba", voices[0].voiceName)
+        assertEquals("bdetts·国学大师24k", voices[1].displayName)
+        assertEquals("小米语音 · 星河", voices[2].displayName)
+    }
+
+    @Test
     fun `skips disabled entries and sound effect groups`() {
         val preview = VoicePoolTransfer.parseMultiTts(YAML)
 

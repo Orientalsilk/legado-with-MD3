@@ -82,11 +82,14 @@ object BookCastStore {
             .forEach { appDb.castCharacterDao.setSortOrder(it.id, 0) }
     }
 
-    /** 行内编辑候选：音色（id、显示名、所属池）+ 同书其它角色。 */
+    /** 行内编辑候选：音色（id、显示名、所属池、平台）+ 同书其它角色。 */
     data class VoiceCandidate(
         val id: String,
         val displayName: String,
         val poolNames: Set<String>,
+        val platformKey: String = "",
+        val platformName: String = "",
+        val searchText: String = "",
     )
 
     data class EditBundle(
@@ -104,7 +107,27 @@ object BookCastStore {
         return EditBundle(
             pools = pools,
             voices = appDb.readAloudVoiceDao.getEnabledVoices()
-                .map { VoiceCandidate(it.id, it.displayName, poolOf[it.id].orEmpty()) },
+                .map { voice ->
+                    val platform = VoicePlatformResolver.resolve(
+                        engineType = voice.engineType,
+                        engineId = voice.engineId,
+                        speakerId = voice.speakerId,
+                        displayName = voice.displayName,
+                        engineName = "",
+                    )
+                    VoiceCandidate(
+                        id = voice.id,
+                        displayName = voice.displayName,
+                        poolNames = poolOf[voice.id].orEmpty(),
+                        platformKey = platform?.key.orEmpty(),
+                        platformName = platform?.label.orEmpty(),
+                        searchText = listOf(
+                            platform?.key.orEmpty(),
+                            platform?.label.orEmpty(),
+                            voice.speakerId,
+                        ).joinToString(" "),
+                    )
+                },
             characters = appDb.castCharacterDao.getByBook(bookUrl)
                 .map { CastAssignmentStore.CastCandidate(it.id, it.name, it.poolLabel, it.voiceId, it.voiceEffect) },
             effects = VoiceEffectStore.enabledNames(),

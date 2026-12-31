@@ -119,7 +119,14 @@ fun ReadAloudCastSheet(
     val voiceOptions = remember(data.voices, pool) {
         data.voices
             .filter { pool.isBlank() || it.poolNames.contains(pool.trim()) }
-            .map { CastOption(it.id, it.displayName) }
+            .map {
+                CastOption(
+                    key = it.id,
+                    label = it.displayName,
+                    group = it.platformName,
+                    searchText = listOf(it.platformKey, it.platformName, it.searchText).joinToString(" "),
+                )
+            }
     }
 
     // 窗口内置空 Compose 键盘控制器：切换输入框不再先收再弹

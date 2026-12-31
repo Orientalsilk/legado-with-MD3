@@ -468,20 +468,23 @@ object VoicePoolTransfer {
         fun endItem() {
             if (!inItem) return
             inItem = false
-            val label = name.orEmpty()
+            val rawLabel = name.orEmpty()
             val key = value.orEmpty()
             val poolName = group.ifBlank { itemGroup }
-            if (label.isBlank() || key.isBlank() || poolName.isBlank()) return
+            if (rawLabel.isBlank() || key.isBlank() || poolName.isBlank()) return
             if (!enabled) {
                 disabled++
                 return
             }
-            if (isEffectText(poolName) || isEffectText(label) ||
+            if (isEffectText(poolName) || isEffectText(rawLabel) ||
                 key.contains("placeholder", ignoreCase = true)
             ) {
                 effects++
                 return
             }
+            // 新版 MultiTTS 导出已带「平台 · 音色名」；老导出里没带前缀的（Algieba 这类）
+            // 用 speakerId 反查平台补齐，修掉同一列表里有的带引擎前缀、有的不带。
+            val label = VoicePlatformResolver.normalizeImportedDisplayName(key, rawLabel)
             pools.getOrPut(poolName.take(VOICE_POOL_NAME_MAX)) { ArrayList() } +=
                 TtsServerVoice(label, key)
         }
