@@ -34,7 +34,7 @@ internal fun poolOrder(name: String): Int = when {
 
 /** 平台分组顺序：MultiTTS 自带离线引擎在前，在线/云端与未知平台在后，组内按名称。 */
 internal fun platformOrder(key: String): Int {
-    val k = key.lowercase(Locale.ROOT)
+    val k = VoicePlatformResolver.canonicalCode(key)
     return when {
         k == "family:baidu" || k.startsWith("bdetts") || k.startsWith("bdotts") -> 0
         k == "family:xiaomi" || k.startsWith("xiaomi") || k == "xinghe" -> 2
@@ -102,7 +102,7 @@ internal fun buildVoiceSections(
 internal fun searchVoices(voices: List<ReadAloudVoiceItemUi>, query: String): List<ReadAloudVoiceItemUi> {
     if (query.isBlank()) return emptyList()
     return voices.filter { voice ->
-        val family = VoicePlatformResolver.familyOf(voice.platformKey, voice.platformName)
+        val family = VoicePlatformResolver.familyOf(voice.platformKey, voice.platformName.ifBlank { voice.engineName })
         VoicePlatformResolver.matchesQuery(
             query,
             voice.name,

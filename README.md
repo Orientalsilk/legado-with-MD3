@@ -30,6 +30,7 @@
 - AI 角色分配采用身份锚定（`characterId`）与证据优先策略，避免别名冲突时误建同名新角色或强行猜人。
 - **云端音色失败同池替补**：多角色朗读中若云端音色（含 HTTP TTS、云 TTS 及需要网络的 MultiTTS 云音色）合成失败，会话内自动从同音色池临时挑选备选音色重试（离线音色不自动替换），每 2 分钟自动探测原音色是否恢复并切回。
 - 朗读控制面板与设置弹层排版清晰，播放状态轮询亮屏 100ms / 息屏 500ms 降频省电，`ExoPlayer` 卡死缓冲超时缩短至 30 秒。
+- **音色选择器与平台分组统一（`v3.26.31`）**：支持全局搜索（音色名、引擎、平台、声音池与 ID），拆分为「按平台 / 按角色」视图切换与对应筛选芯片两行；与 `multitts-md3` 共享 `VoicePlatformResolver` 单一 `PlatformSpec` 表与契约测试，修复未映射引擎分组 key 碰撞、别名双重前缀、多池截断、展开/折叠状态闪烁与 `narrator` 显示；统一 `ReadAloudCastSheet` / `CastRoleEditing` 候选映射并保持空 `group`（如「默认（跟随全局）」）无分组头；正文测量期精确剥离 `<<角色名（声音池）>>` 标记不外露。
 
 ### 4. 独立可用，也支持与 MultiTTS 协同
 **Legado with MD3** 与 [multitts-md3](https://github.com/Orientalsilk/multitts-md3) 是**两个完全独立的项目，彼此非强行绑定**：
@@ -52,6 +53,8 @@
 1. 安装 **JDK 21**。
 2. 在 `local.properties` 配置 `sdk.dir`（或设置 `ANDROID_HOME`），安装 Android 36 / 37.0 / 37.1 平台。
 3. 直接运行 Gradle 构建即可，无需初始化子模块或额外构建第三方 UI 组件。GitHub Actions 验证与 Release 工作流会自动安装所需 SDK 平台并仅打包 `arm64-v8a`。
+
+> **升级与签名说明**：本 fork 应用内更新指向 `Orientalsilk/legado-with-MD3` Releases（语义化 Tag 如 `v3.26.31`，资产名形如 `legado-<version>-core-arm64-v8a.apk`）。因个人正式签名与上游 `HapeLee/legado-with-MD3` 不同，首次切换请先备份书架与配置再卸载重装；后续版本可直接在应用内覆盖升级。
 
 ## ❤️ 致谢
 

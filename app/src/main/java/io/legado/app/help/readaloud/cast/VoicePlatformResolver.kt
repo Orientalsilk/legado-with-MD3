@@ -26,7 +26,6 @@ object VoicePlatformResolver {
         val familyKey: String,
         val familyLabel: String,
         val aliases: List<String> = emptyList(),
-        val familyTokens: List<String> = emptyList(),
     )
 
     // 顺序即展示/识别优先级（长的具体平台放前面，通配短的放后面）。
@@ -108,6 +107,11 @@ object VoicePlatformResolver {
             val key = if (label == "其他音色" || label == "其他") "other" else "other:$label"
             return Platform(key, label)
         }
+        if (canonical.startsWith("family:")) {
+            SPECS.firstOrNull { it.familyKey == canonical }?.let { return Platform(it.familyKey, it.familyLabel) }
+            val label = platformLabel.trim().ifBlank { canonical.removePrefix("family:") }.ifBlank { "其他音色" }
+            return Platform(canonical, label)
+        }
         SPEC_BY_CODE[canonical]?.let { return Platform(it.familyKey, it.familyLabel) }
         if (canonical.contains("huoshan")) return Platform("family:bytedance", "字节/火山")
         val label = platformLabel.trim().ifBlank { labelFor(canonical) }.ifBlank { "其他音色" }
@@ -123,8 +127,11 @@ object VoicePlatformResolver {
     fun labelFor(code: String): String {
         val canonical = canonicalCode(code)
         if (canonical.isEmpty()) return ""
+        if (canonical.startsWith("family:")) {
+            SPECS.firstOrNull { it.familyKey == canonical }?.let { return it.familyLabel }
+            return canonical.removePrefix("family:")
+        }
         SPEC_BY_CODE[canonical]?.let { return it.label }
-        if (canonical == "volc_translate" || canonical == "volc") return "火山翻译"
         if (canonical.startsWith(CLOUD_UNKNOWN_PREFIX)) {
             val token = canonical.removePrefix(CLOUD_UNKNOWN_PREFIX).trim()
             return if (token.isEmpty() || token == canonical) "云端引擎" else "云端 · $token"

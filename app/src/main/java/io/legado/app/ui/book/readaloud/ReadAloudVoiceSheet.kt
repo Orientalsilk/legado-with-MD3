@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -447,11 +448,15 @@ private fun GroupFilterRow(
                 }
             }
         }
-        if (poolNames.isNotEmpty() || platformOptions.isNotEmpty()) {
+        val activeFiltersNotEmpty = if (groupMode == VoiceGroupMode.Platform) {
+            poolNames.isNotEmpty()
+        } else {
+            platformOptions.isNotEmpty()
+        }
+        if (activeFiltersNotEmpty) {
             LazyRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp),
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 content = filters,
             )
@@ -467,30 +472,21 @@ private fun GroupedVoiceList(
     showPlatformInSubtitle: Boolean = true,
     collapsible: Boolean = false,
     initialCollapsedKeys: Set<String> = emptySet(),
+    resetKey: Any = Unit,
     modifier: Modifier = Modifier,
 ) {
     val sectionKeys = remember(groups) { groups.map { it.key } }
-    // 折叠状态按当前分组集合重置：切换「按平台 / 按角色」或筛选后，默认展开当前选中音色所在组
-    // （无选中时展开第一组），其余组收起；用户手动点开/收起后在本次面板打开期间保持。
-    // 不把 sectionKeys 当 remember 的 key：搜索/筛选导致分组集合变化时不再重置用户手动折叠状态。
-    // 仅在分组集合真的变化时把新出现的分组默认收起，并丢弃已消失分组的记录。
-    var knownSectionKeys by remember { mutableStateOf(sectionKeys.toSet()) }
-    var collapsedKeys by remember {
-        mutableStateOf(
-            if (collapsible) initialCollapsedKeys.filterTo(HashSet()) { it in sectionKeys } else emptySet(),
-        )
+    // 仅在切换 collapsible / resetKey（如按平台 <-> 按角色）时按 initialCollapsedKeys 初始化；
+    // 同一模式内搜索或过滤即使分组完全无交集，也保留 userOverrides，且不在组合期间写状态。
+    val initialExpandedKeys = remember(collapsible, resetKey) {
+        if (collapsible) sectionKeys.filterTo(HashSet()) { it !in initialCollapsedKeys } else sectionKeys.toSet()
     }
-    LaunchedEffect(sectionKeys, collapsible) {
-        val currentKeys = sectionKeys.toSet()
-        if (!collapsible) {
-            collapsedKeys = emptySet()
-        } else {
-            val added = currentKeys.filter { it !in knownSectionKeys }
-            collapsedKeys = (collapsedKeys intersect currentKeys) + added
-        }
-        knownSectionKeys = currentKeys
+    var userOverrides by remember(collapsible, resetKey) {
+        mutableStateOf<Map<String, Boolean>>(emptyMap())
     }
-    val allCollapsed = collapsible && sectionKeys.isNotEmpty() && sectionKeys.all { it in collapsedKeys }
+    fun isCollapsed(key: String): Boolean =
+        collapsible && (userOverrides[key] ?: (key !in initialExpandedKeys))
+    val allCollapsed = collapsible && sectionKeys.isNotEmpty() && sectionKeys.all(::isCollapsed)
     LazyColumn(
         modifier = modifier
             .fillMaxWidth()
@@ -499,12 +495,12 @@ private fun GroupedVoiceList(
     ) {
         groups.forEachIndexed { index, section ->
             if (showHeaders) {
-                val expanded = !collapsible || section.key !in collapsedKeys
+                val collapsed = isCollapsed(section.key)
                 item(key = "section:${section.key}") {
                     PlatformHeader(
                         label = section.label,
                         count = section.voices.size,
-                        expanded = expanded,
+                        expanded = !collapsed,
                         // 「全部收起/展开」内联到首组标题行尾，不再单独占一整行浪费高度。
                         toggleAllLabel = if (collapsible && groups.size > 1 && index == 0) {
                             stringResource(
@@ -514,25 +510,22 @@ private fun GroupedVoiceList(
                             null
                         },
                         onToggleAll = if (collapsible && groups.size > 1 && index == 0) {
-                            { collapsedKeys = if (allCollapsed) emptySet() else sectionKeys.toSet() }
+                            {
+                                val nextCollapsed = !allCollapsed
+                                userOverrides = userOverrides + sectionKeys.associateWith { nextCollapsed }
+                            }
                         } else {
                             null
                         },
                         onToggle = if (collapsible) {
-                            {
-                                collapsedKeys = if (section.key in collapsedKeys) {
-                                    collapsedKeys - section.key
-                                } else {
-                                    collapsedKeys + section.key
-                                }
-                            }
+                            { userOverrides = userOverrides + (section.key to !collapsed) }
                         } else {
                             null
                         },
                     )
                 }
             }
-            if (!collapsible || section.key !in collapsedKeys) {
+            if (!isCollapsed(section.key)) {
                 items(section.voices, key = { it.id }) { voice ->
                     VoiceRow(
                         voice = voice,
@@ -575,6 +568,7 @@ private fun VoiceList(
         showHeaders = showHeaders,
         collapsible = showHeaders,
         initialCollapsedKeys = initialCollapsed,
+        resetKey = groupMode,
         modifier = modifier,
     )
 }

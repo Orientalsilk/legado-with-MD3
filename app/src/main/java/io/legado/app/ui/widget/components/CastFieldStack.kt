@@ -481,8 +481,9 @@ private fun CastOptionList(
 ) {
     val shape = RoundedCornerShape(CANDIDATE_CORNER_RADIUS)
     // 分组只在候选或分组键变化时重算，避免每次重组都 groupBy 整份音色表。
+    // 空 group（例如「默认（跟随全局）」）保留为无分组头顶部项，不归入「其他音色」。
     val grouped = remember(options) {
-        options.groupBy { it.group.ifBlank { "其他音色" } }
+        options.groupBy { it.group.trim() }
     }
     Column(
         modifier = Modifier
@@ -508,16 +509,18 @@ private fun CastOptionList(
         // 按 group 聚合，不能假设上游传入顺序已经按平台排好：数据库按 displayName 排序时，
         // 同一平台的音色会被其它平台/旧数据隔开；如果只在相邻项之间打标题，会重复出现多个同名分组头。
         grouped.forEach { (group, groupOptions) ->
-            AppText(
-                text = group,
-                style = LegadoTheme.typography.labelMediumEmphasized,
-                color = LegadoTheme.colorScheme.primary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 2.dp),
-            )
+            if (group.isNotBlank()) {
+                AppText(
+                    text = group,
+                    style = LegadoTheme.typography.labelMediumEmphasized,
+                    color = LegadoTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 2.dp),
+                )
+            }
             groupOptions.forEach { option ->
                 AppText(
                     text = option.label,
