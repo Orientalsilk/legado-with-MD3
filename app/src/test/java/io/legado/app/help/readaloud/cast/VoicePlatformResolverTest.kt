@@ -21,9 +21,53 @@ class VoicePlatformResolverTest {
         assertPlatform("xinghe_xinghe", "xiaomi", "小米语音")
         assertPlatform("xiaomi_xinghe", "xiaomi", "小米语音")
         assertPlatform("msctts_zh-CN-Xiaoxiao", "microsoft", "微软离线")
+        assertPlatform("microsoft_translate_zh-CN-Xiaoxiao", "microsoft_translate", "微软翻译")
+        assertPlatform("mstrans_zh-CN-YunxiaNeural_1", "microsoft_translate", "微软翻译")
+        assertPlatform("微软翻译", "microsoft_translate", "微软翻译")
+        assertPlatform("ms_zh-CN-Xiaoxiao", "ms", "微软离线")
         assertPlatform("cloud_custom_voice_1", "cloud_custom", "云端 · custom")
         assertNull(VoicePlatformResolver.platformFromVoiceId("custom_voice"))
         assertNull(VoicePlatformResolver.platformFromVoiceId(""))
+    }
+
+    @Test
+    fun `groups same company engines into one platform family`() {
+        assertEquals(
+            VoicePlatformResolver.Platform("family:microsoft", "微软"),
+            VoicePlatformResolver.familyOf("microsoft", "微软离线"),
+        )
+        assertEquals(
+            VoicePlatformResolver.Platform("family:microsoft", "微软"),
+            VoicePlatformResolver.familyOf("microsoft_translate", "微软翻译"),
+        )
+        assertEquals(
+            VoicePlatformResolver.Platform("family:microsoft", "微软"),
+            VoicePlatformResolver.familyOf("edgetts", "Edge"),
+        )
+        assertEquals(
+            VoicePlatformResolver.Platform("family:baidu", "百度"),
+            VoicePlatformResolver.familyOf("bdetts", "bdetts"),
+        )
+        assertEquals(
+            VoicePlatformResolver.Platform("family:baidu", "百度"),
+            VoicePlatformResolver.familyOf("bdotts", "bdotts"),
+        )
+        assertEquals(
+            VoicePlatformResolver.Platform("family:bytedance", "字节/火山"),
+            VoicePlatformResolver.familyOf("bytedance", "字节离线"),
+        )
+        assertEquals(
+            VoicePlatformResolver.Platform("family:bytedance", "字节/火山"),
+            VoicePlatformResolver.familyOf("volc_translate", "火山翻译"),
+        )
+        assertEquals(
+            VoicePlatformResolver.Platform("family:xiaomi", "小米"),
+            VoicePlatformResolver.familyOf("cloud_mimo", "小米 MiMo"),
+        )
+        assertEquals(
+            VoicePlatformResolver.Platform("family:xfpeiyin", "讯飞"),
+            VoicePlatformResolver.familyOf("xfpeiyin", "讯飞配音"),
+        )
     }
 
     @Test
@@ -100,6 +144,52 @@ class VoicePlatformResolverTest {
         assertTrue(VoicePlatformResolver.matchesQuery("小米", "星河", "小米语音"))
         assertTrue(VoicePlatformResolver.matchesQuery("cloud_gemini", "Algieba", "cloud_gemini_Algieba"))
         assertFalse(VoicePlatformResolver.matchesQuery("不存在的平台", "Algieba", "Google Gemini"))
+    }
+
+    @Test
+    fun `display label prefers concrete multit ts engine over host shell name`() {
+        val cases = listOf(
+            Triple("mstrans_zh-CN-YunxiaNeural_1", "云夏", "微软翻译"),
+            Triple("xiaomi_xiaoai_xinghe_1", "小爱星河", "小米语音"),
+            Triple("bdetts_yuan-qi-zheng-tai", "元气正太", "bdetts"),
+            Triple("bdotts_zh-CN-XiaoxiaoNeural", "晓晓", "bdotts"),
+            Triple("edgetts_zh-CN-YunxiaNeural_1", "云夏", "Edge"),
+            Triple("huoshan_tts.other.BV061_streaming_1", "男童-云亦", "火山翻译"),
+            Triple("xfpeiyin_ningning_16_1", "宁宁", "讯飞配音"),
+        )
+        cases.forEach { (speakerId, displayName, expected) ->
+            assertEquals(
+                expected,
+                VoicePlatformResolver.displayLabel(
+                    engineType = "system",
+                    engineId = VoicePlatformResolver.MULTITTS_PACKAGE,
+                    speakerId = speakerId,
+                    displayName = displayName,
+                    engineName = "MultiTTS",
+                ),
+            )
+        }
+        // 没有平台线索的旧 MultiTTS 音色保留原引擎名兜底，不能显示成空白。
+        assertEquals(
+            "MultiTTS",
+            VoicePlatformResolver.displayLabel(
+                engineType = "system",
+                engineId = VoicePlatformResolver.MULTITTS_PACKAGE,
+                speakerId = "mystery_voice",
+                displayName = "神秘音色",
+                engineName = "MultiTTS",
+            ),
+        )
+    }
+
+    @Test
+    fun `family label groups engines by company`() {
+        assertEquals("微软", VoicePlatformResolver.familyLabel("microsoft_translate", "微软翻译"))
+        assertEquals("微软", VoicePlatformResolver.familyLabel("edgetts", "Edge"))
+        assertEquals("百度", VoicePlatformResolver.familyLabel("bdetts", "bdetts"))
+        assertEquals("百度", VoicePlatformResolver.familyLabel("bdotts", "bdotts"))
+        assertEquals("字节/火山", VoicePlatformResolver.familyLabel("volc_translate", "火山翻译"))
+        assertEquals("小米", VoicePlatformResolver.familyLabel("xiaomi", "小米语音"))
     }
 
     private fun assertPlatform(voiceId: String, key: String, label: String) {

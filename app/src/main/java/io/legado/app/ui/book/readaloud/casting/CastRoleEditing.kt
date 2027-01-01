@@ -24,6 +24,7 @@ import io.legado.app.R
 import io.legado.app.feature.reader.core.cast.CastMarkers
 import io.legado.app.help.readaloud.cast.BookCastStore
 import io.legado.app.help.readaloud.cast.VoiceAudition
+import io.legado.app.help.readaloud.cast.VoicePlatformResolver
 import io.legado.app.ui.widget.components.CastFieldSpec
 import io.legado.app.ui.widget.components.CastFieldStack
 import io.legado.app.ui.widget.components.CastOption
@@ -160,11 +161,19 @@ fun CastRoleEditorPanel(
         data.voices
             .filter { pool.isBlank() || it.poolNames.contains(pool.trim()) }
             .map {
+                val engine = it.platformName.trim()
+                val family = VoicePlatformResolver.familyLabel(it.platformKey, it.platformName)
+                // 分组头按公司/品牌（微软 / 百度 / 字节/火山…），行内仍带具体引擎名，和选择音色页一致
+                val label = if (engine.isBlank() || it.displayName.contains(engine, ignoreCase = true)) {
+                    it.displayName
+                } else {
+                    "${it.displayName} · $engine"
+                }
                 CastOption(
                     key = it.id,
-                    label = it.displayName,
-                    group = it.platformName,
-                    searchText = listOf(it.platformKey, it.platformName, it.searchText).joinToString(" "),
+                    label = label,
+                    group = family,
+                    searchText = listOf(it.platformKey, it.platformName, family, it.searchText).joinToString(" "),
                 )
             }
     }
@@ -305,6 +314,7 @@ fun CastNarratorEditorPanel(
         listOf(CastOption("", defaultLabel)) +
             voices.filter { it.selectable }.map { voice ->
                 val platform = voice.platformName.ifBlank { voice.engineName }
+                val family = VoicePlatformResolver.familyLabel(voice.platformKey, voice.platformName)
                 val label = if (platform.isBlank() || voice.name.contains(platform, ignoreCase = true)) {
                     voice.name
                 } else {
@@ -313,10 +323,11 @@ fun CastNarratorEditorPanel(
                 CastOption(
                     key = voice.id,
                     label = label,
-                    group = voice.platformName,
+                    group = family,
                     searchText = listOf(
                         voice.platformKey,
                         voice.platformName,
+                        family,
                         voice.engineName,
                         voice.speakerId,
                     ).joinToString(" "),

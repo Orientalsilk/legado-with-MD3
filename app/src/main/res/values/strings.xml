@@ -3499,6 +3499,11 @@
     <string name="cloud_tts_step_voice">Voice</string>
     <string name="cloud_tts_search_voice">Search voice, language or ID</string>
     <string name="cloud_tts_search_voice_platform">Search voice, platform, pool or ID</string>
+    <string name="cloud_tts_group_by_platform">By platform</string>
+    <string name="cloud_tts_collapse_all">Collapse all</string>
+    <string name="cloud_tts_expand_all">Expand all</string>
+    <string name="cloud_tts_group_by_role">By role</string>
+    <string name="cloud_tts_clear_filter">Clear filters</string>
     <string name="cloud_tts_loading_voices">Loading voices…</string>
     <string name="cloud_tts_no_matching_voice">No matching voice</string>
     <string name="cloud_tts_selected">Selected</string>

@@ -15,7 +15,7 @@ jobs:
   stale:
 
     runs-on: ubuntu-latest
-    if: ${{ github.repository == 'HapeLee/legado-with-MD3' }}
+    if: ${{ github.repository == 'Orientalsilk/legado-with-MD3' }}
     permissions:
       issues: write
 

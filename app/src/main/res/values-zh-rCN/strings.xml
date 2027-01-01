@@ -3495,6 +3495,11 @@
     <string name="cloud_tts_step_voice">音色</string>
     <string name="cloud_tts_search_voice">搜索音色、语言或 ID</string>
     <string name="cloud_tts_search_voice_platform">搜索音色、平台、声音池或 ID</string>
+    <string name="cloud_tts_group_by_platform">按平台</string>
+    <string name="cloud_tts_collapse_all">全部收起</string>
+    <string name="cloud_tts_expand_all">全部展开</string>
+    <string name="cloud_tts_group_by_role">按角色</string>
+    <string name="cloud_tts_clear_filter">清空筛选</string>
     <string name="cloud_tts_loading_voices">正在获取音色…</string>
     <string name="cloud_tts_no_matching_voice">没有匹配的音色</string>
     <string name="cloud_tts_selected">已选择</string>

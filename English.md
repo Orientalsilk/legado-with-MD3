@@ -1,8 +1,8 @@
 # Legado with MD3
 
 <p align="left">
-  <a href="https://github.com/HapeLee/legado-with-MD3">简体中文</a> ｜ 
-  <a href="https://github.com/HapeLee/legado-with-MD3/blob/main/English.md">English</a>
+  <a href="https://github.com/Orientalsilk/legado-with-MD3">简体中文</a> ｜ 
+  <a href="https://github.com/Orientalsilk/legado-with-MD3/blob/main/English.md">English</a>
 </p>
 
 ---

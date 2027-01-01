@@ -168,7 +168,7 @@ jobs:
       - name: Release Apk Sign
         # fork PR 不提供签名 secrets；维护者推送 PR 时 actor 仍可能是 HapeLee。
         # 外部 PR 只验证 Release/R8；同仓 PR 和受信任的原有构建保持签名行为。
-        if: ${{ github.actor == 'HapeLee' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        if: ${{ github.repository_owner == 'Orientalsilk' && github.actor == 'Orientalsilk' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
         shell: bash
         run: |
           echo "${{ secrets.SIGNING_KEY }}" | base64 -d >"$GITHUB_WORKSPACE/app/my-release-key.jks"
@@ -277,7 +277,7 @@ jobs:
   create_release:
     needs: [ prepare, build ]
     # 只有 Release APK workflow 调用时才发布；普通 Auto Build 仍然只构建产物。
-    if: inputs.publish && github.actor == 'HapeLee' && github.ref == 'refs/heads/main'
+    if: inputs.publish && github.repository_owner == 'Orientalsilk' && github.actor == 'Orientalsilk' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

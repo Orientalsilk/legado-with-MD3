@@ -229,7 +229,16 @@ object VoicePoolStore {
                 ReadAloudVoice.ENGINE_HTTP -> httpNames[engineId]
                 else -> null
             }
-            voice.id to (name ?: engineId)
+            val baseName = name ?: engineId
+            // 副行显示具体引擎名（小米语音 / 微软翻译 / Edge / bdetts 等），不能把宿主壳名
+            // 「MultiTTS」当引擎名；解析规则与选择音色页共用 VoicePlatformResolver。
+            voice.id to VoicePlatformResolver.displayLabel(
+                engineType = voice.engineType,
+                engineId = engineId,
+                speakerId = voice.speakerId,
+                displayName = voice.displayName,
+                engineName = baseName,
+            )
         }
     }
 

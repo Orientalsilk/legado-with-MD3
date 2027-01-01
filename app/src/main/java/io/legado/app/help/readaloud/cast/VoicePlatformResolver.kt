@@ -36,9 +36,14 @@ object VoicePlatformResolver {
         "cloud_mimo",
         "cloud_zhipu",
         "cloud_openai",
+        "microsoft_translate",
+        "ms_translate",
+        "mstranslate",
+        "mstrans",
         "volc_translate",
         "http_aispeech",
         "xfpeiyin",
+        "bingtts",
         "microsoft",
         "msctts",
         "bytedance",
@@ -51,11 +56,16 @@ object VoicePlatformResolver {
         "sogou",
         "vivo",
         "ggtrans",
+        "ms",
     )
 
     private val CODE_ALIASES = mapOf(
         "xinghe" to "xiaomi",
         "msctts" to "microsoft",
+        "ms_translate" to "microsoft_translate",
+        "mstranslate" to "microsoft_translate",
+        "mstrans" to "microsoft_translate",
+        "bingtts" to "microsoft_translate",
         "cloud_alibaba" to "cloud_dashscope",
         "cloud_fish" to "cloud_fishaudio",
         "cloud_openai_compat" to "cloud_openaicompat",
@@ -66,8 +76,10 @@ object VoicePlatformResolver {
         "volc_translate" to "火山翻译",
         "bdetts" to "bdetts",
         "bdotts" to "bdotts",
-        "bytedance" to "bytedance",
+        "bytedance" to "字节离线",
         "microsoft" to "微软离线",
+        "ms" to "微软离线",
+        "microsoft_translate" to "微软翻译",
         "xiaomi" to "小米语音",
         "edgetts" to "Edge",
         "baidu" to "百度",
@@ -87,6 +99,44 @@ object VoicePlatformResolver {
         "cloud_openai" to "OpenAI",
     )
 
+    /** 所属公司/品牌分组：同一家公司的在线、离线、翻译引擎合并为一组，副行仍显示具体引擎名。 */
+    fun familyOf(platformKey: String, platformLabel: String): Platform {
+        val canonical = canonicalCode(platformKey)
+        if (canonical.isEmpty()) {
+            val label = platformLabel.trim().ifBlank { "其他音色" }
+            return Platform("other", label)
+        }
+        val familyKey = when {
+            canonical == "family:microsoft" || canonical in MICROSOFT_FAMILY -> "family:microsoft"
+            canonical == "family:baidu" || canonical in BAIDU_FAMILY -> "family:baidu"
+            canonical == "family:bytedance" || canonical in BYTEDANCE_FAMILY || canonical.contains("huoshan") -> "family:bytedance"
+            canonical == "family:xiaomi" || canonical in XIAOMI_FAMILY -> "family:xiaomi"
+            canonical == "family:xfpeiyin" || canonical == "xfpeiyin" -> "family:xfpeiyin"
+            canonical == "family:google" || canonical in GOOGLE_FAMILY -> "family:google"
+            !canonical.startsWith("engine:") && !canonical.startsWith("family:") && canonical != "other" &&
+                PLATFORM_LABELS.containsKey(canonical) -> canonical
+            else -> canonical
+        }
+        val familyLabel = when (familyKey) {
+            "family:microsoft" -> "微软"
+            "family:baidu" -> "百度"
+            "family:bytedance" -> "字节/火山"
+            "family:xiaomi" -> "小米"
+            "family:xfpeiyin" -> "讯飞"
+            "family:google" -> "Google"
+            else -> platformLabel.trim().ifBlank { labelFor(familyKey) }.ifBlank { "其他音色" }
+        }
+        return Platform(familyKey, familyLabel)
+    }
+
+    private val MICROSOFT_FAMILY = setOf(
+        "microsoft", "microsoft_translate", "edgetts", "cloud_azure", "ms",
+    )
+    private val BAIDU_FAMILY = setOf("bdetts", "bdotts", "baidu")
+    private val BYTEDANCE_FAMILY = setOf("bytedance", "volc_translate", "volc", "cloud_volcengine")
+    private val XIAOMI_FAMILY = setOf("xiaomi", "cloud_mimo")
+    private val GOOGLE_FAMILY = setOf("ggtrans", "cloud_gemini")
+
     /** 从名称前缀反查平台用：包含平台键与中文标签，长的优先避免短前缀误吃。 */
     private val PREFIX_TOKENS: List<Pair<String, String>> = buildList {
         PLATFORM_LABELS.forEach { (code, label) -> add(label.lowercase(Locale.ROOT) to code) }
@@ -99,6 +149,7 @@ object VoicePlatformResolver {
         add("aliyun" to "cloud_dashscope")
         add("fish" to "cloud_fishaudio")
         add("openai兼容" to "cloud_openaicompat")
+        add("微软翻译" to "microsoft_translate")
         add("小米" to "xiaomi")
         add("讯飞" to "xfpeiyin")
         add("微软" to "microsoft")
@@ -145,6 +196,8 @@ object VoicePlatformResolver {
             }
             if (token.length > CLOUD_UNKNOWN_PREFIX.length) return platformOf(token)
         }
+        // 旧数据/宿主 voiceId 直接写中文引擎名（如 value=微软翻译）
+        platformFromDisplayPrefix(raw)?.let { return it }
         return null
     }
 
@@ -198,6 +251,33 @@ object VoicePlatformResolver {
         val label = engineName.ifBlank { engineId }.ifBlank { "其他音色" }
         return Platform(key = "engine:$engineType:$engineId", label = label)
     }
+
+    /**
+     * 统一给界面副行/候选列表用的「具体引擎名」：MultiTTS 音色按 speakerId/名称前缀解析到
+     * 小米语音 / 微软翻译 / Edge / bdetts 等具体引擎，不再把宿主壳名「MultiTTS」当引擎名；
+     * 其它系统/云/HTTP 引擎回落到引擎自身显示名。
+     */
+    fun displayLabel(
+        engineType: String,
+        engineId: String,
+        speakerId: String,
+        displayName: String,
+        engineName: String,
+    ): String {
+        val resolved = resolve(
+            engineType = engineType,
+            engineId = engineId,
+            speakerId = speakerId,
+            displayName = displayName,
+            engineName = engineName,
+        )?.label?.trim().orEmpty()
+        if (resolved.isNotEmpty() && resolved != "其他音色") return resolved
+        return engineName.trim().ifBlank { engineId.trim() }.ifBlank { "其他音色" }
+    }
+
+    /** 所属公司/品牌分组标签，供角色配音等下拉选择按公司归组（与选择音色页一致）。 */
+    fun familyLabel(platformKey: String, platformName: String): String =
+        familyOf(platformKey, platformName).label
 
     /** 导入 MultiTTS 时把老数据里没带平台前缀的名称补成统一格式；已带前缀时原样返回。 */
     fun normalizeImportedDisplayName(speakerId: String, displayName: String): String {

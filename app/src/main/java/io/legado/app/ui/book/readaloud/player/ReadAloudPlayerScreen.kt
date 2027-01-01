@@ -518,11 +518,15 @@ private fun CoverPage(
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            val activeEngineLabel = state.voices.firstOrNull { it.isSelected }
+                ?.let { it.platformName.ifBlank { it.engineName } }
+                .orEmpty()
+                .ifBlank { state.engineName }
             TextCard(
                 text = stringResource(
                     R.string.read_aloud_speaker_engine,
                     state.speakerName.ifBlank { stringResource(R.string.voice_role_narrator) },
-                    state.engineName.ifBlank { stringResource(R.string.read_aloud_default_tts) },
+                    activeEngineLabel.ifBlank { stringResource(R.string.read_aloud_default_tts) },
                 ),
                 onClick = { onIntent(ReadAloudPlayerIntent.OpenSheet(ReadAloudPlayerSheet.Voice)) },
             )
