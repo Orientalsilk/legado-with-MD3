@@ -367,8 +367,9 @@ class ReaderChapterBlockMeasurer(
                         val rubyText = item.style.ruby?.takeIf { it.isNotEmpty() }
                         val inlineStart = inline.size
                         // 多角色分配：按标记切段；无标记时单段，行为与原版一致
-                        val castPieces: List<Pair<String, CastMarkers.Match?>> =
-                            if (activeCastTracker != null) splitCastPieces(item.value) else listOf(item.value to null)
+                        // 标记始终从可见文本里剥掉：只有角色胶囊开关打开时才渲染为胶囊，
+                        // 关闭状态/无跟踪器时直接吞掉标记本身，绝不让 `<<名字（池）>>` 原样露在正文里。
+                        val castPieces: List<Pair<String, CastMarkers.Match?>> = splitCastPieces(item.value)
                         var offset = 0
                         for ((pieceText, pieceMarker) in castPieces) {
                         val pieceEnd = offset + pieceText.length
@@ -464,20 +465,23 @@ class ReaderChapterBlockMeasurer(
                             }
                         }
                         if (pieceMarker != null) {
-                            val markerOrdinal = castTracker!!.lastCastOrdinal
-                            val withEffect = castHasVoiceEffect(pieceMarker.name, markerOrdinal)
-                            inline += ReaderMeasuredInlineItem.RoleCast(
-                                widthPx = castCapsuleWidthPx(
-                                    pieceMarker.name, pieceMarker.voicePoolLabel, true, withEffect
-                                ),
-                                heightPx = castCapsuleHeightPx,
-                                chapterPosition = item.chapterPosition + offset,
-                                raw = pieceMarker.raw,
-                                name = pieceMarker.name,
-                                voicePoolLabel = pieceMarker.voicePoolLabel,
-                                quoteOrdinal = markerOrdinal,
-                                voiceEffectMark = withEffect,
-                            )
+                            if (activeCastTracker != null) {
+                                val markerOrdinal = castTracker?.lastCastOrdinal ?: -1
+                                val withEffect = castHasVoiceEffect(pieceMarker.name, markerOrdinal)
+                                inline += ReaderMeasuredInlineItem.RoleCast(
+                                    widthPx = castCapsuleWidthPx(
+                                        pieceMarker.name, pieceMarker.voicePoolLabel, true, withEffect
+                                    ),
+                                    heightPx = castCapsuleHeightPx,
+                                    chapterPosition = item.chapterPosition + offset,
+                                    raw = pieceMarker.raw,
+                                    name = pieceMarker.name,
+                                    voicePoolLabel = pieceMarker.voicePoolLabel,
+                                    quoteOrdinal = markerOrdinal,
+                                    voiceEffectMark = withEffect,
+                                )
+                            }
+                            // 无论是否渲染胶囊，标记占用的正文位置都要跳过，保持 chapterPosition 对齐。
                             offset += pieceMarker.raw.length
                         }
                         }

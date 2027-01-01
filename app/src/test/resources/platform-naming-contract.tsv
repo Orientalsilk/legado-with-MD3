@@ -1,0 +1,13 @@
+alias	canonical	label	familyKey	familyLabel
+ms_translate	microsoft_translate	微软翻译	family:microsoft	微软
+mstrans	microsoft_translate	微软翻译	family:microsoft	微软
+bdetts	bdetts	百度离线	family:baidu	百度
+bdotts	bdotts	百度在线	family:baidu	百度
+microsoft	microsoft	微软离线	family:microsoft	微软
+msctts	microsoft	微软离线	family:microsoft	微软
+edgetts	edgetts	Edge	family:microsoft	微软
+xiaomi	xiaomi	小米语音	family:xiaomi	小米
+xinghe	xiaomi	小米语音	family:xiaomi	小米
+bytedance	bytedance	字节在线	family:bytedance	字节/火山
+volc_translate	volc_translate	火山翻译	family:bytedance	字节/火山
+cloud_gemini	cloud_gemini	Google Gemini	family:google	Google

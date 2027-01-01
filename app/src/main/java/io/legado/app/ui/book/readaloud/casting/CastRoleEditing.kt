@@ -28,6 +28,7 @@ import io.legado.app.help.readaloud.cast.VoicePlatformResolver
 import io.legado.app.ui.widget.components.CastFieldSpec
 import io.legado.app.ui.widget.components.CastFieldStack
 import io.legado.app.ui.widget.components.CastOption
+import io.legado.app.ui.widget.components.voiceCastOption
 import io.legado.app.ui.widget.components.VoiceAuditionButton
 import io.legado.app.ui.widget.components.alert.AppAlertDialog
 import io.legado.app.ui.widget.components.button.PrimaryButton
@@ -161,19 +162,13 @@ fun CastRoleEditorPanel(
         data.voices
             .filter { pool.isBlank() || it.poolNames.contains(pool.trim()) }
             .map {
-                val engine = it.platformName.trim()
-                val family = VoicePlatformResolver.familyLabel(it.platformKey, it.platformName)
-                // 分组头按公司/品牌（微软 / 百度 / 字节/火山…），行内仍带具体引擎名，和选择音色页一致
-                val label = if (engine.isBlank() || it.displayName.contains(engine, ignoreCase = true)) {
-                    it.displayName
-                } else {
-                    "${it.displayName} · $engine"
-                }
-                CastOption(
+                // 统一口径：按厂商族分组，行内带具体引擎后缀；与段级分配、旁白编辑保持同一份映射。
+                voiceCastOption(
                     key = it.id,
-                    label = label,
-                    group = family,
-                    searchText = listOf(it.platformKey, it.platformName, family, it.searchText).joinToString(" "),
+                    displayName = it.displayName,
+                    platformKey = it.platformKey,
+                    platformName = it.platformName,
+                    searchText = it.searchText,
                 )
             }
     }
@@ -313,24 +308,13 @@ fun CastNarratorEditorPanel(
     val options = remember(voices, defaultLabel) {
         listOf(CastOption("", defaultLabel)) +
             voices.filter { it.selectable }.map { voice ->
-                val platform = voice.platformName.ifBlank { voice.engineName }
-                val family = VoicePlatformResolver.familyLabel(voice.platformKey, voice.platformName)
-                val label = if (platform.isBlank() || voice.name.contains(platform, ignoreCase = true)) {
-                    voice.name
-                } else {
-                    "${voice.name} · $platform"
-                }
-                CastOption(
+                voiceCastOption(
                     key = voice.id,
-                    label = label,
-                    group = family,
-                    searchText = listOf(
-                        voice.platformKey,
-                        voice.platformName,
-                        family,
-                        voice.engineName,
-                        voice.speakerId,
-                    ).joinToString(" "),
+                    displayName = voice.name,
+                    platformKey = voice.platformKey,
+                    platformName = voice.platformName,
+                    engineName = voice.engineName,
+                    extraSearch = voice.speakerId,
                 )
             }
     }

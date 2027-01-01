@@ -24,6 +24,8 @@ object AppUpdateGitHub : AppUpdate.AppUpdateInterface {
 
     private val otherSettingsGateway get() = org.koin.core.context.GlobalContext.get().get<io.legado.app.domain.gateway.OtherSettingsGateway>()
 
+    // 应用内更新只查本 fork 的 Release：本包使用个人签名（artifacts 里的个人正式包），
+    // 与上游 HapeLee/legado-with-MD3 官方签名不同，不能互相覆盖安装。
     private const val repoPath = "Orientalsilk/legado-with-MD3"
     private const val githubApiBaseUrl = "https://api.github.com/repos/$repoPath/releases"
     private const val manifestTimeoutMillis = 2500L

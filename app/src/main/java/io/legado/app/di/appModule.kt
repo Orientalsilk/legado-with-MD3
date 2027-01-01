@@ -778,7 +778,19 @@ val appModule = module {
     }
     viewModelOf(::CloudTtsViewModel)
     viewModelOf(::TtsCacheViewModel)
-    singleOf(::ReadAloudPlayerCoordinator)
+    // 声音池标签流显式注入：Coordinator 不再在内部直接访问全局单例，测试也能传 emptyFlow()。
+    single {
+        ReadAloudPlayerCoordinator(
+            application = get(),
+            sessionStore = get(),
+            readAloudSettingsGateway = get(),
+            bookRepository = get(),
+            voiceGateway = get(),
+            httpTtsRepository = get(),
+            syncReadAloudVoicesUseCase = get(),
+            voicePoolLabelsFlow = io.legado.app.help.readaloud.cast.VoicePoolStore.observeVoiceLabels(),
+        )
+    }
     /**
      * 朗读播放界面状态宿主。
      *

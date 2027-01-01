@@ -45,6 +45,7 @@ import io.legado.app.ui.widget.components.CastFieldStack
 import io.legado.app.ui.widget.components.CastImeScope
 import io.legado.app.ui.widget.components.CastOption
 import io.legado.app.ui.widget.components.VoiceAuditionButton
+import io.legado.app.ui.widget.components.voiceCastOption
 import io.legado.app.ui.widget.components.button.series.MediumOutlinedButton
 import io.legado.app.ui.widget.components.button.series.MediumPlainButton
 import io.legado.app.ui.widget.components.button.series.MediumTonalButton
@@ -120,11 +121,12 @@ fun ReadAloudCastSheet(
         data.voices
             .filter { pool.isBlank() || it.poolNames.contains(pool.trim()) }
             .map {
-                CastOption(
+                voiceCastOption(
                     key = it.id,
-                    label = it.displayName,
-                    group = it.platformName,
-                    searchText = listOf(it.platformKey, it.platformName, it.searchText).joinToString(" "),
+                    displayName = it.displayName,
+                    platformKey = it.platformKey,
+                    platformName = it.platformName,
+                    searchText = it.searchText,
                 )
             }
     }

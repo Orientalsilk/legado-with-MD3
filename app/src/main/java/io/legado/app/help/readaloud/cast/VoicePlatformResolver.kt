@@ -6,11 +6,9 @@ import java.util.Locale
 /**
  * 音色平台归类（MultiTTS 离线/在线引擎 + 其它朗读引擎共用）。
  *
- * 平台信息的权威来源是 MultiTTS 的 speakerId（也就是 voice_pool.yaml 的 `value`），例如
- * `cloud_gemini_Algieba` → Google Gemini、`bdetts_xxx` → bdetts、`xiaomi_xxx` → 小米语音。
- * 老数据没有统一平台前缀时，再从 displayName 的「平台 · 音色名」前缀兜底识别。
- * 规则与 MultiTTS 侧 [VoicePlatformNaming] 保持一致（两边各自维护一份纯 Kotlin/Java 实现，
- * 因为两个项目互相独立、没有代码依赖）。
+ * 所有平台元数据收束在单一 [SPECS] 表里：规范键、显示名、所属厂商族、别名、识别前缀都由这一张表派生，
+ * 不再分别维护 KNOWN_CODES / CODE_ALIASES / PLATFORM_LABELS / familyOf 多套平行列表。
+ * 规则与 MultiTTS 侧 VoicePlatformNaming 保持同一份平台口径（两边独立实现，无代码依赖）。
  */
 object VoicePlatformResolver {
 
@@ -21,131 +19,65 @@ object VoicePlatformResolver {
         val label: String,
     )
 
-    /** 按最长前缀优先排列，匹配时要求后面是结尾或边界分隔符。 */
-    private val KNOWN_CODES = listOf(
-        "cloud_openaicompat",
-        "cloud_openai_compat",
-        "cloud_volcengine",
-        "cloud_dashscope",
-        "cloud_alibaba",
-        "cloud_fishaudio",
-        "cloud_fish",
-        "cloud_gemini",
-        "cloud_azure",
-        "cloud_polly",
-        "cloud_mimo",
-        "cloud_zhipu",
-        "cloud_openai",
-        "microsoft_translate",
-        "ms_translate",
-        "mstranslate",
-        "mstrans",
-        "volc_translate",
-        "http_aispeech",
-        "xfpeiyin",
-        "bingtts",
-        "microsoft",
-        "msctts",
-        "bytedance",
-        "edgetts",
-        "xiaomi",
-        "xinghe",
-        "bdetts",
-        "bdotts",
-        "baidu",
-        "sogou",
-        "sougou",
-        "vivo",
-        "ggtrans",
-        "ms",
+    /** 单个平台的完整规格：一张表同时决定解析、显示名与厂商族归类。 */
+    data class PlatformSpec(
+        val code: String,
+        val label: String,
+        val familyKey: String,
+        val familyLabel: String,
+        val aliases: List<String> = emptyList(),
+        val familyTokens: List<String> = emptyList(),
     )
 
-    private val CODE_ALIASES = mapOf(
-        "xinghe" to "xiaomi",
-        "msctts" to "microsoft",
-        "ms_translate" to "microsoft_translate",
-        "mstranslate" to "microsoft_translate",
-        "mstrans" to "microsoft_translate",
-        "bingtts" to "microsoft_translate",
-        "cloud_alibaba" to "cloud_dashscope",
-        "cloud_fish" to "cloud_fishaudio",
-        "cloud_openai_compat" to "cloud_openaicompat",
-        "sougou" to "sogou",
+    // 顺序即展示/识别优先级（长的具体平台放前面，通配短的放后面）。
+    private val SPECS: List<PlatformSpec> = listOf(
+        PlatformSpec("xfpeiyin", "讯飞配音", "family:xfpeiyin", "讯飞"),
+        PlatformSpec("volc_translate", "火山翻译", "family:bytedance", "字节/火山", aliases = listOf("volc")),
+        PlatformSpec("bdetts", "百度离线", "family:baidu", "百度"),
+        PlatformSpec("bdotts", "百度在线", "family:baidu", "百度"),
+        PlatformSpec("bytedance", "字节在线", "family:bytedance", "字节/火山"),
+        PlatformSpec("microsoft", "微软离线", "family:microsoft", "微软", aliases = listOf("msctts")),
+        PlatformSpec("ms", "微软离线", "family:microsoft", "微软"),
+        PlatformSpec(
+            "microsoft_translate", "微软翻译", "family:microsoft", "微软",
+            aliases = listOf("ms_translate", "mstranslate", "mstrans", "bingtts"),
+        ),
+        PlatformSpec("xiaomi", "小米语音", "family:xiaomi", "小米", aliases = listOf("xinghe")),
+        PlatformSpec("edgetts", "Edge", "family:microsoft", "微软"),
+        PlatformSpec("baidu", "百度", "family:baidu", "百度"),
+        PlatformSpec("sogou", "搜狗TTS", "sogou", "搜狗TTS", aliases = listOf("sougou")),
+        PlatformSpec("vivo", "vivo", "vivo", "vivo"),
+        PlatformSpec("ggtrans", "Google", "family:google", "Google"),
+        PlatformSpec("http_aispeech", "爱吆语音", "http_aispeech", "爱吆语音"),
+        PlatformSpec("cloud_dashscope", "阿里云百炼", "cloud_dashscope", "阿里云百炼", aliases = listOf("cloud_alibaba")),
+        PlatformSpec("cloud_mimo", "小米 MiMo", "family:xiaomi", "小米"),
+        PlatformSpec("cloud_fishaudio", "Fish Audio", "cloud_fishaudio", "Fish Audio", aliases = listOf("cloud_fish")),
+        PlatformSpec("cloud_azure", "微软 Azure", "family:microsoft", "微软"),
+        PlatformSpec("cloud_polly", "Amazon Polly", "cloud_polly", "Amazon Polly"),
+        PlatformSpec("cloud_volcengine", "火山引擎", "family:bytedance", "字节/火山"),
+        PlatformSpec("cloud_gemini", "Google Gemini", "family:google", "Google"),
+        PlatformSpec("cloud_zhipu", "智谱 GLM", "cloud_zhipu", "智谱 GLM"),
+        PlatformSpec("cloud_openaicompat", "OpenAI 兼容", "cloud_openaicompat", "OpenAI 兼容", aliases = listOf("cloud_openai_compat")),
+        PlatformSpec("cloud_openai", "OpenAI", "cloud_openai", "OpenAI"),
     )
 
-    private val PLATFORM_LABELS = linkedMapOf(
-        "xfpeiyin" to "讯飞配音",
-        "volc_translate" to "火山翻译",
-        "bdetts" to "bdetts",
-        "bdotts" to "bdotts",
-        "bytedance" to "字节在线",
-        "microsoft" to "微软离线",
-        "ms" to "微软离线",
-        "microsoft_translate" to "微软翻译",
-        "xiaomi" to "小米语音",
-        "edgetts" to "Edge",
-        "baidu" to "百度",
-        "sogou" to "搜狗TTS",
-        "vivo" to "vivo",
-        "ggtrans" to "Google",
-        "http_aispeech" to "爱吆语音",
-        "cloud_dashscope" to "阿里云百炼",
-        "cloud_mimo" to "小米 MiMo",
-        "cloud_fishaudio" to "Fish Audio",
-        "cloud_azure" to "微软 Azure",
-        "cloud_polly" to "Amazon Polly",
-        "cloud_volcengine" to "火山引擎",
-        "cloud_gemini" to "Google Gemini",
-        "cloud_zhipu" to "智谱 GLM",
-        "cloud_openaicompat" to "OpenAI 兼容",
-        "cloud_openai" to "OpenAI",
-    )
+    private val SPEC_BY_CODE: Map<String, PlatformSpec> = SPECS.associateBy { it.code }
 
-    /** 所属公司/品牌分组：同一家公司的在线、离线、翻译引擎合并为一组，副行仍显示具体引擎名。 */
-    fun familyOf(platformKey: String, platformLabel: String): Platform {
-        val canonical = canonicalCode(platformKey)
-        if (canonical.isEmpty() || canonical == "other") {
-            val label = platformLabel.trim().ifBlank { "其他音色" }
-            // 「other」下可能混着多个未映射引擎（不同 engineName）：键必须按显示名区分，
-            // 否则 LazyColumn 会出现两个 key 相同的分组头并直接崩溃。
-            val key = if (label == "其他音色") "other" else "other:$label"
-            return Platform(key, label)
-        }
-        val familyKey = when {
-            canonical == "family:microsoft" || canonical in MICROSOFT_FAMILY -> "family:microsoft"
-            canonical == "family:baidu" || canonical in BAIDU_FAMILY -> "family:baidu"
-            canonical == "family:bytedance" || canonical in BYTEDANCE_FAMILY || canonical.contains("huoshan") -> "family:bytedance"
-            canonical == "family:xiaomi" || canonical in XIAOMI_FAMILY -> "family:xiaomi"
-            canonical == "family:xfpeiyin" || canonical == "xfpeiyin" -> "family:xfpeiyin"
-            canonical == "family:google" || canonical in GOOGLE_FAMILY -> "family:google"
-            !canonical.startsWith("engine:") && !canonical.startsWith("family:") && canonical != "other" &&
-                PLATFORM_LABELS.containsKey(canonical) -> canonical
-            else -> canonical
-        }
-        val familyLabel = when (familyKey) {
-            "family:microsoft" -> "微软"
-            "family:baidu" -> "百度"
-            "family:bytedance" -> "字节/火山"
-            "family:xiaomi" -> "小米"
-            "family:xfpeiyin" -> "讯飞"
-            "family:google" -> "Google"
-            else -> platformLabel.trim().ifBlank { labelFor(familyKey) }.ifBlank { "其他音色" }
-        }
-        return Platform(familyKey, familyLabel)
+    private val ALIAS_TO_CANONICAL: Map<String, String> = buildMap {
+        SPECS.forEach { spec -> spec.aliases.forEach { put(it, spec.code) } }
     }
 
-    private val MICROSOFT_FAMILY = setOf(
-        "microsoft", "microsoft_translate", "edgetts", "cloud_azure", "ms",
-    )
-    private val BAIDU_FAMILY = setOf("bdetts", "bdotts", "baidu")
-    private val BYTEDANCE_FAMILY = setOf("bytedance", "volc_translate", "volc", "cloud_volcengine")
-    private val XIAOMI_FAMILY = setOf("xiaomi", "cloud_mimo")
-    private val GOOGLE_FAMILY = setOf("ggtrans", "cloud_gemini")
+    /** 从 speakerId/平台键解析时尝试的前缀 token（规范码 + 别名），长的优先，避免短前缀误吃。 */
+    private val KNOWN_CODES: List<String> = buildList {
+        SPECS.forEach { add(it.code) }
+        ALIAS_TO_CANONICAL.keys.forEach { add(it) }
+    }.distinct().sortedByDescending { it.length }
 
-    /** 从名称前缀反查平台用：包含平台键与中文标签，长的优先避免短前缀误吃。 */
+    /** 从显示名前缀反查平台：包含平台键与中文标签，长的优先。 */
     private val PREFIX_TOKENS: List<Pair<String, String>> = buildList {
-        PLATFORM_LABELS.forEach { (code, label) -> add(label.lowercase(Locale.ROOT) to code) }
-        CODE_ALIASES.forEach { (alias, canonical) -> add(alias.lowercase(Locale.ROOT) to canonical) }
+        // 先放中文显示名与别名，再放规范码；distinctBy 保留首次出现的那一条。
+        SPECS.forEach { add(it.label.lowercase(Locale.ROOT) to it.code) }
+        ALIAS_TO_CANONICAL.forEach { (alias, canonical) -> add(alias.lowercase(Locale.ROOT) to canonical) }
         KNOWN_CODES.forEach { add(it.lowercase(Locale.ROOT) to canonicalCode(it)) }
         add("gemini" to "cloud_gemini")
         add("azure" to "cloud_azure")
@@ -164,16 +96,34 @@ object VoicePlatformResolver {
 
     private val CLOUD_UNKNOWN_PREFIX = "cloud_"
 
+    /**
+     * 所属公司/品牌分组：同一家公司的在线、离线、翻译引擎合并为一组，副行仍显示具体引擎名。
+     */
+    fun familyOf(platformKey: String, platformLabel: String): Platform {
+        val canonical = canonicalCode(platformKey)
+        if (canonical.isEmpty() || canonical == "other") {
+            val label = platformLabel.trim().ifBlank { "其他音色" }
+            // 「other」下可能混着多个未映射引擎（不同 engineName）：键必须按显示名区分，
+            // 否则 LazyColumn 会出现两个 key 相同的分组头并直接崩溃。
+            val key = if (label == "其他音色" || label == "其他") "other" else "other:$label"
+            return Platform(key, label)
+        }
+        SPEC_BY_CODE[canonical]?.let { return Platform(it.familyKey, it.familyLabel) }
+        if (canonical.contains("huoshan")) return Platform("family:bytedance", "字节/火山")
+        val label = platformLabel.trim().ifBlank { labelFor(canonical) }.ifBlank { "其他音色" }
+        return Platform(canonical, label)
+    }
+
     fun canonicalCode(code: String?): String {
         val c = code?.trim()?.lowercase(Locale.ROOT).orEmpty()
         if (c.isEmpty()) return ""
-        return CODE_ALIASES[c] ?: c
+        return ALIAS_TO_CANONICAL[c] ?: c
     }
 
     fun labelFor(code: String): String {
         val canonical = canonicalCode(code)
         if (canonical.isEmpty()) return ""
-        PLATFORM_LABELS[canonical]?.let { return it }
+        SPEC_BY_CODE[canonical]?.let { return it.label }
         if (canonical == "volc_translate" || canonical == "volc") return "火山翻译"
         if (canonical.startsWith(CLOUD_UNKNOWN_PREFIX)) {
             val token = canonical.removePrefix(CLOUD_UNKNOWN_PREFIX).trim()

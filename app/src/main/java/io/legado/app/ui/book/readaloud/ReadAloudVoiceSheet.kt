@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -91,24 +92,7 @@ fun ReadAloudVoiceSheet(
             .map { (key, items) -> VoiceEngineGroup(key, items.first().engineName, items) }
     }
     val searchResults = remember(voices, searchQuery) {
-        if (searchQuery.isBlank()) {
-            emptyList()
-        } else {
-            voices.filter { voice ->
-                val family = VoicePlatformResolver.familyOf(voice.platformKey, voice.platformName)
-                VoicePlatformResolver.matchesQuery(
-                    searchQuery,
-                    voice.name,
-                    voice.engineName,
-                    voice.platformName,
-                    voice.platformKey,
-                    family.label,
-                    family.key,
-                    voice.poolName,
-                    voice.speakerId,
-                )
-            }
-        }
+        searchVoices(voices, searchQuery)
     }
     val selectedGroup = selectedEngineKey?.let { key -> engineGroups.firstOrNull { it.key == key } }
     val searching = searchQuery.isNotBlank()
@@ -130,24 +114,44 @@ fun ReadAloudVoiceSheet(
         } else {
             stringResource(R.string.cloud_tts_select_voice)
         },
-        startAction = selectedGroup?.takeIf { !searching }?.let {
-            {
-                MediumTonalButton(
-                    onClick = clearNavigation,
-                    icon = AppIcons.Back,
-                    contentDescription = stringResource(R.string.back),
-                )
+        // 搜索态也保留左上角返回：先清空搜索回到原页面，再按一次才回引擎列表 / 关闭。
+        startAction = when {
+            searching -> {
+                {
+                    MediumTonalButton(
+                        onClick = { searchQuery = "" },
+                        icon = AppIcons.Back,
+                        contentDescription = stringResource(R.string.back),
+                    )
+                }
             }
+
+            selectedGroup != null -> {
+                {
+                    MediumTonalButton(
+                        onClick = clearNavigation,
+                        icon = AppIcons.Back,
+                        contentDescription = stringResource(R.string.back),
+                    )
+                }
+            }
+
+            else -> null
         },
     ) {
-        // 二级页接管返回：先回到引擎列表，不关闭整个 sheet。与首页模块管理一致，
-        // 手势进度实时驱动缩放/淡出，松手后才真正回退。
+        // 二级页/搜索态接管返回：搜索态先清空搜索，二级页回引擎列表，不关闭整个 sheet。
         PredictiveBackHandler(
-            enabled = show && selectedGroup != null && !searching,
+            enabled = show && (selectedGroup != null || searching),
         ) { progress ->
             try {
-                progress.collect { event -> backProgress = event.progress }
-                clearNavigation()
+                if (searching) {
+                    // 搜索态只接管一次返回：清空搜索词即可，不播放二级页退场缩放。
+                    progress.collect { }
+                    searchQuery = ""
+                } else {
+                    progress.collect { event -> backProgress = event.progress }
+                    clearNavigation()
+                }
             } finally {
                 backProgress = 0f
             }
@@ -385,35 +389,47 @@ private fun GroupFilterRow(
     selectedPlatformKey: String?,
     onPlatformSelected: (String?) -> Unit,
 ) {
-    LazyRow(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(top = 8.dp, bottom = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        item(key = "mode:platform") {
+        // 第一行：视图维度切换（按平台 / 按角色），不随横向滚动丢失。
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             ToggleChip(
                 label = stringResource(R.string.cloud_tts_group_by_platform),
                 selected = groupMode == VoiceGroupMode.Platform,
                 onToggle = { onGroupModeChange(VoiceGroupMode.Platform) },
             )
-        }
-        item(key = "mode:role") {
             ToggleChip(
                 label = stringResource(R.string.cloud_tts_group_by_role),
                 selected = groupMode == VoiceGroupMode.Role,
                 onToggle = { onGroupModeChange(VoiceGroupMode.Role) },
             )
         }
-        if (groupMode == VoiceGroupMode.Platform) {
-            if (poolNames.isNotEmpty()) {
-                item(key = "pool:all") {
-                    ToggleChip(
-                        label = stringResource(R.string.all),
-                        selected = selectedPoolName == null,
-                        onToggle = { onPoolSelected(null) },
-                    )
-                }
+        // 第二行：当前维度下的筛选 chip（平台模式筛声音池，角色模式筛平台）。
+        val filters: LazyListScope.() -> Unit = {
+            item(key = "filter:all") {
+                ToggleChip(
+                    label = stringResource(R.string.all),
+                    selected = if (groupMode == VoiceGroupMode.Platform) {
+                        selectedPoolName == null
+                    } else {
+                        selectedPlatformKey == null
+                    },
+                    onToggle = {
+                        if (groupMode == VoiceGroupMode.Platform) onPoolSelected(null)
+                        else onPlatformSelected(null)
+                    },
+                )
+            }
+            if (groupMode == VoiceGroupMode.Platform) {
                 items(poolNames, key = { "pool:$it" }) { poolName ->
                     ToggleChip(
                         label = poolName,
@@ -421,16 +437,7 @@ private fun GroupFilterRow(
                         onToggle = { onPoolSelected(poolName) },
                     )
                 }
-            }
-        } else {
-            if (platformOptions.isNotEmpty()) {
-                item(key = "platform:all") {
-                    ToggleChip(
-                        label = stringResource(R.string.all),
-                        selected = selectedPlatformKey == null,
-                        onToggle = { onPlatformSelected(null) },
-                    )
-                }
+            } else {
                 items(platformOptions, key = { "platform:${it.key}" }) { platform ->
                     ToggleChip(
                         label = platform.label,
@@ -440,44 +447,15 @@ private fun GroupFilterRow(
                 }
             }
         }
-    }
-}
-
-private enum class VoiceGroupMode {
-    Platform,
-    Role,
-}
-
-/** 朗读候选里的声音池顺序：主角/儿童/少年/青年/中年/老年，其次自定义池按名称。 */
-private fun poolOrder(name: String): Int = when {
-    name.contains("主角") -> 0
-    name.contains("童") -> 1
-    name.contains("少年") -> 2
-    name.contains("青年") -> 3
-    name.contains("中年") -> 4
-    name.contains("老年") -> 5
-    else -> 6
-}
-
-/** 平台分组顺序：MultiTTS 自带离线引擎在前，在线/云端与未知平台在后，组内按名称。 */
-private fun platformOrder(key: String): Int {
-    val k = key.lowercase()
-    return when {
-        k == "family:baidu" || k.startsWith("bdetts") || k.startsWith("bdotts") -> 0
-        k == "family:xiaomi" || k.startsWith("xiaomi") || k == "xinghe" -> 2
-        k == "family:xfpeiyin" || k.startsWith("xfpeiyin") -> 3
-        k == "family:bytedance" || k.startsWith("volc") || k == "huoshan" -> 4
-        k.startsWith("bytedance") || k.startsWith("volcengine") -> 5
-        k == "family:microsoft" || k.startsWith("microsoft") || k == "msctts" || k == "ms" -> 6
-        k.startsWith("cloud_") -> 7
-        k.startsWith("edge") || k == "edgetts" -> 8
-        k.startsWith("baidu") -> 9
-        k == "family:google" || k.startsWith("ggtrans") -> 12
-        k.startsWith("sogou") -> 10
-        k.startsWith("vivo") -> 11
-        k == "http_aispeech" -> 13
-        k == "other" -> 99
-        else -> 50
+        if (poolNames.isNotEmpty() || platformOptions.isNotEmpty()) {
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                content = filters,
+            )
+        }
     }
 }
 
@@ -519,24 +497,7 @@ private fun GroupedVoiceList(
             .heightIn(max = 420.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (collapsible && showHeaders && groups.size > 1) {
-            item(key = "collapse-all") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    MediumTonalButton(
-                        onClick = {
-                            collapsedKeys = if (allCollapsed) emptySet() else sectionKeys.toSet()
-                        },
-                        text = stringResource(
-                            if (allCollapsed) R.string.cloud_tts_expand_all else R.string.cloud_tts_collapse_all,
-                        ),
-                    )
-                }
-            }
-        }
-        groups.forEach { section ->
+        groups.forEachIndexed { index, section ->
             if (showHeaders) {
                 val expanded = !collapsible || section.key !in collapsedKeys
                 item(key = "section:${section.key}") {
@@ -544,6 +505,19 @@ private fun GroupedVoiceList(
                         label = section.label,
                         count = section.voices.size,
                         expanded = expanded,
+                        // 「全部收起/展开」内联到首组标题行尾，不再单独占一整行浪费高度。
+                        toggleAllLabel = if (collapsible && groups.size > 1 && index == 0) {
+                            stringResource(
+                                if (allCollapsed) R.string.cloud_tts_expand_all else R.string.cloud_tts_collapse_all,
+                            )
+                        } else {
+                            null
+                        },
+                        onToggleAll = if (collapsible && groups.size > 1 && index == 0) {
+                            { collapsedKeys = if (allCollapsed) emptySet() else sectionKeys.toSet() }
+                        } else {
+                            null
+                        },
                         onToggle = if (collapsible) {
                             {
                                 collapsedKeys = if (section.key in collapsedKeys) {
@@ -579,39 +553,7 @@ private fun VoiceList(
     modifier: Modifier = Modifier,
 ) {
     val sections = remember(voices, groupMode) {
-        when (groupMode) {
-            VoiceGroupMode.Platform -> voices
-                .groupBy { voice ->
-                    val family = VoicePlatformResolver.familyOf(voice.platformKey, voice.platformName)
-                    VoicePlatformKey(key = family.key, label = family.label)
-                }
-                .map { (key, items) ->
-                    VoiceSection(
-                        key = key.key,
-                        label = key.label,
-                        voices = items.sortedWith(
-                            compareBy({ poolOrder(it.poolName) }, { it.name.lowercase() }),
-                        ),
-                    )
-                }
-                .sortedWith(compareBy({ platformOrder(it.key) }, { it.label }))
-
-            VoiceGroupMode.Role -> voices
-                .groupBy { voice -> voice.poolName.trim().ifEmpty { "其他" } }
-                .map { (pool, items) ->
-                    VoiceSection(
-                        key = "pool:$pool",
-                        label = pool,
-                        voices = items.sortedWith(
-                            compareBy(
-                                { platformOrder(it.platformKey.ifBlank { it.engineName }) },
-                                { it.name.lowercase() },
-                            ),
-                        ),
-                    )
-                }
-                .sortedWith(compareBy({ poolOrder(if (it.label == "其他") "" else it.label) }, { it.label }))
-        }
+        buildVoiceSections(voices, groupMode)
     }
     val engineName = voices.firstOrNull()?.engineName.orEmpty()
     // 只有存在多个分组，或平台名与引擎名不同（如 MultiTTS 下的 bdetts/Google Gemini）时才画分组头；
@@ -649,19 +591,7 @@ private fun SearchVoiceList(
         return
     }
     val groups = remember(voices) {
-        voices.groupBy { voice ->
-            val family = VoicePlatformResolver.familyOf(
-                voice.platformKey,
-                voice.platformName.ifBlank { voice.engineName },
-            )
-            VoicePlatformKey(key = family.key, label = family.label)
-        }.map { (key, items) ->
-            VoiceSection(
-                key = key.key,
-                label = key.label,
-                voices = items,
-            )
-        }.sortedWith(compareBy({ platformOrder(it.key) }, { it.label }))
+        buildVoiceSections(voices, VoiceGroupMode.Platform)
     }
     GroupedVoiceList(
         groups = groups,
@@ -676,15 +606,39 @@ private fun PlatformHeader(
     label: String,
     count: Int,
     expanded: Boolean = true,
+    toggleAllLabel: String? = null,
+    onToggleAll: (() -> Unit)? = null,
     onToggle: (() -> Unit)? = null,
 ) {
-    val headerContent: @Composable RowScope.() -> Unit = {
+    val rowModifier = Modifier
+        .fillMaxWidth()
+        .then(if (onToggle != null) Modifier.clickable(onClick = onToggle) else Modifier)
+        .padding(
+            start = 4.dp,
+            end = 4.dp,
+            top = if (onToggle != null) 8.dp else 6.dp,
+            bottom = if (onToggle != null) 4.dp else 2.dp,
+        )
+    Row(
+        modifier = rowModifier,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         AppText(
             text = "$label · $count",
             style = LegadoTheme.typography.labelMediumEmphasized,
             color = LegadoTheme.colorScheme.primary,
             modifier = Modifier.weight(1f),
         )
+        if (toggleAllLabel != null && onToggleAll != null) {
+            AppText(
+                text = toggleAllLabel,
+                style = LegadoTheme.typography.labelMediumEmphasized,
+                color = LegadoTheme.colorScheme.primary,
+                modifier = Modifier
+                    .clickable(onClick = onToggleAll)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+        }
         if (onToggle != null) {
             AppIcon(
                 imageVector = AppIcons.ExpandMore,
@@ -696,26 +650,6 @@ private fun PlatformHeader(
                     .size(20.dp)
                     .graphicsLayer { rotationZ = if (expanded) 0f else -90f },
             )
-        }
-    }
-    if (onToggle != null) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onToggle)
-                .padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            headerContent()
-        }
-    } else {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            headerContent()
         }
     }
 }
@@ -754,26 +688,6 @@ private fun VoiceRow(
     )
 }
 
-/**
- * 副行统一为「具体引擎/平台名 · 声音池」：优先用平台显示名（MultiTTS 下是 bdetts / 小米语音 /
- * 讯飞配音 / Google Gemini 等，在线引擎是 Gemini / 火山 / 字节等具体名字，不写成泛化的「云端」），
- * 没有平台信息时才回退到引擎名；已包含在音色名里的词不重复。
- */
-private fun voiceSubtitle(voice: ReadAloudVoiceItemUi): String? {
-    val engineToken = voice.platformName.ifBlank { voice.engineName }
-    val tokens = buildList {
-        if (engineToken.isNotBlank()) add(engineToken)
-        if (voice.poolName.isNotBlank()) add(voice.poolName)
-    }
-    return tokens
-        .distinct()
-        .filterNot { token ->
-            token.isBlank() || voice.name.contains(token, ignoreCase = true)
-        }
-        .joinToString(" · ")
-        .ifBlank { null }
-}
-
 private data class VoiceEngineKey(
     val engineType: String,
     val engineId: String,
@@ -789,14 +703,3 @@ private data class VoiceEngineGroup(
 ) {
     val selectedVoice: ReadAloudVoiceItemUi? get() = voices.firstOrNull { it.isSelected }
 }
-
-private data class VoicePlatformKey(
-    val key: String,
-    val label: String,
-)
-
-private data class VoiceSection(
-    val key: String,
-    val label: String,
-    val voices: List<ReadAloudVoiceItemUi>,
-)

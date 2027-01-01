@@ -15,13 +15,13 @@ import io.legado.app.domain.model.readaloud.ContentSplitPolicies
 import io.legado.app.domain.model.readaloud.ReadAloudEngineSelection
 import io.legado.app.domain.model.readaloud.ReadAloudSessionStatus
 import io.legado.app.domain.model.readaloud.ReadAloudVoice
+import io.legado.app.domain.model.readaloud.SpeechRoleType
 import io.legado.app.domain.model.readaloud.VoiceCatalogEntry
 import io.legado.app.domain.model.settings.ReadAloudContentSplitMode
 import io.legado.app.domain.model.settings.ReadAloudTimerMode
 import io.legado.app.domain.usecase.SyncReadAloudVoicesUseCase
 import io.legado.app.feature.reader.core.readaloud.ReaderReadAloudChapter
 import io.legado.app.help.readaloud.cast.VoicePlatformResolver
-import io.legado.app.help.readaloud.cast.VoicePoolStore
 import io.legado.app.lib.dialogs.SelectItem
 import io.legado.app.model.ReadAloud
 import io.legado.app.model.ReadAloudSessionStore
@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -56,6 +57,16 @@ import kotlin.math.roundToInt
 /** Compatibility boundary between the Compose player and the legacy reader/service state. */
 private val MARK_CLEANUP_REGEX = Regex("[袮祢꧁\uFFFC]")
 
+/**
+ * 播放胶囊/听书页显示的角色名：优先具体角色名；旁白没有角色名时映射成中文「旁白」，
+ * 不再把内部枚举 key `narrator` 直接显示给用户。
+ */
+private fun speakerLabel(characterName: String, roleType: SpeechRoleType): String = when {
+    characterName.isNotBlank() -> characterName
+    roleType == SpeechRoleType.Narrator -> "旁白"
+    else -> roleType.storageValue
+}
+
 class ReadAloudPlayerCoordinator(
     private val application: Application,
     private val sessionStore: ReadAloudSessionStore,
@@ -64,6 +75,8 @@ class ReadAloudPlayerCoordinator(
     private val voiceGateway: ReadAloudVoiceGateway,
     private val httpTtsRepository: HttpTtsRepository,
     private val syncReadAloudVoicesUseCase: SyncReadAloudVoicesUseCase,
+    /** 声音池标签流：由 DI 注入，测试可传 emptyFlow() 而不依赖全局单例。 */
+    private val voicePoolLabelsFlow: Flow<Map<String, String>> = emptyFlow(),
 ) {
     private val refreshRequests = MutableSharedFlow<Unit>(replay = 1)
     private val bookChanges = callbackFlow {
@@ -153,7 +166,7 @@ class ReadAloudPlayerCoordinator(
         bookWithChapters,
         readAloudSettingsGateway.settings,
         voiceGateway.observeVoices(),
-        VoicePoolStore.observeVoiceLabels(),
+        voicePoolLabelsFlow,
     ) { session, (book, chapters, bindings), settings, voicesList, voicePoolLabels ->
         val playback = session.playback
         val currentEngine = (ReadAloud.bookSession.book ?: ReadBook.book)?.getTtsEngine()
@@ -174,7 +187,7 @@ class ReadAloudPlayerCoordinator(
             chapterLength = playback.chapterLength.coerceAtLeast(1),
             playbackText = playback.text,
             engineName = playback.engineName,
-            speakerName = playback.characterName.ifBlank { playback.roleType.storageValue },
+            speakerName = speakerLabel(playback.characterName, playback.roleType),
             isPaused = session.status != ReadAloudSessionStatus.Playing,
             speed = readAloudSettingsGateway.currentSettings.ttsSpeechRate,
             timerMinutes = session.timerMinutes,
@@ -208,7 +221,7 @@ class ReadAloudPlayerCoordinator(
             chapterLength = playback.chapterLength.coerceAtLeast(1),
             playbackText = playback.text,
             engineName = playback.engineName,
-            speakerName = playback.characterName.ifBlank { playback.roleType.storageValue },
+            speakerName = speakerLabel(playback.characterName, playback.roleType),
             isPaused = session.status != ReadAloudSessionStatus.Playing,
             speed = readAloudSettingsGateway.currentSettings.ttsSpeechRate,
             timerMinutes = session.timerMinutes,

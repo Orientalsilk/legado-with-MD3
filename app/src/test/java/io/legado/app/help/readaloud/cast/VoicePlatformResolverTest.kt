@@ -14,8 +14,8 @@ class VoicePlatformResolverTest {
         assertPlatform("cloud_azure_zh-CN-XiaoxiaoNeural", "cloud_azure", "微软 Azure")
         assertPlatform("cloud_openaicompat_custom_1", "cloud_openaicompat", "OpenAI 兼容")
         assertPlatform("cloud_openai_tts_1", "cloud_openai", "OpenAI")
-        assertPlatform("bdetts_guoxue24k", "bdetts", "bdetts")
-        assertPlatform("bdotts_zh_cn_1", "bdotts", "bdotts")
+        assertPlatform("bdetts_guoxue24k", "bdetts", "百度离线")
+        assertPlatform("bdotts_zh_cn_1", "bdotts", "百度在线")
         assertPlatform("xfpeiyin_xiaoxuan", "xfpeiyin", "讯飞配音")
         // xinghe / msctts 归并到规范键，避免同一平台拆成两组
         assertPlatform("xinghe_xinghe", "xiaomi", "小米语音")
@@ -151,8 +151,8 @@ class VoicePlatformResolverTest {
         val cases = listOf(
             Triple("mstrans_zh-CN-YunxiaNeural_1", "云夏", "微软翻译"),
             Triple("xiaomi_xiaoai_xinghe_1", "小爱星河", "小米语音"),
-            Triple("bdetts_yuan-qi-zheng-tai", "元气正太", "bdetts"),
-            Triple("bdotts_zh-CN-XiaoxiaoNeural", "晓晓", "bdotts"),
+            Triple("bdetts_yuan-qi-zheng-tai", "元气正太", "百度离线"),
+            Triple("bdotts_zh-CN-XiaoxiaoNeural", "晓晓", "百度在线"),
             Triple("edgetts_zh-CN-YunxiaNeural_1", "云夏", "Edge"),
             Triple("huoshan_tts.other.BV061_streaming_1", "男童-云亦", "火山翻译"),
             Triple("xfpeiyin_ningning_16_1", "宁宁", "讯飞配音"),
@@ -190,6 +190,21 @@ class VoicePlatformResolverTest {
         assertEquals("百度", VoicePlatformResolver.familyLabel("bdotts", "bdotts"))
         assertEquals("字节/火山", VoicePlatformResolver.familyLabel("volc_translate", "火山翻译"))
         assertEquals("小米", VoicePlatformResolver.familyLabel("xiaomi", "小米语音"))
+    }
+
+    @Test
+    fun `shared platform contract stays in sync with multitts`() {
+        val lines = javaClass.classLoader!!.getResourceAsStream("platform-naming-contract.tsv")!!
+            .bufferedReader(Charsets.UTF_8).readLines()
+        lines.drop(1).filter { it.isNotBlank() }.forEach { line ->
+            val f = line.split('\t')
+            val (alias, canonical, label, familyKey, familyLabel) = f
+            assertEquals("canonical for $alias", canonical, VoicePlatformResolver.canonicalCode(alias))
+            assertEquals("label for $alias", label, VoicePlatformResolver.labelFor(alias))
+            val family = VoicePlatformResolver.familyOf(alias, label)
+            assertEquals("family key for $alias", familyKey, family.key)
+            assertEquals("family label for $alias", familyLabel, family.label)
+        }
     }
 
     private fun assertPlatform(voiceId: String, key: String, label: String) {

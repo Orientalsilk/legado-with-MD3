@@ -226,10 +226,15 @@ fun CastImeTextField(
  * 悬浮卡片高度上限 = 窗口高 × [fraction]。父级 `safeDrawingPadding` 已经把状态栏与键盘占掉的
  * 空间扣掉，`heightIn` 取两者较小值 → 卡片再长也不会顶到状态栏/挖孔。
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun castCardMaxHeight(fraction: Float): Dp {
     val windowHeight = LocalWindowInfo.current.containerSize.height
-    return with(LocalDensity.current) { windowHeight.toDp() * fraction }
+    // 键盘弹出时可用区只剩上半屏：按全窗比例算出的上限几乎等于可用区本身，卡片内部再留边距
+    // 就只剩几行。这里在 IME 可见时放宽上限，让 heightIn 由父级（已扣掉键盘的 safeDrawing）来约束，
+    // 把键盘上方能用的高度尽量吃满。
+    val effectiveFraction = if (WindowInsets.isImeVisible) 1f else fraction
+    return with(LocalDensity.current) { windowHeight.toDp() * effectiveFraction }
 }
 
 /**
@@ -475,6 +480,10 @@ private fun CastOptionList(
     onSelected: (CastOption) -> Unit,
 ) {
     val shape = RoundedCornerShape(CANDIDATE_CORNER_RADIUS)
+    // 分组只在候选或分组键变化时重算，避免每次重组都 groupBy 整份音色表。
+    val grouped = remember(options) {
+        options.groupBy { it.group.ifBlank { "其他音色" } }
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -498,19 +507,17 @@ private fun CastOptionList(
         }
         // 按 group 聚合，不能假设上游传入顺序已经按平台排好：数据库按 displayName 排序时，
         // 同一平台的音色会被其它平台/旧数据隔开；如果只在相邻项之间打标题，会重复出现多个同名分组头。
-        options.groupBy { it.group }.forEach { (group, groupOptions) ->
-            if (group.isNotBlank()) {
-                AppText(
-                    text = group,
-                    style = LegadoTheme.typography.labelMediumEmphasized,
-                    color = LegadoTheme.colorScheme.primary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 2.dp),
-                )
-            }
+        grouped.forEach { (group, groupOptions) ->
+            AppText(
+                text = group,
+                style = LegadoTheme.typography.labelMediumEmphasized,
+                color = LegadoTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 2.dp),
+            )
             groupOptions.forEach { option ->
                 AppText(
                     text = option.label,
