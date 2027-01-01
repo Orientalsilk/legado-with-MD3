@@ -20,9 +20,23 @@
 
 ## 📸 界面预览
 
-<p align="center"><sub>以下截图取自 Android 真机当前版本界面（浅色主题）。</sub></p>
+<p align="center"><sub>以下截图取自 Android 真机当前版本界面（已裁去手机顶部状态栏，浅色主题）；重点展示相对上游官方版的本 fork 增强：音色全局搜索、按平台 / 按角色标签筛选与分组折叠、AI 多平台轮换等。</sub></p>
 
 <table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/legado-voice-picker-platform.jpg" alt="Legado 音色选择器：搜索、按平台标签与分组折叠" width="100%"><br>
+      <sub><b>音色选择器 · 搜索 + 平台标签 + 折叠</b><br>全局搜索音色 / 平台 / 声音池 / ID；按平台分组显示数量，支持全部收起与分组折叠</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/legado-voice-picker-role.jpg" alt="Legado 音色选择器：按角色分组与平台标签筛选" width="100%"><br>
+      <sub><b>音色选择器 · 按角色视图 + 标签筛选</b><br>按角色池分组，可用百度 / 小米 / 讯飞 / 字节等平台标签二次筛选，分组可单独折叠</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/legado-voice-picker-search.jpg" alt="Legado 音色全局搜索跨平台结果" width="100%"><br>
+      <sub><b>音色全局搜索 · 跨平台分组结果</b><br>输入关键词直接跨引擎检索，结果按平台分组并支持折叠收起</sub>
+    </td>
+  </tr>
   <tr>
     <td align="center" width="33%">
       <img src="docs/screenshots/legado-reading.jpg" alt="Legado 纸墨阅读页与正文角色胶囊" width="100%"><br>
