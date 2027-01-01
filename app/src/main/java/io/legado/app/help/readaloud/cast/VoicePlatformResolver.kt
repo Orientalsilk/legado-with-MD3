@@ -54,6 +54,7 @@ object VoicePlatformResolver {
         "bdotts",
         "baidu",
         "sogou",
+        "sougou",
         "vivo",
         "ggtrans",
         "ms",
@@ -69,6 +70,7 @@ object VoicePlatformResolver {
         "cloud_alibaba" to "cloud_dashscope",
         "cloud_fish" to "cloud_fishaudio",
         "cloud_openai_compat" to "cloud_openaicompat",
+        "sougou" to "sogou",
     )
 
     private val PLATFORM_LABELS = linkedMapOf(
@@ -76,7 +78,7 @@ object VoicePlatformResolver {
         "volc_translate" to "火山翻译",
         "bdetts" to "bdetts",
         "bdotts" to "bdotts",
-        "bytedance" to "字节离线",
+        "bytedance" to "字节在线",
         "microsoft" to "微软离线",
         "ms" to "微软离线",
         "microsoft_translate" to "微软翻译",
@@ -102,9 +104,12 @@ object VoicePlatformResolver {
     /** 所属公司/品牌分组：同一家公司的在线、离线、翻译引擎合并为一组，副行仍显示具体引擎名。 */
     fun familyOf(platformKey: String, platformLabel: String): Platform {
         val canonical = canonicalCode(platformKey)
-        if (canonical.isEmpty()) {
+        if (canonical.isEmpty() || canonical == "other") {
             val label = platformLabel.trim().ifBlank { "其他音色" }
-            return Platform("other", label)
+            // 「other」下可能混着多个未映射引擎（不同 engineName）：键必须按显示名区分，
+            // 否则 LazyColumn 会出现两个 key 相同的分组头并直接崩溃。
+            val key = if (label == "其他音色") "other" else "other:$label"
+            return Platform(key, label)
         }
         val familyKey = when {
             canonical == "family:microsoft" || canonical in MICROSOFT_FAMILY -> "family:microsoft"
@@ -186,7 +191,7 @@ object VoicePlatformResolver {
         for (code in KNOWN_CODES) {
             if (matchesCode(bare, code)) return platformOf(code)
         }
-        if (bare.startsWith("volc") || bare.contains("huoshan")) return platformOf("volc_translate")
+        if (isVolcFamilyToken(bare)) return platformOf("volc_translate")
         if (bare.startsWith(CLOUD_UNKNOWN_PREFIX)) {
             val second = bare.indexOf('_', CLOUD_UNKNOWN_PREFIX.length)
             val token = if (second > CLOUD_UNKNOWN_PREFIX.length) {
@@ -215,7 +220,10 @@ object VoicePlatformResolver {
                 c != ' ' && c != '\u3000' && c != '·' && c != '•' && c != ':' &&
                     c != '：' && c != '|' && c != '｜' && c != '_'
             }.trim().lowercase(Locale.ROOT)
-            if (token.isNotEmpty() && token != "引擎") {
+            // 只把 ASCII 引擎 token（如 cloud_mytts）还原成平台；避免「云端 · 晓晓」被当成假平台 cloud_晓晓。
+            if (token.isNotEmpty() && token != "引擎" && token.all {
+                    it in 'a'..'z' || it in '0'..'9' || it == '-' || it == '.'
+                }) {
                 return platformOf("$CLOUD_UNKNOWN_PREFIX$token")
             }
         }
@@ -292,10 +300,37 @@ object VoicePlatformResolver {
     }
 
     fun hasPlatformPrefix(name: String, platform: Platform): Boolean {
-        val lower = name.trim().lowercase(Locale.ROOT)
+        val trimmed = name.trim()
+        val lower = trimmed.lowercase(Locale.ROOT)
         val label = platform.label.lowercase(Locale.ROOT)
         val key = platform.key.lowercase(Locale.ROOT)
-        return equalsOrPrefixed(lower, label) || equalsOrPrefixed(lower, key)
+        if (equalsOrPrefixed(lower, label) || equalsOrPrefixed(lower, key)) return true
+        // 名称前缀可能是别名（mstrans / Azure / xinghe / sougou…），统一反查规范平台键再比较，
+        // 否则 normalizeImportedDisplayName 会叠成「微软翻译 · mstrans · 晓晓」。
+        val prefix = namePlatformPrefix(trimmed) ?: return false
+        val prefixPlatform = platformFromVoiceId(prefix) ?: platformFromDisplayPrefix(prefix) ?: return false
+        return canonicalCode(prefixPlatform.key) == canonicalCode(platform.key)
+    }
+
+    private fun namePlatformPrefix(name: String): String? {
+        val separators = listOf(" · ", " • ", "•", "·", "｜", "|")
+        var idx = -1
+        for (sep in separators) {
+            val i = name.indexOf(sep)
+            if (i > 0 && (idx < 0 || i < idx)) idx = i
+        }
+        if (idx <= 0 || idx >= name.length - 1) return null
+        val prefix = name.substring(0, idx).trim()
+        if (prefix.isEmpty() || prefix.length > 32 || prefix.contains("-") || prefix.contains("_")) return null
+        return prefix
+    }
+
+    private fun isVolcFamilyToken(bare: String): Boolean {
+        if (bare == "volc" || bare == "huoshan") return true
+        if (bare.startsWith("volc_") || bare.startsWith("volc-") || bare.startsWith("volc.") ||
+            bare.startsWith("volctranslate")
+        ) return true
+        return bare.startsWith("huoshan_") || bare.startsWith("huoshan-") || bare.startsWith("huoshan.")
     }
 
     /** 搜索匹配：平台名、平台键、引擎名、音色名、speakerId 都可搜。 */

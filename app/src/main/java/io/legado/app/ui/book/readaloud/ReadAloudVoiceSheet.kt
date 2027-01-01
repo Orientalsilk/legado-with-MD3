@@ -597,7 +597,7 @@ private fun VoiceList(
                         ),
                     )
                 }
-                .sortedWith(compareBy({ poolOrder(it.label.removePrefix("其他")) }, { it.label }))
+                .sortedWith(compareBy({ poolOrder(if (it.label == "其他") "" else it.label) }, { it.label }))
         }
     }
     val engineName = voices.firstOrNull()?.engineName.orEmpty()

@@ -202,4 +202,41 @@ class VoicePlatformResolverTest {
         val platform = VoicePlatformResolver.platformFromDisplayPrefix(name)
         assertEquals(key, platform?.key)
     }
+
+    @Test
+    fun `unmapped engines get distinct other keys so lazy list headers never collide`() {
+        val a = VoicePlatformResolver.familyOf("", "MultiTTS")
+        val b = VoicePlatformResolver.familyOf("", "系统 TTS")
+        val c = VoicePlatformResolver.familyOf("other", "MultiTTS")
+        assertEquals("other:MultiTTS", a.key)
+        assertEquals("other:系统 TTS", b.key)
+        assertEquals(a.key, c.key)
+        assertTrue(a.key != b.key)
+        assertEquals("other", VoicePlatformResolver.familyOf("", "其他音色").key)
+    }
+
+    @Test
+    fun `alias prefixes and cloud fallback stay consistent`() {
+        assertPlatform("sougou_linglan", "sogou", "搜狗TTS")
+        assertPlatform("bytedance_BV107_24k", "bytedance", "字节在线")
+        assertEquals(
+            "mstrans · 晓晓",
+            VoicePlatformResolver.normalizeImportedDisplayName("mstrans_zh-CN-XiaoxiaoNeural", "mstrans · 晓晓"),
+        )
+        assertEquals(
+            "Azure · Xiaoxiao",
+            VoicePlatformResolver.normalizeImportedDisplayName("cloud_azure_zh-CN-Xiaoxiao", "Azure · Xiaoxiao"),
+        )
+        assertEquals(
+            "xinghe · 星河",
+            VoicePlatformResolver.normalizeImportedDisplayName("xiaomi_xinghe", "xinghe · 星河"),
+        )
+        assertEquals(
+            "sougou · 玲兰",
+            VoicePlatformResolver.normalizeImportedDisplayName("sougou_linglan", "sougou · 玲兰"),
+        )
+        assertNull(VoicePlatformResolver.platformFromDisplayPrefix("云端 · 晓晓"))
+        assertEquals("cloud_custom", VoicePlatformResolver.platformFromDisplayPrefix("云端 · custom · 音色")?.key)
+        assertNull(VoicePlatformResolver.platformFromVoiceId("volcano_custom"))
+    }
 }

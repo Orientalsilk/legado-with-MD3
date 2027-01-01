@@ -159,6 +159,7 @@ object CastAssignmentStore {
         val pools = VoicePoolStore.enabledPoolNames()
         val poolOf = VoicePoolStore.voicePoolMap()
         val effects = VoiceEffectStore.enabledNames()
+        val engineNames = VoicePoolStore.voiceEngineNames()
         val voices = appDb.readAloudVoiceDao.getEnabledVoices()
             .map { voice ->
                 val platform = VoicePlatformResolver.resolve(
@@ -166,7 +167,7 @@ object CastAssignmentStore {
                     engineId = voice.engineId,
                     speakerId = voice.speakerId,
                     displayName = voice.displayName,
-                    engineName = "",
+                    engineName = engineNames[voice.id].orEmpty(),
                 )
                 VoiceOption(
                     id = voice.id,

@@ -104,6 +104,7 @@ object BookCastStore {
         VoicePoolStore.ensureSeeded()
         val pools = VoicePoolStore.enabledPoolNames()
         val poolOf = VoicePoolStore.voicePoolMap()
+        val engineNames = VoicePoolStore.voiceEngineNames()
         return EditBundle(
             pools = pools,
             voices = appDb.readAloudVoiceDao.getEnabledVoices()
@@ -113,7 +114,7 @@ object BookCastStore {
                         engineId = voice.engineId,
                         speakerId = voice.speakerId,
                         displayName = voice.displayName,
-                        engineName = "",
+                        engineName = engineNames[voice.id].orEmpty(),
                     )
                     VoiceCandidate(
                         id = voice.id,
