@@ -6,11 +6,38 @@
   <a href="https://github.com/Orientalsilk/legado-with-MD3/blob/main/CHANGELOG.md">更新日志</a>
 </p>
 
+<p align="left">
+  <img src="https://img.shields.io/badge/UI-Jetpack%20Compose%20%7C%20Material%203-006B6F?style=flat-square" alt="Jetpack Compose / Material 3">
+  <img src="https://img.shields.io/badge/ABI-arm64--v8a-2E7D32?style=flat-square" alt="arm64-v8a">
+  <a href="https://github.com/Orientalsilk/legado-with-MD3/releases"><img src="https://img.shields.io/github/v/release/Orientalsilk/legado-with-MD3?style=flat-square&label=release&color=6750A4" alt="Latest release"></a>
+</p>
+
 ## 📖 简介
 
 **Legado with MD3** 是一款基于 Jetpack Compose 与 Material Design 3 打造的开源本地/规则阅读器，支持 TXT、EPUB 等格式阅读、净化替换、书架分组、漫画阅读、有声书与 AI 多角色朗读。
 
 项目聚焦**纸墨可读性、稳定性、AI 多平台容灾**以及**可控的多角色朗读体验**，并默认按 `arm64-v8a` 精简打包。
+
+## 📸 界面预览
+
+<p align="center"><sub>以下截图取自 Android 真机当前版本界面（浅色主题）。</sub></p>
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/legado-reading.jpg" alt="Legado 纸墨阅读页与正文角色胶囊" width="100%"><br>
+      <sub><b>纸墨阅读 · 正文角色胶囊</b><br>护眼纸张、字体排版与说话人角色提示同屏呈现</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/legado-cast-pool.jpg" alt="Legado 角色声音池" width="100%"><br>
+      <sub><b>角色声音池 · 分组管理</b><br>按年龄与角色类型分组绑定 MultiTTS 音色</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/legado-ai-settings.jpg" alt="Legado AI 设置多平台轮换" width="100%"><br>
+      <sub><b>AI 多平台轮换 · 多 Key</b><br>主用 / 备用降级链与 Key 自动轮换配置</sub>
+    </td>
+  </tr>
+</table>
 
 ## ✨ 核心特色
 
@@ -18,6 +45,11 @@
 - 固定 Material 3 中性色板，提供「跟随系统 / 浅色 / 深色」、纯黑开关与护眼模式，阅读页纸张配色、字体、字号与排版完整保留。
 - 精简了彩色预设、动态取色、透明/毛玻璃与主题包等冗余入口，设置项收拢进柔和圆角容器，视觉层级更清晰。
 - 支持预测性返回手势、共享元素动画、平板多栏适配、时间轴与章节维度阅读记录、智能伴生分组与手柄翻页。
+
+<p align="center">
+  <img src="docs/screenshots/legado-settings.jpg" alt="Legado MD3 设置页" width="32%"><br>
+  <sub><b>克制统一的设置页</b> · 常用入口收拢进柔和圆角容器</sub>
+</p>
 
 ### 2. AI 多平台自动轮换与多 Key 管理
 - **文本 AI 平台轮换链**：按 Provider 顺序配置降级链，当前模型失败后自动切换下一个已启用平台；流式输出已开始时不再切换，避免半截拼接。
