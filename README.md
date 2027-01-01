@@ -61,7 +61,7 @@
 感谢以下开源项目：
 
 * [gedoor/legado](https://github.com/gedoor/legado)
-* HapeLee/legado-with-MD3（原 MD3 重构版本作者，谨致谢意）
+* [HapeLee/legado-with-MD3（原 MD3 重构版本作者，谨致谢意）](https://github.com/HapeLee/legado-with-MD3)
 * [Luoyacheng/legado](https://github.com/Luoyacheng/legado)
 * [rimvoid/legado](https://github.com/rimvoid/legado)
 * [komikku-app/komikku](https://github.com/komikku-app/komikku)
