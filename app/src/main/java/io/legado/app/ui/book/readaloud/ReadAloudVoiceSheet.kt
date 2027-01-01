@@ -494,10 +494,23 @@ private fun GroupedVoiceList(
     val sectionKeys = remember(groups) { groups.map { it.key } }
     // 折叠状态按当前分组集合重置：切换「按平台 / 按角色」或筛选后，默认展开当前选中音色所在组
     // （无选中时展开第一组），其余组收起；用户手动点开/收起后在本次面板打开期间保持。
-    var collapsedKeys by remember(sectionKeys) {
+    // 不把 sectionKeys 当 remember 的 key：搜索/筛选导致分组集合变化时不再重置用户手动折叠状态。
+    // 仅在分组集合真的变化时把新出现的分组默认收起，并丢弃已消失分组的记录。
+    var knownSectionKeys by remember { mutableStateOf(sectionKeys.toSet()) }
+    var collapsedKeys by remember {
         mutableStateOf(
             if (collapsible) initialCollapsedKeys.filterTo(HashSet()) { it in sectionKeys } else emptySet(),
         )
+    }
+    LaunchedEffect(sectionKeys, collapsible) {
+        val currentKeys = sectionKeys.toSet()
+        if (!collapsible) {
+            collapsedKeys = emptySet()
+        } else {
+            val added = currentKeys.filter { it !in knownSectionKeys }
+            collapsedKeys = (collapsedKeys intersect currentKeys) + added
+        }
+        knownSectionKeys = currentKeys
     }
     val allCollapsed = collapsible && sectionKeys.isNotEmpty() && sectionKeys.all { it in collapsedKeys }
     LazyColumn(

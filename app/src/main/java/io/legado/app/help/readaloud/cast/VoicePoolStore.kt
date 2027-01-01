@@ -118,7 +118,7 @@ object VoicePoolStore {
             rows.asSequence()
                 .filter { it.enabled && it.poolName.isNotBlank() }
                 .groupBy({ it.voiceId }, { it.poolName })
-                .mapValues { (_, names) -> names.distinct().first() }
+                .mapValues { (_, names) -> names.distinct().joinToString(" / ") }
         }
 
     /** 分组树（DFS 拉平，带 depth/path），根层在前、子组紧跟其父。 */
