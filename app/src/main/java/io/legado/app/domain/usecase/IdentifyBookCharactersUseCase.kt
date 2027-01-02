@@ -230,7 +230,6 @@ class IdentifyBookCharactersUseCase(
     }
 
     companion object {
-        private const val MIN_CONFIDENCE = 0.65f
 
         /**
          * 人物识别只提取小说事实，不做声音性别推断、音色挑选或声音池分配。

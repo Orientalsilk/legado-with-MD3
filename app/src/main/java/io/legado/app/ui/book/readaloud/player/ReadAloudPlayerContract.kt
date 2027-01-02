@@ -71,6 +71,8 @@ data class ReadAloudVoiceItemUi(
     val platformName: String = "",
     /** 主声音池名，如 男性青年 / 女性青年；未入池时为空。 */
     val poolName: String = "",
+    /** 所属全部声音池名集合（用于选角/规则等支持多池归属的音色选择器）。 */
+    val poolNames: Set<String> = emptySet(),
 )
 
 sealed interface ReadAloudPlayerSheet {

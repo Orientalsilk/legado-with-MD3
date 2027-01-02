@@ -70,7 +70,6 @@ class HomepageViewModel(
 
     companion object {
         private const val CUSTOM_SET_URL_PREFIX = "custom://"
-        private const val HOMEPAGE_DEFAULT_GRID_ROWS = 2
         private const val HOMEPAGE_MAX_BUTTON_GROUP_KINDS = 5
 
         fun customSetUrl(id: String) = "$CUSTOM_SET_URL_PREFIX$id"

@@ -34,7 +34,7 @@ object VoicePlatformResolver {
         PlatformSpec("volc_translate", "火山翻译", "family:bytedance", "字节/火山", aliases = listOf("volc")),
         PlatformSpec("bdetts", "百度离线", "family:baidu", "百度"),
         PlatformSpec("bdotts", "百度在线", "family:baidu", "百度"),
-        PlatformSpec("bytedance", "字节在线", "family:bytedance", "字节/火山"),
+        PlatformSpec("bytedance", "字节离线", "family:bytedance", "字节/火山", aliases = listOf("字节在线")),
         PlatformSpec("microsoft", "微软离线", "family:microsoft", "微软", aliases = listOf("msctts")),
         PlatformSpec("ms", "微软离线", "family:microsoft", "微软"),
         PlatformSpec(

@@ -37,6 +37,9 @@ import io.legado.app.data.entities.VoiceEffectPreset
 import io.legado.app.help.readaloud.cast.VoiceAudition
 import io.legado.app.help.readaloud.cast.VoicePoolStore
 import io.legado.app.help.readaloud.effect.VoiceEffectAudio
+import io.legado.app.ui.book.readaloud.ReadAloudVoicePickerContent
+import io.legado.app.ui.book.readaloud.filterVoicesForPool
+import io.legado.app.ui.book.readaloud.player.ReadAloudVoiceItemUi
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.theme.adaptiveContentPadding
 import io.legado.app.ui.widget.components.AppScaffold
@@ -63,6 +66,7 @@ import io.legado.app.ui.widget.components.topbar.GlassTopAppBarDefaults
 import io.legado.app.ui.widget.components.topbar.TopBarActionButton
 import io.legado.app.ui.widget.components.topbar.TopBarNavigationButton
 import io.legado.app.utils.toastOnUi
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
@@ -286,28 +290,50 @@ private fun VoiceEffectEditDialog(
     var data by remember { mutableStateOf<EffectVoiceData?>(null) }
     LaunchedEffect(Unit) {
         data = withContext(Dispatchers.IO) {
-            val poolOf = VoicePoolStore.voicePoolMap()
             EffectVoiceData(
                 pools = VoicePoolStore.enabledPoolNames(),
                 // 只给进了声音池的音色：朗读侧能用的就是这些，池外的选了也听不到效果
-                voices = VoicePoolStore.allVoicePairs()
-                    .filter { poolOf.containsKey(it.first) }
-                    .map { EffectVoiceOption(it.first, it.second, poolOf.getValue(it.first)) },
+                voices = VoicePoolStore.voiceEntries(enabledOnly = false)
+                    .filter { it.poolNames.isNotEmpty() },
             )
         }
     }
     var expandedRow by remember { mutableStateOf<String?>(null) }
+    var showVoicePicker by remember { mutableStateOf(false) }
+    var pickerQuery by remember { mutableStateOf("") }
+    LaunchedEffect(initial) {
+        if (initial == null) showVoicePicker = false
+    }
+    LaunchedEffect(showVoicePicker) {
+        if (showVoicePicker) pickerQuery = ""
+    }
     val voices = data?.voices.orEmpty()
-    val voiceOptions = remember(voices, audition.pool) {
-        voices.filter { audition.pool.isBlank() || it.pools.contains(audition.pool) }
-            .map { CastOption(it.id, it.label) }
+    // 严格限定在当前试听池内（空池则展示全部），避免切换筛选误选到池外音色。
+    val pickerVoices = remember(voices, audition.pool, audition.voiceId) {
+        voices
+            .filterVoicesForPool(audition.pool) { it.poolNames }
+            .map { entry ->
+                ReadAloudVoiceItemUi(
+                    id = entry.id,
+                    name = entry.displayName,
+                    engineType = entry.engineType,
+                    engineId = entry.engineId,
+                    engineName = entry.engineName,
+                    isSelected = entry.id == audition.voiceId,
+                    speakerId = entry.speakerId,
+                    platformKey = entry.platformKey,
+                    platformName = entry.platformName,
+                    poolNames = entry.poolNames,
+                )
+            }
+            .toImmutableList()
     }
     LaunchedEffect(data) {
         // 第一次进来先随手挑一把，试听不必先翻下拉
         if (audition.voiceId.isBlank()) {
             voices.firstOrNull()?.let {
                 audition.voiceId = it.id
-                audition.voiceQuery = it.label
+                audition.voiceQuery = it.displayName
             }
         }
     }
@@ -322,29 +348,73 @@ private fun VoiceEffectEditDialog(
     )
     AppModalBottomSheet(
         show = initial != null,
-        onDismissRequest = onDismiss,
-        title = stringResource(
-            if (isNew) R.string.voice_effect_create else R.string.voice_effect_edit,
-        ),
-        // 试听与保存都作用于下面这份草稿，钉在头部：参数区可以滚，不必滚回顶部才听得见/存得了
-        startAction = {
-            VoiceAuditionAction(
-                voiceId = audition.voiceId,
-                text = remember(context) { VoiceAudition.defaultPreviewText(context) },
-                draft = draft,
+        // 音色选择页嵌在同一张 BottomSheet 里：点遮罩/下滑只退回变声器表单并保留草稿，
+        // 不能直接关掉整个弹窗丢失已填内容。
+        onDismissRequest = {
+            if (showVoicePicker) showVoicePicker = false else onDismiss()
+        },
+        title = if (showVoicePicker) {
+            stringResource(R.string.cloud_tts_select_voice)
+        } else {
+            stringResource(
+                if (isNew) R.string.voice_effect_create else R.string.voice_effect_edit,
             )
+        },
+        // 同一张 BottomSheet 内切换音色选择页（避免 sheet 套 sheet 的层级与焦点问题）。
+        startAction = if (showVoicePicker) {
+            {
+                MediumTonalButton(
+                    onClick = {
+                        if (pickerQuery.isNotBlank()) {
+                            pickerQuery = ""
+                        } else {
+                            showVoicePicker = false
+                        }
+                    },
+                    icon = AppIcons.Back,
+                    contentDescription = stringResource(R.string.back),
+                )
+            }
+        } else {
+            {
+                VoiceAuditionAction(
+                    voiceId = audition.voiceId,
+                    text = remember(context) { VoiceAudition.defaultPreviewText(context) },
+                    draft = draft,
+                )
+            }
         },
         // 不给取消按钮：草稿全在本弹层里，点保存才落库，关掉就是丢弃，没有需要反悔的中间态
-        endAction = {
-            MediumTonalButton(
-                onClick = { onSave(draft) },
-                enabled = draft.name.isNotBlank(),
-                icon = AppIcons.Check,
-                contentDescription = stringResource(R.string.save),
-            )
+        endAction = if (showVoicePicker) {
+            null
+        } else {
+            {
+                MediumTonalButton(
+                    onClick = { onSave(draft) },
+                    enabled = draft.name.isNotBlank(),
+                    icon = AppIcons.Check,
+                    contentDescription = stringResource(R.string.save),
+                )
+            }
         },
     ) {
-        Column(
+        if (showVoicePicker) {
+            ReadAloudVoicePickerContent(
+                active = initial != null && showVoicePicker,
+                voices = pickerVoices,
+                searchQuery = pickerQuery,
+                onSearchQueryChange = { pickerQuery = it },
+                skipEngineStep = true,
+                onBackRequest = { showVoicePicker = false },
+                onSelectVoice = { id ->
+                    audition.voiceId = id
+                    audition.voiceQuery = voices.firstOrNull { it.id == id }?.displayName ?: id
+                    showVoicePicker = false
+                },
+                modifier = Modifier.padding(bottom = 16.dp),
+            )
+        } else {
+            Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 16.dp),
@@ -369,7 +439,7 @@ private fun VoiceEffectEditDialog(
                             audition.pool = option.key
                             if (audition.voiceId.isNotBlank() &&
                                 voices.firstOrNull { it.id == audition.voiceId }
-                                    ?.pools?.contains(option.key) != true
+                                    ?.poolNames?.contains(option.key) != true
                             ) {
                                 audition.voiceId = ""
                                 audition.voiceQuery = ""
@@ -381,14 +451,11 @@ private fun VoiceEffectEditDialog(
                         id = "voice",
                         label = stringResource(R.string.cast_voice),
                         value = audition.voiceQuery,
-                        options = voiceOptions,
-                        expanded = expandedRow == "voice",
-                        onValueChange = { audition.voiceQuery = it },
-                        onSelected = { option ->
-                            audition.voiceId = option.key
-                            audition.voiceQuery = option.label
+                        onValueChange = {},
+                        onOpenPicker = {
+                            expandedRow = null
+                            showVoicePicker = true
                         },
-                        onExpand = { open -> expandedRow = if (open) "voice" else null },
                     ),
                 ),
             )
@@ -442,6 +509,7 @@ private fun VoiceEffectEditDialog(
                     )
                 }
             }
+            }
         }
     }
 }
@@ -463,6 +531,4 @@ internal class EffectAuditionState {
     var voiceQuery by mutableStateOf("")
 }
 
-internal class EffectVoiceData(val pools: List<String>, val voices: List<EffectVoiceOption>)
-
-internal class EffectVoiceOption(val id: String, val label: String, val pools: Set<String>)
+internal class EffectVoiceData(val pools: List<String>, val voices: List<VoicePoolStore.VoiceEntry>)

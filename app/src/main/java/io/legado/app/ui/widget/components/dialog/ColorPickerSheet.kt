@@ -41,7 +41,6 @@ import io.legado.app.ui.widget.components.AppSlider
 import io.legado.app.ui.widget.components.AppTextField
 import io.legado.app.ui.widget.components.button.series.MediumTonalButton
 import io.legado.app.ui.widget.components.modalBottomSheet.AppModalBottomSheet
-import io.legado.app.ui.widget.components.text.AppText
 import io.legado.app.utils.isHex
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -122,7 +121,7 @@ fun ColorPickerSheet(
                         .background(currentColor)
                         .border(
                             1.dp,
-                            LegadoTheme.colorScheme.outlineVariant,
+                            LegadoTheme.colorScheme.outline,
                             RoundedCornerShape(8.dp)
                         )
                 )

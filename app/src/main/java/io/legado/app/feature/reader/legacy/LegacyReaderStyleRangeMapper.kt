@@ -156,11 +156,15 @@ object LegacyReaderStyleRangeMapper {
         blocks.forEach { block ->
             when (block) {
                 is ReaderChapterSourceBlock.Text -> if (!block.isTitle) {
+                    tracker.beginParagraph()
                     scan(block.value, block.chapterPosition)
                 }
-                is ReaderChapterSourceBlock.Paragraph -> block.items.forEach { item ->
-                    if (item is ReaderChapterInlineSource.Text) {
-                        scan(item.value, item.chapterPosition)
+                is ReaderChapterSourceBlock.Paragraph -> {
+                    tracker.beginParagraph()
+                    block.items.forEach { item ->
+                        if (item is ReaderChapterInlineSource.Text) {
+                            scan(item.value, item.chapterPosition)
+                        }
                     }
                 }
                 else -> Unit

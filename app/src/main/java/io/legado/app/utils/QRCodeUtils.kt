@@ -228,15 +228,6 @@ object QRCodeUtils {
         return result
     }
 
-    /**
-     * 解析二维码图片
-     * @param bitmapPath 需要解析的图片路径
-     * @return
-     */
-    fun parseQRCode(bitmapPath: String?): String? {
-        val result = parseQRCodeResult(bitmapPath)
-        return result?.text
-    }
 
     /**
      * 解析二维码图片
@@ -365,60 +356,6 @@ object QRCodeUtils {
         return RGBLuminanceSource(width, height, pixels)
     }
 
-    /**
-     * 生成条形码
-     * @param content
-     * @param format
-     * @param desiredWidth
-     * @param desiredHeight
-     * @param hints
-     * @param isShowText
-     * @param textSize
-     * @param codeColor
-     * @return
-     */
-    fun createBarCode(
-        content: String?,
-        desiredWidth: Int,
-        desiredHeight: Int,
-        format: BarcodeFormat = BarcodeFormat.CODE_128,
-        hints: Map<EncodeHintType?, *>? = null,
-        isShowText: Boolean = true,
-        textSize: Int = 40,
-        @ColorInt codeColor: Int = Color.BLACK
-    ): Bitmap? {
-        if (TextUtils.isEmpty(content)) {
-            return null
-        }
-        val writer = MultiFormatWriter()
-        try {
-            val result = writer.encode(
-                content, format, desiredWidth,
-                desiredHeight, hints
-            )
-            val width = result.width
-            val height = result.height
-            val pixels = IntArray(width * height)
-            // All are 0, or black, by default
-            for (y in 0 until height) {
-                val offset = y * width
-                for (x in 0 until width) {
-                    pixels[offset + x] = if (result[x, y]) codeColor else Color.WHITE
-                }
-            }
-            val bitmap = Bitmap.createBitmap(
-                width, height,
-                Bitmap.Config.ARGB_8888
-            )
-            bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
-            return if (isShowText) {
-                addCode(bitmap, content, textSize, codeColor, textSize / 2)
-            } else bitmap
-        } catch (e: WriterException) {
-            e.printOnDebug()
-        }
-        return null
-    }
 
     /**
      * 条形码下面添加文本信息

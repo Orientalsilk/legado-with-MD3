@@ -70,7 +70,7 @@ data class ThemeExportData(
     val useFloatingBottomBar: Boolean = false,
     val useFloatingBottomBarLiquidGlass: Boolean = false,
     val tabletInterface: String = "auto",
-    val labelVisibilityMode: String = "auto",
+    val labelVisibilityMode: String = "labeled",
     val defaultHomePage: String = "bookshelf",
     val mainNavigationOrder: String = "home,bookshelf,explore,rss,my",
     val navIconHome: String = "",

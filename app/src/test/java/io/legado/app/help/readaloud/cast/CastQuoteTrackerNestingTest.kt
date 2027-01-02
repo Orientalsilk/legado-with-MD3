@@ -18,6 +18,7 @@ class CastQuoteTrackerNestingTest {
         val tracker = CastMarkers.CastQuoteTracker()
         val hits = ArrayList<Int>()
         paragraphs.forEach { paragraph ->
+            tracker.beginParagraph()
             paragraph.forEach { ch -> if (tracker.feed(ch)) hits += tracker.lastCastOrdinal }
         }
         return hits
@@ -29,6 +30,11 @@ class CastQuoteTrackerNestingTest {
 
         assertEquals(listOf(0), anchorsOf(speech))
         assertEquals(listOf(0, 1), anchorsOf(speech, "“第二句。”"))
+    }
+
+    @Test
+    fun `上一段漏闭的引号不会吞掉下一段新台词`() {
+        assertEquals(listOf(0, 1), anchorsOf("“第一段没有闭引号", "“第二段台词。”"))
     }
 
     @Test

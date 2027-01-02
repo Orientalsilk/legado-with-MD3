@@ -126,7 +126,7 @@ fun SearchBar(
         color = if (backgroundColor == Color.Unspecified) MaterialTheme.colorScheme.surfaceContainerHigh
         else backgroundColor,
         border = if (backgroundColor == Color.Unspecified) {
-            BorderStroke(1.dp, LegadoTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+            BorderStroke(1.dp, LegadoTheme.colorScheme.outline)
         } else null,
     ) {
         AppDenseTextField(

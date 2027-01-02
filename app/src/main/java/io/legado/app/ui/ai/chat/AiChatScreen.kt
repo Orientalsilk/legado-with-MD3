@@ -1032,17 +1032,3 @@ private fun EmptyChatHint() {
         )
     }
 }
-
-@Composable
-private fun AiChatEffectHandler(
-    effects: Flow<AiChatEffect>,
-    snackbarHostState: SnackbarHostState
-) {
-    LaunchedEffect(Unit) {
-        effects.collectLatest { effect ->
-            when (effect) {
-                is AiChatEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.message)
-            }
-        }
-    }
-}

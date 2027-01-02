@@ -60,6 +60,7 @@ data class VoiceOptionUi(
     val speakerId: String = "",
     val platformKey: String = "",
     val platformName: String = "",
+    val poolNames: Set<String> = emptySet(),
 )
 
 enum class CastingSubjectKind {

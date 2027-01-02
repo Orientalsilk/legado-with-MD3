@@ -257,8 +257,11 @@ class CastFieldSpec(
     val onValueChange: (String) -> Unit,
     val onSelected: (CastOption) -> Unit = {},
     val onExpand: (Boolean) -> Unit = {},
+    /** 非空时该行改为点击弹出独立选择器（如 [ReadAloudVoiceSheet]），不再展开内嵌小下拉。 */
+    val onOpenPicker: (() -> Unit)? = null,
 ) {
-    val hasDropdown: Boolean get() = options.isNotEmpty()
+    val hasPicker: Boolean get() = onOpenPicker != null
+    val hasDropdown: Boolean get() = onOpenPicker == null && options.isNotEmpty()
 }
 
 /**
@@ -282,7 +285,8 @@ fun CastFieldStack(
     var browseAllId by remember { mutableStateOf<String?>(null) }
     val lineTop = remember { mutableStateMapOf<String, Float>() }
     var stackTop by remember { mutableFloatStateOf(0f) }
-    val active = specs.indexOfFirst { it.id == activeId }.let { if (it >= 0) it else 0 }
+    val active = specs.indexOfFirst { it.id == activeId && !it.hasPicker }
+        .let { if (it >= 0) it else specs.indexOfFirst { !it.hasPicker } }
     val activeSpec = specs.getOrNull(active)
 
     Box(
@@ -308,10 +312,14 @@ fun CastFieldStack(
                     options = visible,
                     hidden = spec === activeSpec,
                     onActivate = {
-                        activeId = spec.id
-                        if (spec.hasDropdown) {
-                            browseAllId = spec.id
-                            spec.onExpand(true)
+                        if (spec.hasPicker) {
+                            spec.onOpenPicker?.invoke()
+                        } else {
+                            activeId = spec.id
+                            if (spec.hasDropdown) {
+                                browseAllId = spec.id
+                                spec.onExpand(true)
+                            }
                         }
                     },
                     modifier = Modifier.onGloballyPositioned {
@@ -356,8 +364,13 @@ private fun CastFieldShell(
                 singleLine = spec.singleLine,
                 minLines = spec.minLines,
                 maxLines = spec.maxLines,
-                trailingIcon = if (spec.hasDropdown) {
-                    { CastArrow(expanded = spec.expanded, onClick = onActivate) }
+                trailingIcon = if (spec.hasDropdown || spec.hasPicker) {
+                    {
+                        CastArrow(
+                            expanded = if (spec.hasPicker) false else spec.expanded,
+                            onClick = onActivate,
+                        )
+                    }
                 } else {
                     null
                 },
@@ -493,7 +506,7 @@ private fun CastOptionList(
             // 底色再叠一层细描边，跟项目的圆角下拉菜单是同一套外观
             .clip(shape)
             .background(LegadoTheme.colorScheme.surfaceContainer)
-            .border(1.dp, LegadoTheme.colorScheme.outlineVariant, shape)
+            .border(1.dp, LegadoTheme.colorScheme.outline, shape)
             .heightIn(max = CANDIDATE_MAX_HEIGHT)
             .verticalScroll(rememberScrollState())
             .padding(vertical = 4.dp),

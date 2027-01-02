@@ -38,13 +38,3 @@ fun runOnUI(function: () -> Unit) {
         mainHandler.post(function)
     }
 }
-
-fun CoroutineScope.runOnIO(function: () -> Unit) {
-    if (isMainThread) {
-        launch(IO) {
-            function()
-        }
-    } else {
-        function()
-    }
-}

@@ -4,7 +4,6 @@ import android.net.Uri
 import androidx.compose.runtime.Stable
 import io.legado.app.help.readaloud.cast.CastGroupRow
 import io.legado.app.help.readaloud.cast.CastPoolRow
-import io.legado.app.help.readaloud.cast.VoicePoolStore
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf

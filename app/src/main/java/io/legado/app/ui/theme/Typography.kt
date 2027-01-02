@@ -15,7 +15,7 @@ fun Typography.refinedForLegado(): Typography {
     return copy(
         headlineLarge = headlineLarge.copy(
             fontWeight = FontWeight.SemiBold,
-            letterSpacing = (-0.2).sp
+            letterSpacing = 0.sp
         ),
         headlineMedium = headlineMedium.copy(fontWeight = FontWeight.SemiBold),
         headlineSmall = headlineSmall.copy(fontWeight = FontWeight.SemiBold),

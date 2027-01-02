@@ -454,7 +454,7 @@ private fun StyleColorRow(
                         .clip(RoundedCornerShape(6.dp))
                         .border(
                             1.dp,
-                            LegadoTheme.colorScheme.outlineVariant,
+                            LegadoTheme.colorScheme.outline,
                             RoundedCornerShape(6.dp),
                         )
                         .background(if (color == 0) Color.Transparent else Color(color)),

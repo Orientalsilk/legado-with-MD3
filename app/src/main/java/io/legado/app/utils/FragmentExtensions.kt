@@ -12,7 +12,6 @@ import androidx.annotation.DrawableRes
 import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
-import io.legado.app.R
 import io.legado.app.data.entities.Book
 import io.legado.app.domain.gateway.MangaSettingsGateway
 import io.legado.app.help.book.isAudio

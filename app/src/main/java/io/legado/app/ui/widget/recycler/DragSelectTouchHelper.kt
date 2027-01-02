@@ -59,7 +59,6 @@ class DragSelectTouchHelper(
 ) {
 
     companion object {
-        private const val TAG = "DSTH"
         private const val MAX_HOTSPOT_RATIO = 0.5f
         private val DEFAULT_EDGE_TYPE = EdgeType.INSIDE_EXTEND
         private const val DEFAULT_HOTSPOT_RATIO = 0.2f

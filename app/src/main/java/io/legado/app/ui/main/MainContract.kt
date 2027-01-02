@@ -11,7 +11,7 @@ data class MainUiState(
     val showBottomView: Boolean = true,
     val useFloatingBottomBar: Boolean = false,
     val useFloatingBottomBarLiquidGlass: Boolean = false,
-    val labelVisibilityMode: String = "auto",
+    val labelVisibilityMode: String = "labeled",
     val navExtended: Boolean = false,
     val navIconHome: String = "",
     val navIconBookshelf: String = "",

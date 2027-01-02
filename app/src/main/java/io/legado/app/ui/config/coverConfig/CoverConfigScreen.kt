@@ -236,7 +236,7 @@ fun CoverConfigScreen(
                                     .size(28.dp)
                                     .clip(CircleShape)
                                     .background(Color(settings.textColor))
-                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                                    .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
                             )
                         }
                     )
@@ -259,7 +259,7 @@ fun CoverConfigScreen(
                                     .size(28.dp)
                                     .clip(CircleShape)
                                     .background(Color(settings.shadowColor))
-                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                                    .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
                             )
                         }
                     )
@@ -307,7 +307,7 @@ fun CoverConfigScreen(
                                     .size(28.dp)
                                     .clip(CircleShape)
                                     .background(Color(settings.textColorDark))
-                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                                    .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
                             )
                         }
                     )
@@ -330,7 +330,7 @@ fun CoverConfigScreen(
                                     .size(28.dp)
                                     .clip(CircleShape)
                                     .background(Color(settings.shadowColorDark))
-                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                                    .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
                             )
                         }
                     )

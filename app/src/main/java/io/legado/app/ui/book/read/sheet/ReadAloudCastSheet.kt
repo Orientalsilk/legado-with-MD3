@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -39,18 +40,21 @@ import io.legado.app.help.readaloud.cast.CastAssignmentStore
 import io.legado.app.model.ReadBook
 import io.legado.app.ui.book.read.ReadBookIntent
 import io.legado.app.ui.book.read.ReadMenuConfig
+import io.legado.app.ui.book.readaloud.ReadAloudVoiceSheet
+import io.legado.app.ui.book.readaloud.filterVoicesForPool
+import io.legado.app.ui.book.readaloud.toPickerItem
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.CastFieldSpec
 import io.legado.app.ui.widget.components.CastFieldStack
 import io.legado.app.ui.widget.components.CastImeScope
 import io.legado.app.ui.widget.components.CastOption
 import io.legado.app.ui.widget.components.VoiceAuditionButton
-import io.legado.app.ui.widget.components.voiceCastOption
 import io.legado.app.ui.widget.components.button.series.MediumOutlinedButton
 import io.legado.app.ui.widget.components.button.series.MediumPlainButton
 import io.legado.app.ui.widget.components.button.series.MediumTonalButton
 import io.legado.app.ui.widget.components.castCardMaxHeight
 import io.legado.app.ui.widget.components.text.AppText
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -111,24 +115,21 @@ fun ReadAloudCastSheet(
     }
     // 单开约束：任意时刻最多一个列表展开
     var expandedRow by remember(loadKey) { mutableStateOf<String?>(null) }
+    var showVoicePicker by remember(loadKey) { mutableStateOf(false) }
+    LaunchedEffect(show, loadKey) {
+        if (!show) showVoicePicker = false
+    }
 
-    BackHandler(enabled = show) {
+    BackHandler(enabled = show && !showVoicePicker) {
         if (expandedRow != null) expandedRow = null else onDismissRequest()
     }
 
-    // 音色按已选声音池筛选：选了池只看该池成员（且池内启用），没选池显示全部
-    val voiceOptions = remember(data.voices, pool) {
+    // 严格限定在当前声音池内（空池则展示全部），避免切「按角色」或点「全部」误选到池外音色。
+    val pickerVoices = remember(data.voices, pool, voiceId) {
         data.voices
-            .filter { pool.isBlank() || it.poolNames.contains(pool.trim()) }
-            .map {
-                voiceCastOption(
-                    key = it.id,
-                    displayName = it.displayName,
-                    platformKey = it.platformKey,
-                    platformName = it.platformName,
-                    searchText = it.searchText,
-                )
-            }
+            .filterVoicesForPool(pool) { it.poolNames }
+            .map { it.toPickerItem(voiceId) }
+            .toImmutableList()
     }
 
     // 窗口内置空 Compose 键盘控制器：切换输入框不再先收再弹
@@ -236,15 +237,11 @@ fun ReadAloudCastSheet(
                                 id = "voice",
                                 label = stringResource(R.string.cast_voice),
                                 value = voiceQuery,
-                                options = voiceOptions,
-                                expanded = expandedRow == "voice",
-                                // 音色行输入只用于筛选列表，不直接改写已选音色
-                                onValueChange = { voiceQuery = it },
-                                onSelected = {
-                                    voiceId = it.key
-                                    voiceQuery = it.label
+                                onValueChange = {},
+                                onOpenPicker = {
+                                    expandedRow = null
+                                    showVoicePicker = true
                                 },
-                                onExpand = { open -> expandedRow = if (open) "voice" else null },
                             ),
                             CastFieldSpec(
                                 id = "effect",
@@ -330,5 +327,15 @@ fun ReadAloudCastSheet(
             }
         }
     }
+    ReadAloudVoiceSheet(
+        show = show && showVoicePicker,
+        voices = pickerVoices,
+        skipEngineStep = true,
+        onDismissRequest = { showVoicePicker = false },
+        onSelectVoice = { id ->
+            voiceId = id
+            voiceQuery = data.voices.firstOrNull { it.id == id }?.displayName ?: id
+        },
+    )
 }
 

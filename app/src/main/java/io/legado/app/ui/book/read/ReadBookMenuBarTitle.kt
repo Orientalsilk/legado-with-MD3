@@ -60,7 +60,6 @@ import coil3.compose.AsyncImage
 import com.kyant.backdrop.Backdrop
 import dev.chrisbanes.haze.HazeState
 import io.legado.app.R
-import io.legado.app.constant.ReadMenuBlurMode
 import io.legado.app.data.entities.BookSource
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.icon.AppIcon

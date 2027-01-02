@@ -398,7 +398,7 @@ fun BookshelfConfigSheet(
                                         .background(Color(settings.bookshelfCardColor))
                                         .border(
                                             1.dp,
-                                            MaterialTheme.colorScheme.outlineVariant,
+                                            MaterialTheme.colorScheme.outline,
                                             CircleShape
                                         )
                                 )
@@ -419,7 +419,7 @@ fun BookshelfConfigSheet(
                                         .background(Color(settings.bookshelfCardColorDark))
                                         .border(
                                             1.dp,
-                                            MaterialTheme.colorScheme.outlineVariant,
+                                            MaterialTheme.colorScheme.outline,
                                             CircleShape
                                         )
                                 )

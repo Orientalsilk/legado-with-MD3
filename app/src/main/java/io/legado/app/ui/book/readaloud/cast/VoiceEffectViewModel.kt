@@ -7,13 +7,11 @@ import io.legado.app.data.entities.VoiceEffectPreset
 import io.legado.app.help.readaloud.effect.VoiceEffectStore
 import io.legado.app.model.ReadAloud
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
 /**
  * 变声器管理 ViewModel。

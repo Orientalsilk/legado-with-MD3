@@ -1,7 +1,6 @@
 package io.legado.app.ui.book.readaloud.cast
 
 import android.app.Application
-import android.net.Uri
 import io.legado.app.R
 import io.legado.app.base.BaseViewModel
 import io.legado.app.data.entities.RegexCastRule
@@ -10,7 +9,10 @@ import io.legado.app.help.readaloud.cast.RegexCastRuleStore
 import io.legado.app.help.readaloud.cast.RegexCastTransfer
 import io.legado.app.help.readaloud.cast.VoicePoolStore
 import io.legado.app.help.readaloud.effect.VoiceEffectStore
+import io.legado.app.ui.book.readaloud.player.ReadAloudVoiceItemUi
 import io.legado.app.ui.widget.components.CastOption
+import io.legado.app.ui.widget.components.voiceCastOption
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentSet
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -345,17 +347,55 @@ class RegexCastRuleViewModel(
     private suspend fun loadCandidates(kind: String, poolId: String, keepItemId: String) {
         val role = kind != RegexCastRule.POOL_BGM
         val pools = if (role) VoicePoolStore.listPools() else BgmPoolStore.listPools()
-        val allItems = if (role) VoicePoolStore.allVoicePairs() else BgmPoolStore.allTrackPairs()
         val members = when {
             poolId.isBlank() -> emptySet()
             role -> VoicePoolStore.memberVoiceIds(poolId)
             else -> BgmPoolStore.memberTrackIds(poolId)
         }
         val disabled = context.getString(R.string.regex_cast_pool_disabled)
-        val items = allItems
-            .filter { it.first in members || it.first == keepItemId }
-            .ifEmpty { if (poolId.isBlank()) allItems else emptyList() }
-            .map { CastOption(it.first, it.second) }
+        val roleEntries = if (role) {
+            val allEntries = VoicePoolStore.voiceEntries(enabledOnly = false)
+            allEntries
+                .filter { it.id in members || it.id == keepItemId }
+                .ifEmpty { if (poolId.isBlank()) allEntries else emptyList() }
+        } else {
+            emptyList()
+        }
+        val items = if (role) {
+            roleEntries.map { entry ->
+                voiceCastOption(
+                    key = entry.id,
+                    displayName = entry.displayName,
+                    platformKey = entry.platformKey,
+                    platformName = entry.platformName,
+                    engineName = entry.engineName,
+                    searchText = entry.searchText,
+                )
+            }
+        } else {
+            val allTracks = BgmPoolStore.allTrackPairs()
+            allTracks
+                .filter { it.first in members || it.first == keepItemId }
+                .ifEmpty { if (poolId.isBlank()) allTracks else emptyList() }
+                .map { CastOption(it.first, it.second) }
+        }
+        val voiceItems = if (role) {
+            roleEntries.map { entry ->
+                ReadAloudVoiceItemUi(
+                    id = entry.id,
+                    name = entry.displayName,
+                    engineType = entry.engineType,
+                    engineId = entry.engineId,
+                    engineName = entry.engineName,
+                    speakerId = entry.speakerId,
+                    platformKey = entry.platformKey,
+                    platformName = entry.platformName,
+                    poolNames = entry.poolNames,
+                )
+            }.toImmutableList()
+        } else {
+            persistentListOf()
+        }
         val effects = if (role) {
             VoiceEffectStore.enabledNames().map { CastOption(it, it) }
         } else {
@@ -371,6 +411,7 @@ class RegexCastRuleViewModel(
                 } else {
                     listOf(CastOption("", context.getString(R.string.regex_cast_random))) + items
                 }).toImmutableList(),
+                itemVoiceItems = voiceItems,
                 effectOptions = (listOf(
                     CastOption("", context.getString(R.string.regex_cast_effect_none)),
                 ) + effects).toImmutableList(),

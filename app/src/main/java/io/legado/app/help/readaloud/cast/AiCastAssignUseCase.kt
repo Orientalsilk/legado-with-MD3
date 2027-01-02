@@ -198,6 +198,7 @@ class AiCastAssignUseCase(
         // （口径与 CastAssignmentStore.thoughtOrdinals 完全一致，判档看 CastMarkers.SingleQuoteOpens）。
         val thoughtOrdinals = HashSet<Int>()
         for (paragraph in paragraphs) {
+            tracker.beginParagraph()
             val hits = ArrayList<Pair<Int, Int>>()
             for ((pos, ch) in paragraph.withIndex()) {
                 if (tracker.feed(ch)) {

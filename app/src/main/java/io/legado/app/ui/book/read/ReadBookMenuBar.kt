@@ -1,6 +1,10 @@
 package io.legado.app.ui.book.read
 
 import android.content.Context
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -29,10 +33,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -44,6 +50,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -76,7 +83,6 @@ import androidx.compose.ui.unit.lerp
 import com.kyant.backdrop.Backdrop
 import dev.chrisbanes.haze.HazeState
 import io.legado.app.R
-import io.legado.app.constant.ReadMenuBlurMode
 import io.legado.app.data.repository.ReadPreferences
 import io.legado.app.domain.model.settings.ReadAloudTimerMode
 import io.legado.app.ui.book.read.sheet.AutoReadContent
@@ -97,7 +103,6 @@ import io.legado.app.ui.widget.components.reader.ReaderMenuPlacement
 import io.legado.app.ui.widget.components.reader.ReaderMenuTintStyle
 import io.legado.app.ui.widget.components.reader.ReaderMenuVisualState
 import io.legado.app.ui.widget.components.reader.readerMenuHazeEffect
-import io.legado.app.ui.widget.components.reader.readerMenuLiquidGlassAvailable
 import io.legado.app.ui.widget.components.reader.readerMenuSurfaceBrush
 import io.legado.app.ui.widget.components.settingItem.LocalSliderDragState
 import io.legado.app.ui.widget.components.settingItem.SliderDragState
@@ -385,8 +390,14 @@ private fun ReadBookMenuSurface(
     // 朗读设置这一页是我们自己加的按钮最密的一页（播放条 + 定时 + 上下章 + 四行开关
     // + 两根滑块 + 底部五个动作），沿用官方那 64% 的高度装不下，只能上下滑才看全，
     // 所以只给这一路抬高上限，其它路由的观感保持不变。
+    // 主菜单在“每行 4 个 × 2 行”配置下也比 58% 高，底部一排语音按钮会被裁掉半截，
+    // 这里给主菜单同样留足高度；Surface 本身仍是 wrap-content，单行配置不会变高。
     val maxHeight = with(density) {
-        val fraction = if (route == ReadBookMenuRoute.ReadAloud) 0.88f else 0.58f
+        val fraction = when (route) {
+            ReadBookMenuRoute.ReadAloud -> 0.88f
+            ReadBookMenuRoute.Main -> 0.80f
+            else -> 0.58f
+        }
         windowSize.height.toDp() * fraction
     }
     val screenWidth = with(density) { windowSize.width.toDp() }
@@ -398,20 +409,49 @@ private fun ReadBookMenuSurface(
     }
     val isFloating = state.menuConfig.readMenuFloatingBottomBar
     val orientation = LocalConfiguration.current.orientation
-    val currentNavBarHeight = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
+    // 阅读页隐藏系统导航栏时 navigationBars 会变成 0，面板底部按钮就落进 MIUI 手势区；
+    // 忽略可见性拿真实导航栏高度，保证底部一排按钮始终在可点区域内。
+    val currentNavBarHeight = with(density) {
+        WindowInsets.navigationBarsIgnoringVisibility.getBottom(this).toDp()
+    }
+    val gestureBottomInset = with(density) {
+        WindowInsets.systemGestures.getBottom(this).toDp()
+    }
     var lastValidNavBarHeightValue by rememberSaveable(orientation) { mutableFloatStateOf(currentNavBarHeight.value) }
     if (currentNavBarHeight.value > 0f && lastValidNavBarHeightValue != currentNavBarHeight.value) {
         lastValidNavBarHeightValue = currentNavBarHeight.value
     }
-    val navBarHeight = if (currentNavBarHeight.value > 0f) currentNavBarHeight else lastValidNavBarHeightValue.dp
+    var navigationMode by remember {
+        mutableIntStateOf(readNavigationMode(context))
+    }
+    DisposableEffect(context) {
+        val resolver = context.contentResolver
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                navigationMode = readNavigationMode(context)
+            }
+        }
+        resolver.registerContentObserver(
+            Settings.Secure.getUriFor("navigation_mode"),
+            false,
+            observer,
+        )
+        onDispose { resolver.unregisterContentObserver(observer) }
+    }
+    val safeNavBarHeight = ReadMenuSafeAreaPolicy.resolveBottomInsetDp(
+        currentNavBarDp = currentNavBarHeight.value,
+        gestureBottomInsetDp = gestureBottomInset.value,
+        lastValidNavBarDp = lastValidNavBarHeightValue,
+        navigationMode = navigationMode,
+    ).dp
     // 阅读主题弹窗"非网格开销"的实测值。**放在这里（路由分支外）而不是分支内**：
     // 面板挂在 AnimatedVisibility 上，隐藏后子树会被销毁、分支内的 remember 归零 ⇒ 恢复时会先退回
     // 首帧兜底值再长高（面板居中 ⇒ 顶边最后才到位，看着像"上半截延后出现"）。
-    // key 用 navBarHeight：导航栏高度变了（旋转/三键↔手势）开销也跟着变，旧的实测值要作废重测。
-    var themeListOverheadPx by remember(navBarHeight) { mutableIntStateOf(0) }
-    var themeListGridHeightPx by remember(navBarHeight) { mutableIntStateOf(0) }
+    // key 用 safeNavBarHeight：导航栏高度变了（旋转/三键↔手势）开销也跟着变，旧的实测值要作废重测。
+    var themeListOverheadPx by remember(safeNavBarHeight) { mutableIntStateOf(0) }
+    var themeListGridHeightPx by remember(safeNavBarHeight) { mutableIntStateOf(0) }
     val floatingHorizontalMargin = if (isFloating) 16.dp else 0.dp
-    val floatingBottomMargin = if (isFloating) 16.dp + navBarHeight else 0.dp
+    val floatingBottomMargin = if (isFloating) 16.dp + safeNavBarHeight else 0.dp
     val mainHorizontalMargin =
         if (expanded && !isFloating) 0.dp else floatingHorizontalMargin
     val mainBottomMargin =
@@ -629,7 +669,7 @@ private fun ReadBookMenuSurface(
                         state = state,
                         colors = colors,
                         onIntent = onIntent,
-                        bottomPadding = if (extendSurfaceToNavigationBar) navBarHeight + 16.dp else 16.dp,
+                        bottomPadding = if (extendSurfaceToNavigationBar) safeNavBarHeight + 16.dp else 16.dp,
                     )
                 }
 
@@ -641,7 +681,7 @@ private fun ReadBookMenuSurface(
                         colors = colors,
                         onIntent = onIntent,
                         context = context,
-                        bottomPadding = if (extendSurfaceToNavigationBar) navBarHeight + 16.dp else 16.dp,
+                        bottomPadding = if (extendSurfaceToNavigationBar) safeNavBarHeight + 16.dp else 16.dp,
                         buttonGlassEnabled = useBottomBarButtonGlass,
                         backdrop = backdrop,
                         labelColor = bottomBarTextColor,
@@ -655,7 +695,7 @@ private fun ReadBookMenuSurface(
                         ReadBookMenuRoutePage(
                             title = stringResource(R.string.read_config),
                             maxHeight = maxHeight,
-                            bottomPadding = if (extendSurfaceToNavigationBar) navBarHeight else 0.dp,
+                            bottomPadding = if (extendSurfaceToNavigationBar) safeNavBarHeight else 0.dp,
                             animateSize = false,
                             onBack = { onIntent(ReadBookIntent.ReadMenuBack) },
                         ) {
@@ -698,7 +738,7 @@ private fun ReadBookMenuSurface(
                             maxHeight = maxHeight,
                             scrollContent = false,
                             animateSize = false,
-                            bottomPadding = if (extendSurfaceToNavigationBar) navBarHeight else 0.dp,
+                            bottomPadding = if (extendSurfaceToNavigationBar) safeNavBarHeight else 0.dp,
                             onBack = { onIntent(ReadBookIntent.ReadMenuBack) },
                         ) {
                             TypographyPage(
@@ -733,7 +773,7 @@ private fun ReadBookMenuSurface(
                             maxHeight = maxHeight,
                             scrollContent = false,
                             animateSize = false,
-                            bottomPadding = if (extendSurfaceToNavigationBar) navBarHeight else 0.dp,
+                            bottomPadding = if (extendSurfaceToNavigationBar) safeNavBarHeight else 0.dp,
                             onBack = { onIntent(ReadBookIntent.ReadMenuBack) },
                         ) {
                             TypographyPage(
@@ -758,7 +798,7 @@ private fun ReadBookMenuSurface(
                             maxHeight = maxHeight,
                             scrollContent = false,
                             animateSize = false,
-                            bottomPadding = if (extendSurfaceToNavigationBar) navBarHeight else 0.dp,
+                            bottomPadding = if (extendSurfaceToNavigationBar) safeNavBarHeight else 0.dp,
                             onBack = { onIntent(ReadBookIntent.ReadMenuBack) },
                         ) {
                             TypographyPage(
@@ -776,7 +816,7 @@ private fun ReadBookMenuSurface(
 
                     ReadBookMenuRoute.ThemeList -> {
                         val routeBottomPadding =
-                            if (extendSurfaceToNavigationBar) navBarHeight else 0.dp
+                            if (extendSurfaceToNavigationBar) safeNavBarHeight else 0.dp
                         // 面板高度"实测法"：网格高 = 面板上限 − 非网格部分实测开销（两个实测值在菜单栏顶层，
                         // 不随面板重建丢失，见 navBarHeight 附近的声明）。
                         // 开销 = 面板实测高 − 网格实测高（与网格高无关、是常数 ⇒ 一次校正即收敛）；
@@ -857,7 +897,7 @@ private fun ReadBookMenuSurface(
                             title = stringResource(R.string.read_aloud_control),
                             maxHeight = maxHeight,
                             scrollContent = true,
-                            bottomPadding = if (extendSurfaceToNavigationBar) navBarHeight else 0.dp,
+                            bottomPadding = if (extendSurfaceToNavigationBar) safeNavBarHeight else 0.dp,
                             onBack = { onIntent(ReadBookIntent.ReadMenuBack) },
                         ) {
                             ReadAloudContent(
@@ -894,7 +934,7 @@ private fun ReadBookMenuSurface(
                         title = stringResource(R.string.auto_page_speed),
                         maxHeight = maxHeight,
                         scrollContent = true,
-                        bottomPadding = if (extendSurfaceToNavigationBar) navBarHeight else 0.dp,
+                        bottomPadding = if (extendSurfaceToNavigationBar) safeNavBarHeight else 0.dp,
                         onBack = { onIntent(ReadBookIntent.ReadMenuBack) },
                     ) {
                         AutoReadContent(
@@ -982,18 +1022,6 @@ private fun readMenuBottomBarButtonLiquidGlassEnabled(
     return false
 }
 
-private fun readMenuBottomBarEffectiveBlurMode(
-    menuConfig: ReadMenuConfig,
-    isFloating: Boolean,
-): Int {
-    val mode = menuConfig.readMenuBottomBarBlurMode
-    return if (!isFloating && mode == ReadMenuBlurMode.LiquidGlass) {
-        ReadMenuBlurMode.Haze
-    } else {
-        mode
-    }
-}
-
 private fun readMenuBottomBarLiquidGlassEnabled(
     backdrop: Backdrop?,
     menuConfig: ReadMenuConfig,
@@ -1044,4 +1072,10 @@ private fun readMenuColors(readBarStyle: Int): ReadMenuColors {
 
         else -> ReadMenuColors(themeBackground, themeContent)
     }
+}
+
+private fun readNavigationMode(context: Context): Int {
+    return runCatching {
+        Settings.Secure.getInt(context.contentResolver, "navigation_mode", 0)
+    }.getOrDefault(0)
 }

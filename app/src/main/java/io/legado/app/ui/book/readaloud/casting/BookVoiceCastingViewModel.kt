@@ -48,8 +48,9 @@ class BookVoiceCastingViewModel(
     private var voices: List<ReadAloudVoice> = emptyList()
     private var bindings: List<BookVoiceBinding> = emptyList()
 
-    /** 音色 → 引擎显示名，进页面/刷新时取一次，给旁白的音色候选当副标题。 */
+    /** 音色 → 引擎显示名 / 所属声音池，进页面/刷新时取一次，给旁白的音色选择器用。 */
     private var engineNames: Map<String, String> = emptyMap()
+    private var voicePools: Map<String, Set<String>> = emptyMap()
     private var loadJob: Job? = null
 
     init {
@@ -76,6 +77,7 @@ class BookVoiceCastingViewModel(
                     // 否则老角色会在这页显示成「还没有人物档案」。
                     val rows = BookCastStore.rowsForBook(bookUrl).associateBy { it.id }
                     engineNames = VoicePoolStore.voiceEngineNames()
+                    voicePools = VoicePoolStore.voicePoolMap()
                     // 取满 500（与 prune/ensure 那几处同一口径）：DAO 是 `order by updatedAt desc
                     // limit :limit`，要的少了就把最久没动过的角色静默截掉，而每分配一章都可能多建几条。
                     bookKnowledgeGateway.getCharacterProfiles(bookUrl, 500)
@@ -152,6 +154,7 @@ class BookVoiceCastingViewModel(
                 speakerId = voice.speakerId,
                 platformKey = platform?.key.orEmpty(),
                 platformName = platform?.label.orEmpty(),
+                poolNames = voicePools[voice.id].orEmpty(),
             )
         }.sortedWith(
             compareByDescending<VoiceOptionUi> { it.selectable }

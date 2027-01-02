@@ -6,7 +6,6 @@ import io.legado.app.data.entities.BookCharacterProfile
 import io.legado.app.data.entities.CastCharacter
 import io.legado.app.data.entities.ChapterRoleAssignment
 import io.legado.app.data.entities.ChapterRoleAssignmentSource
-import io.legado.app.domain.model.readaloud.VoicePool
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import io.legado.app.help.readaloud.effect.VoiceEffectStore
@@ -53,7 +52,7 @@ object CastAssignmentStore {
         val voiceEffect: String,
     )
 
-    /** 候选音色：poolNames = 所属声音池集合；platform* 用于下拉分组与跨平台搜索。 */
+    /** 候选音色：poolNames = 所属声音池集合；platform/engine 用于分组与跨平台搜索。 */
     data class VoiceOption(
         val id: String,
         val displayName: String,
@@ -61,6 +60,10 @@ object CastAssignmentStore {
         val platformKey: String = "",
         val platformName: String = "",
         val searchText: String = "",
+        val engineType: String = "",
+        val engineId: String = "",
+        val engineName: String = "",
+        val speakerId: String = "",
     )
 
     /** 分配弹层一次性数据（候选 + 当前分配回填 + 池/音色全集供行内编辑）。 */
@@ -157,29 +160,20 @@ object CastAssignmentStore {
             emptyList()
         }
         val pools = VoicePoolStore.enabledPoolNames()
-        val poolOf = VoicePoolStore.voicePoolMap()
         val effects = VoiceEffectStore.enabledNames()
-        val engineNames = VoicePoolStore.voiceEngineNames()
-        val voices = appDb.readAloudVoiceDao.getEnabledVoices()
-            .map { voice ->
-                val platform = VoicePlatformResolver.resolve(
-                    engineType = voice.engineType,
-                    engineId = voice.engineId,
-                    speakerId = voice.speakerId,
-                    displayName = voice.displayName,
-                    engineName = engineNames[voice.id].orEmpty(),
-                )
+        val voices = VoicePoolStore.voiceEntries(enabledOnly = true)
+            .map { entry ->
                 VoiceOption(
-                    id = voice.id,
-                    displayName = voice.displayName,
-                    poolNames = poolOf[voice.id].orEmpty(),
-                    platformKey = platform?.key.orEmpty(),
-                    platformName = platform?.label.orEmpty(),
-                    searchText = listOf(
-                        platform?.key.orEmpty(),
-                        platform?.label.orEmpty(),
-                        voice.speakerId,
-                    ).joinToString(" "),
+                    id = entry.id,
+                    displayName = entry.displayName,
+                    poolNames = entry.poolNames,
+                    platformKey = entry.platformKey,
+                    platformName = entry.platformName,
+                    searchText = entry.searchText,
+                    engineType = entry.engineType,
+                    engineId = entry.engineId,
+                    engineName = entry.engineName,
+                    speakerId = entry.speakerId,
                 )
             }
         val assignment = appDb.chapterRoleAssignmentDao.getOne(bookUrl, chapterIndex, ordinal)
@@ -220,6 +214,7 @@ object CastAssignmentStore {
         )
         val tracker = CastMarkers.CastQuoteTracker()
         for (paragraph in paragraphs) {
+            tracker.beginParagraph()
             val hits = ArrayList<Pair<Int, Int>>()
             for ((pos, ch) in paragraph.withIndex()) {
                 if (tracker.feed(ch)) hits += tracker.lastCastOrdinal to pos
@@ -429,6 +424,7 @@ object CastAssignmentStore {
         val tracker = CastMarkers.CastQuoteTracker()
         val ordinals = HashSet<Int>()
         paragraphs.forEach { paragraph ->
+            tracker.beginParagraph()
             for ((pos, ch) in paragraph.withIndex()) {
                 if (tracker.feed(ch) && (
                         ch in CastMarkers.SingleQuoteOpens ||

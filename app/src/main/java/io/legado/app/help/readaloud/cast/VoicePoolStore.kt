@@ -504,6 +504,57 @@ object VoicePoolStore {
 
     // ---- 多角色规则页专用出口（ViewModel 禁直连 DAO，全部经本 Store） ----
 
+    /** 带完整引擎/平台/声音池信息的音色条目，供选角、正则规则、变声器试听等选择器共用。 */
+    data class VoiceEntry(
+        val id: String,
+        val displayName: String,
+        val engineType: String,
+        val engineId: String,
+        val engineName: String,
+        val speakerId: String,
+        val platformKey: String,
+        val platformName: String,
+        val poolNames: Set<String>,
+    ) {
+        val searchText: String
+            get() = listOf(platformKey, platformName, engineName, speakerId)
+                .filter { it.isNotBlank() }
+                .joinToString(" ")
+    }
+
+    /** 统一加载音色条目及平台/池元数据，避免各 Store 重复拼接解析逻辑。 */
+    suspend fun voiceEntries(enabledOnly: Boolean = false): List<VoiceEntry> {
+        ensureSeeded()
+        val voices = if (enabledOnly) {
+            appDb.readAloudVoiceDao.getEnabledVoices()
+        } else {
+            appDb.readAloudVoiceDao.getVoices().filter { !it.excluded }
+        }
+        val poolOf = voicePoolMap()
+        val names = engineNames(voices)
+        return voices.map { voice ->
+            val resolvedEngine = names[voice.id].orEmpty()
+            val platform = VoicePlatformResolver.resolve(
+                engineType = voice.engineType,
+                engineId = voice.engineId,
+                speakerId = voice.speakerId,
+                displayName = voice.displayName,
+                engineName = resolvedEngine,
+            )
+            VoiceEntry(
+                id = voice.id,
+                displayName = voice.displayName,
+                engineType = voice.engineType,
+                engineId = voice.engineId,
+                engineName = resolvedEngine,
+                speakerId = voice.speakerId,
+                platformKey = platform?.key.orEmpty(),
+                platformName = platform?.label.orEmpty(),
+                poolNames = poolOf[voice.id].orEmpty(),
+            )
+        }
+    }
+
     /** 成员页候选：全部音色 (id → displayName)，用户排除的不在候选里。 */
     suspend fun allVoicePairs(): List<Pair<String, String>> =
         appDb.readAloudVoiceDao.getVoices().filter { !it.excluded }.map { it.id to it.displayName }

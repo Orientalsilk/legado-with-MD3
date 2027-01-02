@@ -5,6 +5,7 @@ import android.net.Uri
 import io.legado.app.data.entities.RegexCastRule
 import io.legado.app.help.readaloud.cast.CastGroupRow
 import io.legado.app.help.readaloud.cast.CastPoolRow
+import io.legado.app.ui.book.readaloud.player.ReadAloudVoiceItemUi
 import io.legado.app.ui.widget.components.CastOption
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
@@ -46,6 +47,8 @@ data class RegexCastRuleUiState(
     /** 弹窗里「声音池」「音色」「分组」三栏的候选。 */
     val poolOptions: ImmutableList<CastOption> = persistentListOf(),
     val itemOptions: ImmutableList<CastOption> = persistentListOf(),
+    /** 角色规则专用：带平台/引擎/多池元数据的音色条目，供统一音色选择弹层使用。 */
+    val itemVoiceItems: ImmutableList<ReadAloudVoiceItemUi> = persistentListOf(),
     val groupOptions: ImmutableList<CastOption> = persistentListOf(),
     /**
      * 弹窗里「变声器」那一栏的候选：开头一条「不变声」（key 为空串），后面是启用的预设名。

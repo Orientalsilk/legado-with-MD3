@@ -7,7 +7,6 @@ import androidx.documentfile.provider.DocumentFile
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.BgmPoolEntity
 import io.legado.app.data.entities.BgmPoolGroupEntity
-import io.legado.app.data.entities.BgmPoolMember
 import io.legado.app.data.entities.BgmTrackEntity
 import io.legado.app.utils.externalFiles
 import org.koin.core.context.GlobalContext
@@ -196,10 +195,6 @@ object BgmPoolStore {
         byParent[""].orEmpty().forEach { walk(it, 0, "", true) }
         return rows
     }
-
-    /** groupId → 显示路径。 */
-    private suspend fun pathByGroupId(): Map<String, String> =
-        listGroups().associate { it.id to it.path }
 
     // ---------- 池 ----------
 

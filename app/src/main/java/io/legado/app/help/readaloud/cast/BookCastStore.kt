@@ -82,7 +82,7 @@ object BookCastStore {
             .forEach { appDb.castCharacterDao.setSortOrder(it.id, 0) }
     }
 
-    /** 行内编辑候选：音色（id、显示名、所属池、平台）+ 同书其它角色。 */
+    /** 行内编辑候选：音色（id、显示名、所属池、平台/引擎元数据）+ 同书其它角色。 */
     data class VoiceCandidate(
         val id: String,
         val displayName: String,
@@ -90,6 +90,10 @@ object BookCastStore {
         val platformKey: String = "",
         val platformName: String = "",
         val searchText: String = "",
+        val engineType: String = "",
+        val engineId: String = "",
+        val engineName: String = "",
+        val speakerId: String = "",
     )
 
     data class EditBundle(
@@ -103,32 +107,23 @@ object BookCastStore {
     suspend fun editBundle(bookUrl: String): EditBundle {
         VoicePoolStore.ensureSeeded()
         val pools = VoicePoolStore.enabledPoolNames()
-        val poolOf = VoicePoolStore.voicePoolMap()
-        val engineNames = VoicePoolStore.voiceEngineNames()
+        val entries = VoicePoolStore.voiceEntries(enabledOnly = true)
         return EditBundle(
             pools = pools,
-            voices = appDb.readAloudVoiceDao.getEnabledVoices()
-                .map { voice ->
-                    val platform = VoicePlatformResolver.resolve(
-                        engineType = voice.engineType,
-                        engineId = voice.engineId,
-                        speakerId = voice.speakerId,
-                        displayName = voice.displayName,
-                        engineName = engineNames[voice.id].orEmpty(),
-                    )
-                    VoiceCandidate(
-                        id = voice.id,
-                        displayName = voice.displayName,
-                        poolNames = poolOf[voice.id].orEmpty(),
-                        platformKey = platform?.key.orEmpty(),
-                        platformName = platform?.label.orEmpty(),
-                        searchText = listOf(
-                            platform?.key.orEmpty(),
-                            platform?.label.orEmpty(),
-                            voice.speakerId,
-                        ).joinToString(" "),
-                    )
-                },
+            voices = entries.map { entry ->
+                VoiceCandidate(
+                    id = entry.id,
+                    displayName = entry.displayName,
+                    poolNames = entry.poolNames,
+                    platformKey = entry.platformKey,
+                    platformName = entry.platformName,
+                    searchText = entry.searchText,
+                    engineType = entry.engineType,
+                    engineId = entry.engineId,
+                    engineName = entry.engineName,
+                    speakerId = entry.speakerId,
+                )
+            },
             characters = appDb.castCharacterDao.getByBook(bookUrl)
                 .map { CastAssignmentStore.CastCandidate(it.id, it.name, it.poolLabel, it.voiceId, it.voiceEffect) },
             effects = VoiceEffectStore.enabledNames(),

@@ -52,10 +52,7 @@ import io.legado.app.domain.model.readaloud.CharacterPerformanceProfile
 import io.legado.app.domain.model.readaloud.ReadAloudVoice
 import io.legado.app.help.readaloud.cast.CastVoicePicker
 import java.net.ConnectException
-import java.net.NoRouteToHostException
-import java.net.SocketException
 import java.net.SocketTimeoutException
-import java.net.UnknownHostException
 import java.util.concurrent.ConcurrentHashMap
 import io.legado.app.domain.model.readaloud.SpeechEngineRoute
 import io.legado.app.domain.model.readaloud.SpeechRoleType
@@ -2001,21 +1998,6 @@ class HttpReadAloudService : BaseReadAloudService(),
         return httpTtsAudioCacheSourceKey(itemHttpTts, effectiveVoice, cueEmotion)
     }
 
-    private fun isTransientNetworkError(error: Throwable?): Boolean {
-        var cur: Throwable? = error
-        while (cur != null) {
-            if (cur is UnknownHostException ||
-                cur is ConnectException ||
-                cur is SocketTimeoutException ||
-                cur is NoRouteToHostException ||
-                cur is SocketException
-            ) {
-                return true
-            }
-            cur = cur.cause
-        }
-        return false
-    }
 
     private fun subjectKeyForCue(cue: io.legado.app.domain.model.readaloud.ReadAloudPlaybackCue?): String? {
         val charId = cue?.characterId?.takeIf { it.isNotBlank() }

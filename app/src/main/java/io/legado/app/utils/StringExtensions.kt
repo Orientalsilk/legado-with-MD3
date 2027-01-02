@@ -21,8 +21,6 @@ fun String?.safeTrim() = if (this.isNullOrBlank()) null else this.trim()
 
 fun String?.isContentScheme(): Boolean = this?.startsWith("content://") == true
 
-fun String.toEditable(): Editable = Editable.Factory.getInstance().newEditable(this)
-
 fun String.parseToUri(): Uri {
     return if (isUri()) this.toUri() else {
         Uri.fromFile(File(this))
@@ -111,14 +109,6 @@ fun String?.memorySize(): Int {
     return 40 + 2 * length
 }
 
-/**
- * 是否中文
- */
-fun String.isChinese(): Boolean {
-    return chineseCharRegex.containsMatchIn(this)
-}
-
-private val chineseCharRegex = Regex("[\u4e00-\u9fa5]")
 
 /**
  * 将字符串拆分为单个字符,包含emoji
@@ -170,17 +160,6 @@ fun String.normalizeFileName(): String {
     return replace(AppPattern.fileNameRegex2, "_")
 }
 
-/**
- * 将字符串加上转义,方便传递字符串到浏览器
- */
-fun String.escapeForJs(): String {
-    return this.replace("\\", "\\\\")
-        .replace("\"", "\\\"").replace("'", "\\'")
-        .replace("\n", "\\n").replace("\r", "\\r")
-        .replace("\t", "\\t")
-        .replace("\u2028", "\\u2028")
-        .replace("\u2029", "\\u2029")
-}
 
 /**
  * 将ip字符串转为InetAddress

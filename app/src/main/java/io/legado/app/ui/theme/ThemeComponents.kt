@@ -98,7 +98,7 @@ fun MaterialThemeWrapper(
     MaterialExpressiveTheme(
         colorScheme = colorScheme,
         typography = materialTypography,
-        motionScheme = MotionScheme.expressive(),
+        motionScheme = MotionScheme.standard(),
         shapes = Shapes()
     ) {
         val legadoTypography = remember(materialTypography, customFontFamily) {

@@ -153,15 +153,6 @@ object FileUtils {
         return appCtx.externalCache.absolutePath
     }
 
-    fun getSdCardPath(): String {
-        var sdCardDirectory = Environment.getExternalStorageDirectory().absolutePath
-        try {
-            sdCardDirectory = File(sdCardDirectory).canonicalPath
-        } catch (e: IOException) {
-            e.printOnDebug()
-        }
-        return sdCardDirectory
-    }
 
     const val BY_NAME_ASC = 0
     const val BY_NAME_DESC = 1
@@ -688,18 +679,6 @@ object FileUtils {
         return SimpleDateFormat(format, Locale.PRC).format(cal.time)
     }
 
-    /**
-     * 比较两个文件的最后修改时间
-     */
-    fun compareLastModified(path1: String, path2: String): Int {
-        val stamp1 = File(path1).lastModified()
-        val stamp2 = File(path2).lastModified()
-        return when {
-            stamp1 > stamp2 -> 1
-            stamp1 < stamp2 -> -1
-            else -> 0
-        }
-    }
 
     /**
      * 创建多级别的目录

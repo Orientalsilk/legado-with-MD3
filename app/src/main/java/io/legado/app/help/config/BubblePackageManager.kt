@@ -475,7 +475,6 @@ object BubblePackageManager {
         )
     }
 
-    internal fun normalizeStoredConfig(config: Config): Config = normalizeConfig(config)
 
     private fun normalizeColorOrBlank(value: String?): String? {
         val color = value?.trim().orEmpty()

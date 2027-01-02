@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,13 +36,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.legado.app.R
+import io.legado.app.help.readaloud.cast.VoiceAudition
 import io.legado.app.help.readaloud.cast.VoicePlatformResolver
 import io.legado.app.ui.book.readaloud.player.ReadAloudVoiceItemUi
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.SearchBar
+import io.legado.app.ui.widget.components.VoiceAuditionIconButton
 import io.legado.app.ui.widget.components.button.ToggleChip
 import io.legado.app.ui.widget.components.button.series.MediumTonalButton
 import io.legado.app.ui.widget.components.icon.AppIcon
@@ -69,48 +71,37 @@ fun ReadAloudVoiceSheet(
     voices: ImmutableList<ReadAloudVoiceItemUi>,
     onDismissRequest: () -> Unit,
     onSelectVoice: (String) -> Unit,
+    skipEngineStep: Boolean = false,
+    initialPoolName: String? = null,
+    defaultOptionLabel: String = "",
+    isDefaultSelected: Boolean = false,
 ) {
-    // 每次都回到引擎列表：二级状态属于一次打开期间的临时导航。
+    // 每次都回到初始视图：二级状态属于一次打开期间的临时导航。
     var selectedEngineKey by remember { mutableStateOf<VoiceEngineKey?>(null) }
-    var groupMode by remember { mutableStateOf(VoiceGroupMode.Platform) }
-    var selectedPoolName by remember { mutableStateOf<String?>(null) }
-    var selectedPlatformKey by remember { mutableStateOf<String?>(null) }
     var searchQuery by remember { mutableStateOf("") }
-    // 预测返回手势的进度：和首页模块管理一样，手指拖动时整页轻微缩小、变淡。
     var backProgress by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(show) {
-        if (show) {
-            selectedEngineKey = null
-            groupMode = VoiceGroupMode.Platform
-            selectedPoolName = null
-            selectedPlatformKey = null
-            searchQuery = ""
-            backProgress = 0f
-        }
-    }
     val engineGroups = remember(voices) {
         voices.groupBy { VoiceEngineKey(it.engineType, it.engineId) }
             .map { (key, items) -> VoiceEngineGroup(key, items.first().engineName, items) }
     }
-    val searchResults = remember(voices, searchQuery) {
-        searchVoices(voices, searchQuery)
+    val selectedGroup = if (skipEngineStep) {
+        null
+    } else {
+        selectedEngineKey?.let { key -> engineGroups.firstOrNull { it.key == key } }
     }
-    val selectedGroup = selectedEngineKey?.let { key -> engineGroups.firstOrNull { it.key == key } }
     val searching = searchQuery.isNotBlank()
-    val onVoiceSelected: (String) -> Unit = { voiceId ->
-        onSelectVoice(voiceId)
-        onDismissRequest()
-    }
-    val clearNavigation: () -> Unit = {
-        selectedEngineKey = null
-        groupMode = VoiceGroupMode.Platform
-        selectedPoolName = null
-        selectedPlatformKey = null
+    val clearToEngineList: () -> Unit = { selectedEngineKey = null }
+    LaunchedEffect(show) {
+        if (show) {
+            selectedEngineKey = null
+            searchQuery = ""
+            backProgress = 0f
+        }
     }
     AppModalBottomSheet(
         show = show,
         onDismissRequest = onDismissRequest,
-        title = if (selectedGroup == null && !searching) {
+        title = if (!skipEngineStep && selectedGroup == null && !searching) {
             stringResource(R.string.cloud_tts_select_engine)
         } else {
             stringResource(R.string.cloud_tts_select_voice)
@@ -130,7 +121,7 @@ fun ReadAloudVoiceSheet(
             selectedGroup != null -> {
                 {
                     MediumTonalButton(
-                        onClick = clearNavigation,
+                        onClick = clearToEngineList,
                         icon = AppIcons.Back,
                         contentDescription = stringResource(R.string.back),
                     )
@@ -140,40 +131,178 @@ fun ReadAloudVoiceSheet(
             else -> null
         },
     ) {
-        // 二级页/搜索态接管返回：搜索态先清空搜索，二级页回引擎列表，不关闭整个 sheet。
-        PredictiveBackHandler(
-            enabled = show && (selectedGroup != null || searching),
-        ) { progress ->
-            try {
-                if (searching) {
-                    // 搜索态只接管一次返回：清空搜索词即可，不播放二级页退场缩放。
-                    progress.collect { }
-                    searchQuery = ""
-                } else {
-                    progress.collect { event -> backProgress = event.progress }
-                    clearNavigation()
-                }
-            } finally {
-                backProgress = 0f
-            }
+        ReadAloudVoicePickerContent(
+            active = show,
+            voices = voices,
+            searchQuery = searchQuery,
+            onSearchQueryChange = { searchQuery = it },
+            selectedEngineKey = selectedEngineKey,
+            onSelectedEngineKeyChange = { selectedEngineKey = it },
+            backProgress = backProgress,
+            onBackProgressChange = { backProgress = it },
+            onSelectVoice = { voiceId ->
+                onSelectVoice(voiceId)
+                onDismissRequest()
+            },
+            skipEngineStep = skipEngineStep,
+            initialPoolName = initialPoolName,
+            defaultOptionLabel = defaultOptionLabel,
+            isDefaultSelected = isDefaultSelected,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+/**
+ * 可嵌入已有 [AppModalBottomSheet] 内部的音色选择视图（避免 sheet 套 sheet 的窗口层级问题）。
+ */
+@Composable
+fun ReadAloudVoicePickerContent(
+    active: Boolean,
+    voices: ImmutableList<ReadAloudVoiceItemUi>,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    onSelectVoice: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    skipEngineStep: Boolean = true,
+    initialPoolName: String? = null,
+    defaultOptionLabel: String = "",
+    isDefaultSelected: Boolean = false,
+    onBackRequest: (() -> Unit)? = null,
+) {
+    var localEngineKey by remember { mutableStateOf<VoiceEngineKey?>(null) }
+    var localBackProgress by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(active) {
+        if (active) {
+            localEngineKey = null
+            localBackProgress = 0f
         }
-        if (voices.isEmpty()) {
+    }
+    ReadAloudVoicePickerContent(
+        active = active,
+        voices = voices,
+        searchQuery = searchQuery,
+        onSearchQueryChange = onSearchQueryChange,
+        selectedEngineKey = localEngineKey,
+        onSelectedEngineKeyChange = { localEngineKey = it },
+        backProgress = localBackProgress,
+        onBackProgressChange = { localBackProgress = it },
+        onSelectVoice = onSelectVoice,
+        skipEngineStep = skipEngineStep,
+        initialPoolName = initialPoolName,
+        defaultOptionLabel = defaultOptionLabel,
+        isDefaultSelected = isDefaultSelected,
+        onBackRequest = onBackRequest,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun ReadAloudVoicePickerContent(
+    active: Boolean,
+    voices: ImmutableList<ReadAloudVoiceItemUi>,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    selectedEngineKey: VoiceEngineKey?,
+    onSelectedEngineKeyChange: (VoiceEngineKey?) -> Unit,
+    backProgress: Float,
+    onBackProgressChange: (Float) -> Unit,
+    onSelectVoice: (String) -> Unit,
+    skipEngineStep: Boolean,
+    initialPoolName: String?,
+    defaultOptionLabel: String,
+    isDefaultSelected: Boolean,
+    onBackRequest: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    var groupMode by remember { mutableStateOf(VoiceGroupMode.Platform) }
+    var selectedPoolName by remember { mutableStateOf(initialPoolName?.trim()?.takeIf(String::isNotEmpty)) }
+    var selectedPlatformKey by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(active, initialPoolName) {
+        if (active) {
+            groupMode = VoiceGroupMode.Platform
+            selectedPoolName = initialPoolName?.trim()?.takeIf(String::isNotEmpty)
+            selectedPlatformKey = null
+        }
+    }
+    val engineGroups = remember(voices) {
+        voices.groupBy { VoiceEngineKey(it.engineType, it.engineId) }
+            .map { (key, items) -> VoiceEngineGroup(key, items.first().engineName, items) }
+    }
+    val searchResults = remember(voices, searchQuery) {
+        searchVoices(voices, searchQuery)
+    }
+    val selectedGroup = if (skipEngineStep) {
+        null
+    } else {
+        selectedEngineKey?.let { key -> engineGroups.firstOrNull { it.key == key } }
+    }
+    val searching = searchQuery.isNotBlank()
+    val clearNavigation: () -> Unit = {
+        onSelectedEngineKeyChange(null)
+        groupMode = VoiceGroupMode.Platform
+        selectedPoolName = null
+        selectedPlatformKey = null
+    }
+    // 二级页/搜索态或嵌入页接管返回：搜索态先清空搜索，二级页回引擎列表，嵌入页回到外层表单。
+    PredictiveBackHandler(
+        enabled = active && (selectedGroup != null || searching || onBackRequest != null),
+    ) { progress ->
+        try {
+            if (searching) {
+                progress.collect { }
+                onSearchQueryChange("")
+            } else if (selectedGroup != null) {
+                progress.collect { event -> onBackProgressChange(event.progress) }
+                clearNavigation()
+            } else {
+                progress.collect { }
+                onBackRequest?.invoke()
+            }
+        } finally {
+            onBackProgressChange(0f)
+        }
+    }
+    Column(modifier = modifier.fillMaxWidth()) {
+        if (voices.isEmpty() && defaultOptionLabel.isBlank()) {
             EmptyVoicesHint()
         } else {
             SearchBar(
                 query = searchQuery,
-                onQueryChange = { searchQuery = it },
+                onQueryChange = onSearchQueryChange,
                 placeholder = stringResource(R.string.cloud_tts_search_voice_platform),
                 autoFocus = false,
-                onClear = { searchQuery = "" },
+                onClear = { onSearchQueryChange("") },
                 clearDescription = stringResource(R.string.clear),
                 modifier = Modifier.padding(horizontal = 12.dp),
             )
             if (searching) {
                 SearchVoiceList(
                     voices = searchResults,
-                    onSelectVoice = onVoiceSelected,
-                    onClearSearch = { searchQuery = "" },
+                    searchQuery = searchQuery,
+                    onSelectVoice = onSelectVoice,
+                    onClearSearch = { onSearchQueryChange("") },
+                    defaultOptionLabel = defaultOptionLabel,
+                    isDefaultSelected = isDefaultSelected,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            } else if (skipEngineStep) {
+                VoiceGroupPage(
+                    voices = voices,
+                    groupMode = groupMode,
+                    onGroupModeChange = { mode ->
+                        groupMode = mode
+                        selectedPoolName = null
+                        selectedPlatformKey = null
+                    },
+                    selectedPoolName = selectedPoolName,
+                    onPoolSelected = { pool -> selectedPoolName = pool },
+                    selectedPlatformKey = selectedPlatformKey,
+                    onPlatformSelected = { key -> selectedPlatformKey = key },
+                    onSelectVoice = onSelectVoice,
+                    defaultOptionLabel = defaultOptionLabel,
+                    isDefaultSelected = isDefaultSelected,
                     modifier = Modifier.weight(1f, fill = false),
                 )
             } else {
@@ -208,7 +337,7 @@ fun ReadAloudVoiceSheet(
                                 groupMode = VoiceGroupMode.Platform
                                 selectedPoolName = null
                                 selectedPlatformKey = null
-                                selectedEngineKey = key
+                                onSelectedEngineKeyChange(key)
                             },
                         )
                     } else {
@@ -225,13 +354,12 @@ fun ReadAloudVoiceSheet(
                             onPoolSelected = { pool -> selectedPoolName = pool },
                             selectedPlatformKey = selectedPlatformKey,
                             onPlatformSelected = { key -> selectedPlatformKey = key },
-                            onSelectVoice = onVoiceSelected,
+                            onSelectVoice = onSelectVoice,
                         )
                     }
                 }
             }
         }
-        Spacer(Modifier.height(16.dp))
     }
 }
 
@@ -320,11 +448,13 @@ private fun VoiceGroupPage(
     selectedPlatformKey: String?,
     onPlatformSelected: (String?) -> Unit,
     onSelectVoice: (String) -> Unit,
+    defaultOptionLabel: String = "",
+    isDefaultSelected: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val poolNames = remember(voices) {
         voices.asSequence()
-            .mapNotNull { it.poolName.trim().takeIf(String::isNotEmpty) }
+            .flatMap { it.effectivePoolNames().asSequence() }
             .distinct()
             .sortedWith(compareBy({ poolOrder(it) }, { it }))
             .toList()
@@ -332,7 +462,10 @@ private fun VoiceGroupPage(
     val platformOptions = remember(voices) {
         voices.asSequence()
             .map { voice ->
-                val family = VoicePlatformResolver.familyOf(voice.platformKey, voice.platformName)
+                val family = VoicePlatformResolver.familyOf(
+                    voice.platformKey,
+                    voice.platformName.ifBlank { voice.engineName },
+                )
                 VoicePlatformKey(key = family.key, label = family.label)
             }
             .distinctBy { it.key }
@@ -343,38 +476,53 @@ private fun VoiceGroupPage(
     val activePool = selectedPoolName?.takeIf { it in poolNames }
     val activePlatform = selectedPlatformKey?.takeIf { key -> platformOptions.any { it.key == key } }
     val filteredVoices = voices.filter { voice ->
-        val voicePool = voice.poolName.trim()
-        val voicePlatform = VoicePlatformResolver.familyOf(voice.platformKey, voice.platformName).key
-        (activePool == null || voicePool == activePool) &&
+        val voicePools = voice.effectivePoolNames()
+        val voicePlatform = VoicePlatformResolver.familyOf(
+            voice.platformKey,
+            voice.platformName.ifBlank { voice.engineName },
+        ).key
+        (activePool == null || activePool in voicePools) &&
                 (activePlatform == null || voicePlatform == activePlatform)
     }
     // 声音池/平台筛选行和音色列表共用 420dp 高度上限，避免小屏机型上筛选行把列表顶出面板。
     Column(modifier = modifier.fillMaxWidth().heightIn(max = 420.dp)) {
-        GroupFilterRow(
-            groupMode = groupMode,
-            onGroupModeChange = onGroupModeChange,
-            poolNames = poolNames,
-            selectedPoolName = activePool,
-            onPoolSelected = onPoolSelected,
-            platformOptions = platformOptions,
-            selectedPlatformKey = activePlatform,
-            onPlatformSelected = onPlatformSelected,
-        )
-        val hasFilter = activePool != null || activePlatform != null
-        if (filteredVoices.isEmpty() && hasFilter) {
-            NoMatchHint(
-                onClear = {
-                    onPoolSelected(null)
-                    onPlatformSelected(null)
-                },
+        if (defaultOptionLabel.isNotBlank()) {
+            DefaultVoiceRow(
+                label = defaultOptionLabel,
+                selected = isDefaultSelected,
+                onClick = { onSelectVoice("") },
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
             )
+        }
+        if (voices.isEmpty()) {
+            if (defaultOptionLabel.isBlank()) EmptyVoicesHint()
         } else {
-            VoiceList(
-                voices = filteredVoices,
+            GroupFilterRow(
                 groupMode = groupMode,
-                onSelectVoice = onSelectVoice,
-                modifier = Modifier.weight(1f, fill = false),
+                onGroupModeChange = onGroupModeChange,
+                poolNames = poolNames,
+                selectedPoolName = activePool,
+                onPoolSelected = onPoolSelected,
+                platformOptions = platformOptions,
+                selectedPlatformKey = activePlatform,
+                onPlatformSelected = onPlatformSelected,
             )
+            val hasFilter = activePool != null || activePlatform != null
+            if (filteredVoices.isEmpty() && hasFilter) {
+                NoMatchHint(
+                    onClear = {
+                        onPoolSelected(null)
+                        onPlatformSelected(null)
+                    },
+                )
+            } else {
+                VoiceList(
+                    voices = filteredVoices,
+                    groupMode = groupMode,
+                    onSelectVoice = onSelectVoice,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            }
         }
     }
 }
@@ -526,7 +674,7 @@ private fun GroupedVoiceList(
                 }
             }
             if (!isCollapsed(section.key)) {
-                items(section.voices, key = { it.id }) { voice ->
+                items(section.voices, key = { "${section.key}\u0000${it.id}" }) { voice ->
                     VoiceRow(
                         voice = voice,
                         showPlatformInSubtitle = showPlatformInSubtitle,
@@ -574,25 +722,69 @@ private fun VoiceList(
 }
 
 @Composable
-private fun SearchVoiceList(
-    voices: List<ReadAloudVoiceItemUi>,
-    onSelectVoice: (String) -> Unit,
-    onClearSearch: () -> Unit,
+private fun DefaultVoiceRow(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (voices.isEmpty()) {
-        NoMatchHint(onClear = onClearSearch)
-        return
-    }
+    TinyClickableSettingItem(
+        title = label,
+        imageVector = Icons.Default.RecordVoiceOver,
+        color = if (selected) {
+            LegadoTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
+        } else {
+            LegadoTheme.colorScheme.surfaceContainerLow
+        },
+        trailingContent = {
+            if (selected) {
+                AppIcon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = stringResource(R.string.cloud_tts_selected),
+                    tint = LegadoTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        },
+        onClick = onClick,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun SearchVoiceList(
+    voices: List<ReadAloudVoiceItemUi>,
+    searchQuery: String,
+    onSelectVoice: (String) -> Unit,
+    onClearSearch: () -> Unit,
+    defaultOptionLabel: String = "",
+    isDefaultSelected: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    val showDefaultMatch = matchesDefaultOption(defaultOptionLabel, searchQuery)
     val groups = remember(voices) {
         buildVoiceSections(voices, VoiceGroupMode.Platform)
     }
-    GroupedVoiceList(
-        groups = groups,
-        onSelectVoice = onSelectVoice,
-        collapsible = true,
-        modifier = modifier,
-    )
+    Column(modifier = modifier.fillMaxWidth()) {
+        if (showDefaultMatch) {
+            DefaultVoiceRow(
+                label = defaultOptionLabel,
+                selected = isDefaultSelected,
+                onClick = { onSelectVoice("") },
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            )
+        }
+        if (voices.isEmpty()) {
+            if (!showDefaultMatch) NoMatchHint(onClear = onClearSearch)
+        } else {
+            GroupedVoiceList(
+                groups = groups,
+                onSelectVoice = onSelectVoice,
+                collapsible = true,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+        }
+    }
 }
 
 @Composable
@@ -659,6 +851,8 @@ private fun VoiceRow(
         showPlatformInSubtitle -> voiceSubtitle(voice)
         else -> null
     }
+    val context = LocalContext.current
+    val auditionText = remember(context) { VoiceAudition.defaultPreviewText(context) }
     TinyClickableSettingItem(
         title = voice.name,
         description = subtitle,
@@ -669,13 +863,25 @@ private fun VoiceRow(
             LegadoTheme.colorScheme.surfaceContainerLow
         },
         trailingContent = {
-            if (voice.isSelected) {
-                AppIcon(
-                    imageVector = Icons.Default.Check,
-                    contentDescription = stringResource(R.string.cloud_tts_selected),
-                    tint = LegadoTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp),
-                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                // 行内直接试听，不用先选中再回上一层点试听；引擎默认项没有具体发音人，不显示。
+                if (!voice.isEngineDefault) {
+                    VoiceAuditionIconButton(
+                        voiceId = voice.id,
+                        text = auditionText,
+                    )
+                }
+                if (voice.isSelected) {
+                    AppIcon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = stringResource(R.string.cloud_tts_selected),
+                        tint = LegadoTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
         },
         onClick = onClick,

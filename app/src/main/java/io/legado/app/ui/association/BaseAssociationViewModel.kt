@@ -7,7 +7,6 @@ import io.legado.app.base.BaseViewModel
 import io.legado.app.utils.contains
 import io.legado.app.utils.inputStream
 import io.legado.app.utils.jsonPath
-import io.legado.app.utils.readText
 
 abstract class BaseAssociationViewModel(application: Application) : BaseViewModel(application) {
 

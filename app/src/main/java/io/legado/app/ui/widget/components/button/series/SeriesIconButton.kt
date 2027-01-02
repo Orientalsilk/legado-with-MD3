@@ -322,7 +322,7 @@ private fun disabledContentColor(contentColor: Color): Color {
 private fun borderStroke(style: SeriesIconButtonStyle, enabled: Boolean): BorderStroke? {
     return when (style) {
         SeriesIconButtonStyle.Outlined -> if (enabled) {
-            BorderStroke(1.dp, LegadoTheme.colorScheme.outlineVariant)
+            BorderStroke(1.dp, LegadoTheme.colorScheme.outline)
         } else {
             BorderStroke(1.dp, LegadoTheme.colorScheme.outlineVariant.copy(alpha = 0.2f))
         }

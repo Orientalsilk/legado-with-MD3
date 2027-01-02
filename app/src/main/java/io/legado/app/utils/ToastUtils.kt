@@ -32,19 +32,6 @@ fun Context.toastOnUi(message: CharSequence?, duration: Int = Toast.LENGTH_SHORT
     }
 }
 
-fun Context.toastOnUiLegacy(message: CharSequence) {
-    runOnUI {
-        kotlin.runCatching {
-            if (toastLegacy == null || BuildConfig.DEBUG || otherSettingsGateway.currentSettings.recordLog) {
-                toastLegacy = Toast.makeText(this, message, Toast.LENGTH_SHORT)
-            } else {
-                toastLegacy?.setText(message)
-                toastLegacy?.duration = Toast.LENGTH_SHORT
-            }
-            toastLegacy?.show()
-        }
-    }
-}
 
 fun Context.longToastOnUi(message: Int) {
     toastOnUi(message, Toast.LENGTH_LONG)
@@ -111,4 +98,3 @@ fun Fragment.toastOnUi(message: CharSequence) = requireActivity().toastOnUi(mess
 fun Fragment.longToast(message: Int) = requireContext().longToastOnUi(message)
 
 fun Fragment.longToast(message: CharSequence) = requireContext().longToastOnUi(message)
-

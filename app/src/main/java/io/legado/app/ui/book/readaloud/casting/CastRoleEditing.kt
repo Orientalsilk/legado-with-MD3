@@ -24,11 +24,12 @@ import io.legado.app.R
 import io.legado.app.feature.reader.core.cast.CastMarkers
 import io.legado.app.help.readaloud.cast.BookCastStore
 import io.legado.app.help.readaloud.cast.VoiceAudition
-import io.legado.app.help.readaloud.cast.VoicePlatformResolver
+import io.legado.app.ui.book.readaloud.ReadAloudVoiceSheet
+import io.legado.app.ui.book.readaloud.filterVoicesForPool
+import io.legado.app.ui.book.readaloud.toPickerItem
 import io.legado.app.ui.widget.components.CastFieldSpec
 import io.legado.app.ui.widget.components.CastFieldStack
 import io.legado.app.ui.widget.components.CastOption
-import io.legado.app.ui.widget.components.voiceCastOption
 import io.legado.app.ui.widget.components.VoiceAuditionButton
 import io.legado.app.ui.widget.components.alert.AppAlertDialog
 import io.legado.app.ui.widget.components.button.PrimaryButton
@@ -158,19 +159,13 @@ fun CastRoleEditorPanel(
         mutableStateOf(data.voices.firstOrNull { it.id == item.voiceId }?.displayName.orEmpty())
     }
     var expandedRow by remember(item.subjectId) { mutableStateOf<String?>(null) }
-    val voiceOptions = remember(data.voices, pool) {
+    var showVoicePicker by remember(item.subjectId) { mutableStateOf(false) }
+    // 严格限定在当前声音池内（空池则展示全部），避免选到池外音色造成「池 ≠ 音色」错配。
+    val pickerVoices = remember(data.voices, pool, voiceId) {
         data.voices
-            .filter { pool.isBlank() || it.poolNames.contains(pool.trim()) }
-            .map {
-                // 统一口径：按厂商族分组，行内带具体引擎后缀；与段级分配、旁白编辑保持同一份映射。
-                voiceCastOption(
-                    key = it.id,
-                    displayName = it.displayName,
-                    platformKey = it.platformKey,
-                    platformName = it.platformName,
-                    searchText = it.searchText,
-                )
-            }
+            .filterVoicesForPool(pool) { it.poolNames }
+            .map { it.toPickerItem(voiceId) }
+            .toImmutableList()
     }
     Column(
         modifier = Modifier
@@ -225,14 +220,11 @@ fun CastRoleEditorPanel(
                     id = "voice",
                     label = stringResource(R.string.cast_voice),
                     value = voiceQuery,
-                    options = voiceOptions,
-                    expanded = expandedRow == "voice",
-                    onValueChange = { voiceQuery = it },
-                    onSelected = {
-                        voiceId = it.key
-                        voiceQuery = it.label
+                    onValueChange = {},
+                    onOpenPicker = {
+                        expandedRow = null
+                        showVoicePicker = true
                     },
-                    onExpand = { open -> expandedRow = if (open) "voice" else null },
                 ),
                 CastFieldSpec(
                     id = "effect",
@@ -283,6 +275,16 @@ fun CastRoleEditorPanel(
             )
         }
     }
+    ReadAloudVoiceSheet(
+        show = showVoicePicker,
+        voices = pickerVoices,
+        skipEngineStep = true,
+        onDismissRequest = { showVoicePicker = false },
+        onSelectVoice = { id ->
+            voiceId = id
+            voiceQuery = data.voices.firstOrNull { it.id == id }?.displayName ?: id
+        },
+    )
 }
 
 /**
@@ -303,20 +305,12 @@ fun CastNarratorEditorPanel(
     val context = LocalContext.current
     var voiceId by remember(item.subjectId) { mutableStateOf(item.voiceId) }
     var voiceQuery by remember(item.subjectId) { mutableStateOf(item.voiceName) }
-    var expandedRow by remember(item.subjectId) { mutableStateOf<String?>(null) }
+    var showVoicePicker by remember(item.subjectId) { mutableStateOf(false) }
     val defaultLabel = stringResource(R.string.cast_narrator_voice_default)
-    val options = remember(voices, defaultLabel) {
-        listOf(CastOption("", defaultLabel)) +
-            voices.filter { it.selectable }.map { voice ->
-                voiceCastOption(
-                    key = voice.id,
-                    displayName = voice.name,
-                    platformKey = voice.platformKey,
-                    platformName = voice.platformName,
-                    engineName = voice.engineName,
-                    extraSearch = voice.speakerId,
-                )
-            }
+    val pickerVoices = remember(voices, voiceId) {
+        voices.filter { it.selectable }
+            .map { it.toPickerItem(voiceId) }
+            .toImmutableList()
     }
     Column(
         modifier = Modifier
@@ -330,15 +324,9 @@ fun CastNarratorEditorPanel(
                 CastFieldSpec(
                     id = "voice",
                     label = stringResource(R.string.cast_voice),
-                    value = voiceQuery,
-                    options = options,
-                    expanded = expandedRow == "voice",
-                    onValueChange = { voiceQuery = it },
-                    onSelected = {
-                        voiceId = it.key
-                        voiceQuery = it.label
-                    },
-                    onExpand = { open -> expandedRow = if (open) "voice" else null },
+                    value = voiceQuery.ifBlank { defaultLabel },
+                    onValueChange = {},
+                    onOpenPicker = { showVoicePicker = true },
                 ),
             ),
         )
@@ -356,6 +344,22 @@ fun CastNarratorEditorPanel(
             PrimaryButton(onClick = { onSave(voiceId) }, text = stringResource(R.string.save))
         }
     }
+    ReadAloudVoiceSheet(
+        show = showVoicePicker,
+        voices = pickerVoices,
+        skipEngineStep = true,
+        defaultOptionLabel = defaultLabel,
+        isDefaultSelected = voiceId.isBlank(),
+        onDismissRequest = { showVoicePicker = false },
+        onSelectVoice = { id ->
+            voiceId = id
+            voiceQuery = if (id.isBlank()) {
+                defaultLabel
+            } else {
+                pickerVoices.firstOrNull { it.id == id }?.name ?: id
+            }
+        },
+    )
 }
 
 /** 删除确认：连分配句、音色绑定、人物档案与本书记忆里的那一行一起清掉。 */

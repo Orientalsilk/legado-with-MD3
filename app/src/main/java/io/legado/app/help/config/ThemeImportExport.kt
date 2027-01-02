@@ -19,81 +19,6 @@ import kotlin.uuid.Uuid
  */
 object ThemeImportExport {
 
-    internal fun withEmbeddedAssets(data: ThemeExportData): ThemeExportData =
-        data.copy(assets = exportAssets(data))
-
-    /**
-     * 将相关的图片、字体资源转换为Base64
-     */
-    private fun exportAssets(data: ThemeExportData): Map<String, String> {
-        val assets = mutableMapOf<String, String>()
-        val assetPaths = mapOf(
-            "bgImageLight" to data.bgImageLight,
-            "bgImageDark" to data.bgImageDark,
-            "largeContainerBackgroundImageLight" to data.largeContainerBackgroundImageLight,
-            "largeContainerBackgroundImageDark" to data.largeContainerBackgroundImageDark,
-            "itemBackgroundImageLight" to data.itemBackgroundImageLight,
-            "itemBackgroundImageDark" to data.itemBackgroundImageDark,
-            "navIconHome" to data.navIconHome,
-            "navIconBookshelf" to data.navIconBookshelf,
-            "navIconExplore" to data.navIconExplore,
-            "navIconRss" to data.navIconRss,
-            "navIconMy" to data.navIconMy,
-            "navIconHomeSelected" to data.navIconHomeSelected,
-            "navIconBookshelfSelected" to data.navIconBookshelfSelected,
-            "navIconExploreSelected" to data.navIconExploreSelected,
-            "navIconRssSelected" to data.navIconRssSelected,
-            "navIconMySelected" to data.navIconMySelected,
-            "appFontPath" to data.appFontPath,
-        )
-
-        assetPaths.forEach { (key, path) ->
-            if (!path.isNullOrBlank()) {
-                try {
-                    val file = if (path.startsWith("content://")) {
-                        null // TODO: 处理 content uri
-                    } else {
-                        File(path)
-                    }
-                    if (file?.exists() == true) {
-                        assets[key] = EncoderUtils.base64Encode(file.readBytes())
-                    }
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
-            }
-        }
-
-        // 处理封面图集（可能包含多个逗号分隔的路径）
-        exportCoverAssets(assets, "coverDefaultImage", data.coverDefaultImage)
-        exportCoverAssets(assets, "coverDefaultImageDark", data.coverDefaultImageDark)
-
-        return assets
-    }
-
-    /**
-     * 导出封面图集资源（支持多个逗号分隔的路径）
-     */
-    private fun exportCoverAssets(assets: MutableMap<String, String>, keyPrefix: String, paths: String?) {
-        if (paths.isNullOrBlank()) return
-        val pathList = paths.split(",").filter { it.isNotBlank() }
-        pathList.forEachIndexed { index, path ->
-            try {
-                val file = if (path.startsWith("content://")) {
-                    null
-                } else {
-                    File(path)
-                }
-                if (file?.exists() == true) {
-                    val key = if (pathList.size == 1) keyPrefix else "${keyPrefix}_$index"
-                    assets[key] = EncoderUtils.base64Encode(file.readBytes())
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
-    }
-
     internal fun prepareForApply(
         data: ThemeExportData,
         applyEmbeddedCoverAssets: Boolean = true,
@@ -316,7 +241,7 @@ object ThemeImportExport {
             useFloatingBottomBar = root.boolean("R"),
             useFloatingBottomBarLiquidGlass = root.boolean("S"),
             tabletInterface = root.string("T", "auto"),
-            labelVisibilityMode = root.string("U", "auto"),
+            labelVisibilityMode = root.string("U", "labeled"),
             defaultHomePage = root.string("V", "bookshelf"),
             navIconHome = root.string("W"),
             navIconBookshelf = root.string("X"),

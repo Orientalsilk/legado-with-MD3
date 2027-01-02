@@ -82,16 +82,6 @@ fun View.applyTint(
     TintHelper.setTintAuto(this, color, false, isDark)
 }
 
-fun View.applyBackgroundTint(
-    @ColorInt color: Int,
-    isDark: Boolean = isNightTheme()
-) {
-    if (background == null) {
-        setBackgroundColor(color)
-    } else {
-        TintHelper.setTintAuto(this, color, true, isDark)
-    }
-}
 
 fun RecyclerView.setEdgeEffectColor(@ColorInt color: Int) {
     edgeEffectFactory = object : RecyclerView.EdgeEffectFactory() {
@@ -154,41 +144,11 @@ fun View.visible(visible: Boolean) {
     }
 }
 
-fun View.setPaddingBottom(bottom: Int) {
-    setPadding(paddingLeft, paddingTop, paddingRight, bottom)
-}
 
-fun SeekBar.progressAdd(int: Int) {
-    progress += int
-}
 
-fun RadioGroup.getIndexById(id: Int): Int {
-    for (i in 0 until this.childCount) {
-        if (id == get(i).id) {
-            return i
-        }
-    }
-    return 0
-}
 
-fun RadioGroup.getCheckedIndex(): Int {
-    for (i in 0 until this.childCount) {
-        if (checkedRadioButtonId == get(i).id) {
-            return i
-        }
-    }
-    return 0
-}
 
-fun RadioGroup.checkByIndex(index: Int) {
-    check(get(index).id)
-}
 
-fun TextView.setTextIfNotEqual(charSequence: CharSequence?) {
-    if (text != charSequence) {
-        text = charSequence
-    }
-}
 
 @SuppressLint("RestrictedApi")
 fun PopupMenu.show(x: Int, y: Int) {
@@ -201,27 +161,7 @@ fun PopupMenu.show(x: Int, y: Int) {
     }
 }
 
-fun View.shouldHideSoftInput(event: MotionEvent): Boolean {
-    if (this is EditText) {
-        val l = intArrayOf(0, 0)
-        getLocationInWindow(l)
-        val left = l[0]
-        val top = l[1]
-        val bottom = top + getHeight()
-        val right = left + getWidth()
-        return !(event.x > left && event.x < right && event.y > top && event.y < bottom)
-    }
-    return false
-}
 
-fun View.applyStatusBarPadding(withInitialPadding: Boolean = false) {
-    val initialPadding = if (withInitialPadding) topPadding else 0
-    setOnApplyWindowInsetsListenerCompat { _, windowInsets ->
-        val insets = windowInsets.getInsets(WindowInsetsCompat.Type.statusBars())
-        topPadding = initialPadding + insets.top
-        windowInsets
-    }
-}
 
 fun View.applyNavigationBarPadding(withInitialPadding: Boolean = false) {
     val initialPadding = if (withInitialPadding) bottomPadding else 0
@@ -231,15 +171,6 @@ fun View.applyNavigationBarPadding(withInitialPadding: Boolean = false) {
     }
 }
 
-fun View.applyNavigationBarMargin(withInitialMargin: Boolean = false) {
-    val initialMargin = if (withInitialMargin) marginBottom else 0
-    setOnApplyWindowInsetsListenerCompat { _, windowInsets ->
-        updateLayoutParams<ViewGroup.MarginLayoutParams> {
-            bottomMargin = initialMargin + windowInsets.navigationBarHeight
-        }
-        windowInsets
-    }
-}
 
 fun View.setBackgroundKeepPadding(@DrawableRes backgroundResId: Int) {
     val paddingLeft = paddingLeft
@@ -250,9 +181,6 @@ fun View.setBackgroundKeepPadding(@DrawableRes backgroundResId: Int) {
     setPadding(paddingLeft, paddingTop, paddingRight, paddingBottom)
 }
 
-fun View.canScroll(direction: Int): Boolean {
-    return canScrollVertically(direction) || canScrollHorizontally(direction)
-}
 
 private val requestLayoutBroken =
     Build.VERSION.SDK_INT in Build.VERSION_CODES.O..Build.VERSION_CODES.Q
@@ -266,12 +194,5 @@ fun View.setOnApplyWindowInsetsListenerCompat(listener: (View, WindowInsetsCompa
             }
         }
         windowInsets
-    }
-}
-
-fun Spinner.setSelectionSafely(position: Int) {
-    val count = adapter?.count ?: 0
-    if (count > 0) {
-        setSelection(position.coerceIn(0, count - 1))
     }
 }

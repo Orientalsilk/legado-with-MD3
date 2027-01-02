@@ -106,14 +106,6 @@ object LogUtils {
         }
     }
 
-    fun upLevel() {
-        val level = if (otherSettingsGateway.currentSettings.recordLog) {
-            Level.INFO
-        } else {
-            Level.OFF
-        }
-        fileHandler?.level = level
-    }
 
     /**
      * 获取当前时间

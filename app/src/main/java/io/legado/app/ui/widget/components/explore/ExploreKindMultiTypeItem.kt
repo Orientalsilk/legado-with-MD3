@@ -382,7 +382,7 @@ private fun rememberTrailingIcon(type: String, isSelected: Boolean): @Composable
                             modifier = Modifier.height(14.dp),
                             tint = if (isSelected) LegadoTheme.colorScheme.onPrimaryContainer.copy(
                                 alpha = 0.7f
-                            ) else LegadoTheme.colorScheme.outlineVariant
+                            ) else LegadoTheme.colorScheme.outline
                         )
                     }
                 }
@@ -394,7 +394,7 @@ private fun rememberTrailingIcon(type: String, isSelected: Boolean): @Composable
                         imageVector = Icons.Default.Refresh,
                         contentDescription = null,
                         modifier = Modifier.height(14.dp),
-                        tint = if (isSelected) LegadoTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f) else LegadoTheme.colorScheme.outlineVariant
+                        tint = if (isSelected) LegadoTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f) else LegadoTheme.colorScheme.outline
                     )
                 }
             }
@@ -405,7 +405,7 @@ private fun rememberTrailingIcon(type: String, isSelected: Boolean): @Composable
                         imageVector = Icons.Default.UnfoldMore,
                         contentDescription = null,
                         modifier = Modifier.height(14.dp),
-                        tint = if (isSelected) LegadoTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f) else LegadoTheme.colorScheme.outlineVariant
+                        tint = if (isSelected) LegadoTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f) else LegadoTheme.colorScheme.outline
                     )
                 }
             }

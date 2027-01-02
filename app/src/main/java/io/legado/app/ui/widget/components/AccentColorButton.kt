@@ -37,12 +37,12 @@ fun AccentColorButton(
     val label = stringResource(R.string.select_color)
     Box(
         modifier = modifier
-            .size(width = 36.dp, height = 36.dp)
+            .size(48.dp)
             .clip(shape)
             .background(Color(color))
             .border(
                 width = 1.dp,
-                color = LegadoTheme.colorScheme.outlineVariant,
+                color = LegadoTheme.colorScheme.outline,
                 shape = shape
             )
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)

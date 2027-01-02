@@ -9,9 +9,6 @@ import splitties.systemservices.displayManager
 @Suppress("unused")
 object SystemUtils {
 
-    fun ignoreBatteryOptimization(activity: Activity) {
-        BatteryOptimizationUtils.openBatteryOptimizationSettings(activity)
-    }
 
     fun isScreenOn(): Boolean {
         return displayManager.displays.filterNotNull().any {

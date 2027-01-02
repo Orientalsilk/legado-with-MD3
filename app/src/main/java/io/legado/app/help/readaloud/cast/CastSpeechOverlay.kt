@@ -386,6 +386,7 @@ object CastSpeechOverlay {
         val at: Int,
         val marker: Pair<Int, Int>?,
         val ordinal: Int,
+        val paragraphIndex: Int,
     )
 
     internal fun spansOf(
@@ -405,6 +406,7 @@ object CastSpeechOverlay {
         val stack = ArrayList<Open>()
         paragraphs.forEachIndexed { paragraphIndex, paragraph ->
             val text = paragraph.text
+            tracker.beginParagraph()
             if (text.isEmpty()) return@forEachIndexed
             val base = paragraph.chapterPosition
             val ownIndexByStart = markerIndexByStart[paragraphIndex]
@@ -443,9 +445,9 @@ object CastSpeechOverlay {
                 }
                 for ((open, close) in CastMarkers.QuotePairs) {
                     if (ch == open) {
-                        // 与 CastMarkers.CastQuoteTracker.feed 同规则：栈内全是 `”`/`’`/`"`/`'` 时遇 `“` 清栈自愈。
+                        // 与 CastMarkers.CastQuoteTracker.feed 同规则：只有栈里全是更早段落的帧时，遇 `“` 清栈。
                         if (ch == '“' && stack.isNotEmpty() &&
-                            stack.all { it.close == '”' || it.close == '’' || it.close == '"' || it.close == '\'' }
+                            stack.all { it.paragraphIndex < paragraphIndex }
                         ) {
                             stack.clear()
                         }
@@ -455,6 +457,7 @@ object CastSpeechOverlay {
                                 at = base + offset,
                                 marker = ownIndexByStart[offset + 1]?.let { paragraphIndex to it },
                                 ordinal = if (isAnchor) tracker.lastCastOrdinal else -1,
+                                paragraphIndex = paragraphIndex,
                             ),
                         )
                         break

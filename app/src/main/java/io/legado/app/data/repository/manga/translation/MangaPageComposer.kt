@@ -461,5 +461,4 @@ internal object MangaPageComposer {
         for (y in t..b step max(1, (b - t) / 32)) { sample(l, y); sample(r, y) }
         return samples.maxByOrNull { it.value }?.key?.let(representatives::get) ?: Color.WHITE
     }
-    private fun luminance(color: Int): Int = (Color.red(color) * 299 + Color.green(color) * 587 + Color.blue(color) * 114) / 1000
 }

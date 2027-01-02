@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.legado.app.R
 import io.legado.app.data.entities.RegexCastRule
 import io.legado.app.help.readaloud.cast.VoiceAudition
+import io.legado.app.ui.book.readaloud.ReadAloudVoicePickerContent
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.AppScaffold
 import io.legado.app.ui.widget.components.CastFieldSpec
@@ -48,6 +49,7 @@ import io.legado.app.ui.widget.components.topbar.GlassTopAppBarDefaults
 import io.legado.app.ui.widget.components.topbar.TopBarActionButton
 import io.legado.app.ui.widget.components.topbar.TopBarNavigationButton
 import io.legado.app.utils.toastOnUi
+import kotlinx.collections.immutable.toImmutableList
 import org.koin.androidx.compose.koinViewModel
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -329,10 +331,23 @@ private fun RegexCastEditDialog(
     var itemExpanded by remember(current) { mutableStateOf(false) }
     var groupExpanded by remember(current) { mutableStateOf(false) }
     var effectExpanded by remember(current) { mutableStateOf(false) }
+    var showVoicePicker by remember(current) { mutableStateOf(false) }
+    LaunchedEffect(holder) {
+        if (holder == null) showVoicePicker = false
+    }
     val roleLabel = stringResource(R.string.regex_cast_pool_role)
     val bgmLabel = stringResource(R.string.regex_cast_pool_bgm)
+    val randomLabel = stringResource(R.string.regex_cast_random)
     /** 换音色念（可选变声器与试听）还是放配乐（两者都不适用）。 */
     val isRole = draft.poolKind != RegexCastRule.POOL_BGM
+    val isVoicePickerOpen = isRole && showVoicePicker
+    var pickerQuery by remember(current) { mutableStateOf("") }
+    LaunchedEffect(isVoicePickerOpen) {
+        if (isVoicePickerOpen) pickerQuery = ""
+    }
+    val pickerVoices = remember(state.itemVoiceItems, draft.itemId) {
+        state.itemVoiceItems.map { it.copy(isSelected = it.id == draft.itemId) }.toImmutableList()
+    }
     // 下拉的显示值各自记一份：打字是筛选用的，不能直接写回业务字段
     var kindQuery by remember(current) {
         mutableStateOf(if (target.poolKind == RegexCastRule.POOL_BGM) bgmLabel else roleLabel)
@@ -353,32 +368,81 @@ private fun RegexCastEditDialog(
 
     AppModalBottomSheet(
         show = holder != null,
-        onDismissRequest = onDismiss,
-        title = stringResource(
-            if (current.isNew) R.string.regex_cast_create else R.string.regex_cast_edit
-        ),
-        // 试听与保存都是「对这份草稿做的事」，钉在头部：草稿在下面的表单里，
-        // 滚到哪儿都能一键试听/保存，不必先滚回顶部
-        startAction = {
-            if (isRole) {
-                VoiceAuditionAction(
-                    voiceId = draft.itemId,
-                    text = remember(context) { VoiceAudition.defaultPreviewText(context) },
-                    effect = draft.voiceEffect,
+        // 音色选择页嵌在同一张 BottomSheet 里：点遮罩/下滑只退回规则表单并保留草稿，
+        // 不能直接关掉整个弹窗丢失已填内容。
+        onDismissRequest = {
+            if (isVoicePickerOpen) showVoicePicker = false else onDismiss()
+        },
+        title = if (isVoicePickerOpen) {
+            stringResource(R.string.cloud_tts_select_voice)
+        } else {
+            stringResource(
+                if (current.isNew) R.string.regex_cast_create else R.string.regex_cast_edit
+            )
+        },
+        // 同一张 BottomSheet 内切换音色选择页（避免 sheet 套 sheet 的层级与焦点问题）。
+        startAction = if (isVoicePickerOpen) {
+            {
+                MediumTonalButton(
+                    onClick = {
+                        if (pickerQuery.isNotBlank()) {
+                            pickerQuery = ""
+                        } else {
+                            showVoicePicker = false
+                        }
+                    },
+                    icon = AppIcons.Back,
+                    contentDescription = stringResource(R.string.back),
+                )
+            }
+        } else {
+            {
+                if (isRole) {
+                    VoiceAuditionAction(
+                        voiceId = draft.itemId,
+                        text = remember(context) { VoiceAudition.defaultPreviewText(context) },
+                        effect = draft.voiceEffect,
+                    )
+                }
+            }
+        },
+        endAction = if (isVoicePickerOpen) {
+            null
+        } else {
+            {
+                MediumTonalButton(
+                    onClick = { onSave(draft) },
+                    // 匹配内容和音色都没定的规则存进去也只会什么都不响，直接不给按
+                    enabled = draft.pattern.isNotBlank() && draft.itemId.isNotBlank(),
+                    icon = AppIcons.Check,
+                    contentDescription = stringResource(R.string.ok),
                 )
             }
         },
-        endAction = {
-            MediumTonalButton(
-                onClick = { onSave(draft) },
-                // 匹配内容和音色都没定的规则存进去也只会什么都不响，直接不给按
-                enabled = draft.pattern.isNotBlank() && draft.itemId.isNotBlank(),
-                icon = AppIcons.Check,
-                contentDescription = stringResource(R.string.ok),
-            )
-        },
     ) {
-        Column(
+        if (isVoicePickerOpen) {
+            ReadAloudVoicePickerContent(
+                active = holder != null && isVoicePickerOpen,
+                voices = pickerVoices,
+                searchQuery = pickerQuery,
+                onSearchQueryChange = { pickerQuery = it },
+                skipEngineStep = true,
+                defaultOptionLabel = if (draft.poolId.isNotBlank()) randomLabel else "",
+                isDefaultSelected = draft.itemId.isBlank(),
+                onBackRequest = { showVoicePicker = false },
+                onSelectVoice = { id ->
+                    draft = draft.copy(itemId = id)
+                    itemQuery = if (id.isBlank()) {
+                        randomLabel
+                    } else {
+                        pickerVoices.firstOrNull { it.id == id }?.name ?: id
+                    }
+                    showVoicePicker = false
+                },
+                modifier = Modifier.padding(bottom = 16.dp),
+            )
+        } else {
+            Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = castCardMaxHeight(0.72f))
@@ -450,20 +514,36 @@ private fun RegexCastEditDialog(
                 },
                 onExpand = { poolExpanded = it },
             )
-            val itemSpec = CastFieldSpec(
-                id = "item",
-                label = stringResource(R.string.regex_cast_item),
-                value = itemQuery,
-                options = state.itemOptions,
-                expanded = itemExpanded,
-                onValueChange = { itemQuery = it },
-                onSelected = { option ->
-                    draft = draft.copy(itemId = option.key)
-                    itemQuery = option.label
-                    itemExpanded = false
-                },
-                onExpand = { itemExpanded = it },
-            )
+            val itemSpec = if (isRole) {
+                CastFieldSpec(
+                    id = "item",
+                    label = stringResource(R.string.regex_cast_item),
+                    value = itemQuery,
+                    onValueChange = {},
+                    onOpenPicker = {
+                        kindExpanded = false
+                        poolExpanded = false
+                        groupExpanded = false
+                        effectExpanded = false
+                        showVoicePicker = true
+                    },
+                )
+            } else {
+                CastFieldSpec(
+                    id = "item",
+                    label = stringResource(R.string.regex_cast_item),
+                    value = itemQuery,
+                    options = state.itemOptions,
+                    expanded = itemExpanded,
+                    onValueChange = { itemQuery = it },
+                    onSelected = { option ->
+                        draft = draft.copy(itemId = option.key)
+                        itemQuery = option.label
+                        itemExpanded = false
+                    },
+                    onExpand = { itemExpanded = it },
+                )
+            }
             // 变声器那一行排在「音色」正下方：它改的就是那个音色怎么念
             val effectSpec = if (isRole) {
                 CastFieldSpec(
@@ -524,11 +604,16 @@ private fun RegexCastEditDialog(
                 color = LegadoTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 16.dp),
             )
+            }
         }
     }
 
-    LaunchedEffect(state.itemOptions) {
-        val label = state.itemOptions.firstOrNull { it.key == draft.itemId }?.label.orEmpty()
+    LaunchedEffect(state.itemOptions, state.itemVoiceItems, isRole) {
+        val label = if (isRole) {
+            state.itemVoiceItems.firstOrNull { it.id == draft.itemId }?.name.orEmpty()
+        } else {
+            state.itemOptions.firstOrNull { it.key == draft.itemId }?.label.orEmpty()
+        }
         if (label.isNotEmpty() && itemQuery != label) itemQuery = label
     }
 }

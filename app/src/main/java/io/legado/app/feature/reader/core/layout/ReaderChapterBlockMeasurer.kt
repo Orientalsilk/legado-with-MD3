@@ -308,6 +308,7 @@ class ReaderChapterBlockMeasurer(
             var nextRubyGroupId = 0
             val inline = mutableListOf<ReaderMeasuredInlineItem>()
             val activeCastTracker = if (!isTitle && castFeed) castTracker else null
+            activeCastTracker?.beginParagraph()
             // 与 AI 分配/统计同一口径的抹平正文（把已注入的标记剔掉，喂给跟踪器的就是这个字符流）：
             // 表强调的非对白双引号（`所谓“天才”二字`）不是可分配锚点，不能给它合成「未分配」占位胶囊。
             val castPlainText: String = if (activeCastTracker != null) buildString {

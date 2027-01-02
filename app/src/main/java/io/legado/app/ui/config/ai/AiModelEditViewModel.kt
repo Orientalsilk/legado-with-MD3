@@ -4,10 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.legado.app.domain.gateway.AiProfileGateway
 import io.legado.app.domain.gateway.AiTextGateway
-import io.legado.app.domain.model.AiGenerateRequest
 import io.legado.app.domain.model.AiGenerationParams
-import io.legado.app.domain.model.AiMessage
-import io.legado.app.domain.model.AiMessageRole
 import io.legado.app.domain.model.AiModelDraft
 import io.legado.app.domain.model.AiProtocol
 import io.legado.app.domain.model.AiReasoningLevel

@@ -3,7 +3,6 @@ package io.legado.app.ui.book.knowledge
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.legado.app.R
-import io.legado.app.data.entities.BookKnowledgeEntry
 import io.legado.app.domain.gateway.BookKnowledgeGateway
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException

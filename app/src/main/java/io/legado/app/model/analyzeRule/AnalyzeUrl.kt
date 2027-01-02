@@ -645,9 +645,6 @@ class AnalyzeUrl(
         }
     }
 
-    private fun extractHostFromUrl(url: String): String? {
-        return AppPattern.domainRegex.find(url)?.groupValues?.getOrNull(1)
-    }
 
 
     fun getResponse(): Response {
@@ -750,21 +747,6 @@ class AnalyzeUrl(
         }
     }
 
-    /**
-     * 保存cookieJar中的cookie在访问结束时就保存,不等到下次访问
-     */
-    private fun saveCookie() {
-        //书源启用保存cookie时 添加内存中的cookie到数据库
-        if (enabledCookieJar) {
-            val key = "${domain}_cookieJar"
-            CacheManager.getFromMemory(key)?.let {
-                if (it is String) {
-                    CookieStore.replaceCookie(domain, it)
-                    CacheManager.deleteMemory(key)
-                }
-            }
-        }
-    }
 
     /**
      *获取处理过阅读定义的urlOption和cookie的GlideUrl

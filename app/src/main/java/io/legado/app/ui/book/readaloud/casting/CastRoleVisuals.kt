@@ -75,7 +75,7 @@ fun castRoleCardVisuals(tier: CastRoleTier): CastRoleCardVisuals {
 
         CastRoleTier.Supporting -> CastRoleCardVisuals(
             containerColor = lerp(colors.surfaceContainerLow, colors.secondaryContainer, 0.18f),
-            border = BorderStroke(width = 1.dp, color = colors.outlineVariant),
+            border = BorderStroke(width = 1.dp, color = colors.outline),
             elevation = 0.dp,
         )
 

@@ -1,6 +1,5 @@
 package io.legado.app.ui.book.read.sheet
 
-import android.util.LruCache
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -213,7 +212,7 @@ fun MarkingSheet(
                                 tint = if (selected) {
                                     LegadoTheme.colorScheme.primary
                                 } else {
-                                    LegadoTheme.colorScheme.outlineVariant
+                                    LegadoTheme.colorScheme.outline
                                 },
                                 modifier = Modifier.size(20.dp),
                             )
@@ -328,7 +327,7 @@ private fun MarkingColorSwatch(
     val borderColor = if (selected) {
         LegadoTheme.colorScheme.primary
     } else {
-        LegadoTheme.colorScheme.outlineVariant
+        LegadoTheme.colorScheme.outline
     }
     Box(
         modifier = Modifier
@@ -404,22 +403,6 @@ internal fun MarkingEffect.labelRes(): Int = when (this) {
     MarkingEffect.HIGHLIGHT -> R.string.bookmark_mark_effect_highlight
     MarkingEffect.BG -> R.string.bookmark_mark_effect_bg
     MarkingEffect.TEXT -> R.string.bookmark_mark_effect_text
-}
-
-private val markingEffectCache = LruCache<String, MarkingEffect>(64)
-
-/** 从标记的 styleJson 反推效果（目录 Sheet 笔记项展示用）。 */
-internal fun MarkingEffect.Companion.fromStyleJson(styleJson: String?): MarkingEffect {
-    if (styleJson.isNullOrBlank()) return fromStyle(null)
-    synchronized(markingEffectCache) {
-        markingEffectCache.get(styleJson)?.let { return it }
-    }
-    val style = GSON.fromJsonObject<TextProcessStyle>(styleJson).getOrNull()
-    return fromStyle(style).also { effect ->
-        synchronized(markingEffectCache) {
-            markingEffectCache.put(styleJson, effect)
-        }
-    }
 }
 
 private fun buildStyle(

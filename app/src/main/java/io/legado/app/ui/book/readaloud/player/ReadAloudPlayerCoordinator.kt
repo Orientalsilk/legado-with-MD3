@@ -606,6 +606,8 @@ internal fun formatReadAloudSpeedLabel(speed: Int): String {
  * - [narratorVoiceId] 非空时以人物绑定为准，这是唯一能精确到 speaker 的信息。
  * - HTTP TTS 的 `ttsEngine` 只保存引擎 id，无法区分引擎内的具体 speaker。没有绑定时
  *   只让引擎级条目命中，否则同引擎下的所有音色会一起显示为已选。
+ * - 系统 TTS 的引擎选择同样只保存 engineId；MultiTTS 这类一个 engineId 下挂多个发音人的
+ *   系统引擎，没有绑定时也只能命中引擎级条目，不能把所有发音人都标成已选。
  * - 云端音色按 speaker 精确匹配；引擎级条目（speaker 为空）不再连带命中全部音色。
  */
 internal fun isReadAloudVoiceSelected(
@@ -624,7 +626,8 @@ internal fun isReadAloudVoiceSelected(
         } == true
 
     voice.engineType == ReadAloudVoice.ENGINE_SYSTEM ->
-        if (voice.engineId.isBlank()) currentEngine == null
+        if (voice.speakerId.isNotBlank()) false
+        else if (voice.engineId.isBlank()) currentEngine == null
         else GSON.fromJsonObject<SelectItem<String>>(currentEngine).getOrNull()?.value ==
                 voice.engineId
 

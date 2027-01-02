@@ -233,7 +233,7 @@ class VoicePlatformResolverTest {
     @Test
     fun `alias prefixes and cloud fallback stay consistent`() {
         assertPlatform("sougou_linglan", "sogou", "搜狗TTS")
-        assertPlatform("bytedance_BV107_24k", "bytedance", "字节在线")
+        assertPlatform("bytedance_BV107_24k", "bytedance", "字节离线")
         assertEquals(
             "mstrans · 晓晓",
             VoicePlatformResolver.normalizeImportedDisplayName("mstrans_zh-CN-XiaoxiaoNeural", "mstrans · 晓晓"),

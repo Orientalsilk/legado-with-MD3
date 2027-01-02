@@ -87,7 +87,7 @@ class ThemePackageSettingsRepository : ThemePackageSettingsGateway {
             false,
         ),
         tabletInterface = string(PreferKey.tabletInterface, "auto"),
-        labelVisibilityMode = string(PreferKey.labelVisibilityMode, "auto"),
+        labelVisibilityMode = string(PreferKey.labelVisibilityMode, "labeled"),
         defaultHomePage = string(PreferKey.defaultHomePage, "bookshelf"),
         mainNavigationOrder = string(
             PreferKey.mainNavigationOrder,

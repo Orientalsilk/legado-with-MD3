@@ -16,8 +16,13 @@ object ThemeEngine {
         return colors.copy(
             surface = Color.Black,
             background = Color.Black,
+            surfaceContainerLowest = Color.Black,
             surfaceContainerLow = Color(0xFF0A0A0A),
             surfaceContainer = Color(0xFF121212),
+            surfaceContainerHigh = Color(0xFF171717),
+            surfaceContainerHighest = Color(0xFF1F1F1F),
+            surfaceVariant = Color(0xFF242A2C),
+            outlineVariant = Color(0xFF2E3538),
         )
     }
 }

@@ -16,7 +16,7 @@ data class AppShellSettings(
     val useFloatingBottomBarLiquidGlass: Boolean = false,
     val tabletInterface: String = "auto",
     val multiPaneMode: String = "auto",
-    val labelVisibilityMode: String = "auto",
+    val labelVisibilityMode: String = "labeled",
     val defaultHomePage: String = "bookshelf",
     val mainNavigationOrder: String = "home,bookshelf,explore,rss,my",
     val navExtended: Boolean = false,

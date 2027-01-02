@@ -45,7 +45,7 @@ object CastMarkers {
     val SingleQuoteOpens: Set<Char> = setOf('‘', '\'')
 
     /** 一个还没闭合的引号：期望的闭符号、它占用的锚点序号（非锚点为 -1）、开符号在流里的下标。 */
-    private class Frame(val close: Char, val ordinal: Int, val openAt: Int)
+    private class Frame(val close: Char, val ordinal: Int, val openAt: Int, val paragraphEpoch: Int)
 
     /** 一段锚点对话：[start] 是开引号在喂入流里的下标，[endExclusive] 是闭引号后一位。 */
     data class ClosedSpan(val ordinal: Int, val start: Int, val endExclusive: Int)
@@ -67,6 +67,12 @@ object CastMarkers {
         private val stack = ArrayDeque<Frame>()
         private var nextOrdinal = 0
         private var position = 0
+        private var paragraphEpoch = 0
+
+        /** 每进入一个新段落调用一次；上一段漏闭的引号不能吞掉本段的新台词锚点。 */
+        fun beginParagraph() {
+            paragraphEpoch++
+        }
 
         /** 最近一次命中的锚点 ordinal（仅 [feed] 返回 true 后有效）。 */
         var lastCastOrdinal = -1
@@ -112,16 +118,13 @@ object CastMarkers {
             }
             for ((open, close) in QuotePairs) {
                 if (ch == open) {
-                    // 中文排印里多段续说（段尾不闭 `”`、下段开头再写 `“`）、漏闭 `‘` 或混入直引号/撇号，
-                    // 以及 `“` 与 `‘` 复合未闭合都会卡死栈并吞掉后续整章胶囊；
-                    // `“` 作为外层台词起点不嵌套在 `”`/`’`/`"`/`'` 内，遇之清栈自愈。
-                    if (ch == '“' && stack.isNotEmpty() &&
-                        stack.all { it.close == '”' || it.close == '’' || it.close == '"' || it.close == '\'' }
-                    ) {
+                    // 上一段留下的未闭合引号（多段续说、漏闭 `”`/`‘`）不能把本段的新台词判成嵌套：
+                    // 只有栈里全是更早段落的帧时，遇 `“` 清栈；同一段里的 `“心潮澎湃”` 仍按嵌套处理。
+                    if (ch == '“' && stack.isNotEmpty() && stack.all { it.paragraphEpoch < paragraphEpoch }) {
                         stack.clear()
                     }
                     val numbered = stack.isEmpty()
-                    stack.addLast(Frame(close, if (numbered) nextOrdinal else -1, at))
+                    stack.addLast(Frame(close, if (numbered) nextOrdinal else -1, at, paragraphEpoch))
                     if (numbered) {
                         lastCastOrdinal = nextOrdinal++
                         return true
@@ -265,6 +268,7 @@ object CastMarkers {
         assignmentLabels: Map<Int, String>,
         onInsert: ((Int, Int) -> Unit)?,
     ): String {
+        tracker.beginParagraph()
         if (paragraph.isEmpty() || assignmentLabels.isEmpty()) {
             // 即使没有分配也要推进 tracker，保持与测量侧序号一致
             if (assignmentLabels.isEmpty()) {

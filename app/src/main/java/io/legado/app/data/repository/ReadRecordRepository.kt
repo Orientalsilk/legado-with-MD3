@@ -36,7 +36,6 @@ class ReadRecordRepository(
     private val database: AppDatabase,
     private val localPreferencesRepository: SettingsRepository,
 ) {
-    private fun getCurrentDeviceId(): String = ""
 
     private fun Long.toDateString(): String =
         Instant.fromEpochMilliseconds(this).toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()

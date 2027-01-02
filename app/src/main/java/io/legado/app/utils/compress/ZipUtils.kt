@@ -2,7 +2,6 @@ package io.legado.app.utils.compress
 
 import android.annotation.SuppressLint
 import io.legado.app.utils.DebugLog
-import io.legado.app.utils.printOnDebug
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.withContext
 import java.io.*
@@ -12,16 +11,6 @@ import java.util.zip.*
 @Suppress("unused", "MemberVisibilityCanBePrivate")
 object ZipUtils {
 
-    fun gzipByteArray(byteArray: ByteArray): ByteArray {
-        val byteOut = ByteArrayOutputStream()
-        val zip = GZIPOutputStream(byteOut)
-        return zip.use {
-            it.write(byteArray)
-            byteOut.use {
-                byteOut.toByteArray()
-            }
-        }
-    }
 
     fun zipByteArray(byteArray: ByteArray, fileName: String): ByteArray {
         val byteOut = ByteArrayOutputStream()
@@ -364,21 +353,7 @@ object ZipUtils {
         return comments
     }
 
-    private fun createOrExistsDir(file: File?): Boolean {
-        return file != null && if (file.exists()) file.isDirectory else file.mkdirs()
-    }
 
-    private fun createOrExistsFile(file: File?): Boolean {
-        if (file == null) return false
-        if (file.exists()) return file.isFile
-        if (!createOrExistsDir(file.parentFile)) return false
-        return try {
-            file.createNewFile()
-        } catch (e: IOException) {
-            e.printOnDebug()
-            false
-        }
-    }
 
     private fun getFileByPath(filePath: String): File? {
         return if (isSpace(filePath)) null else File(filePath)

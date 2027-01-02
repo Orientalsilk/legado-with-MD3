@@ -30,7 +30,6 @@ import coil3.compose.AsyncImage
 import com.kyant.backdrop.Backdrop
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.icon.AppIcon
-import io.legado.app.ui.widget.components.reader.readerMenuLiquidGlassAvailable
 
 @Composable
 internal fun FloatingIconRow(

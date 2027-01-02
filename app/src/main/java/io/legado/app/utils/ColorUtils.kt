@@ -40,18 +40,7 @@ object ColorUtils {
         return shiftColor(color, 0.9f)
     }
 
-    @ColorInt
-    fun lightenColor(@ColorInt color: Int): Int {
-        return shiftColor(color, 1.1f)
-    }
 
-    @ColorInt
-    fun invertColor(@ColorInt color: Int): Int {
-        val r = 255 - Color.red(color)
-        val g = 255 - Color.green(color)
-        val b = 255 - Color.blue(color)
-        return Color.argb(Color.alpha(color), r, g, b)
-    }
 
     @ColorInt
     fun adjustAlpha(@ColorInt color: Int, @FloatRange(from = 0.0, to = 1.0) factor: Float): Int {
@@ -69,17 +58,6 @@ object ColorUtils {
         return a + rgb
     }
 
-    /**
-     * Taken from CollapsingToolbarLayout's CollapsingTextHelper class.
-     */
-    fun blendColors(color1: Int, color2: Int, @FloatRange(from = 0.0, to = 1.0) ratio: Float): Int {
-        val inverseRatio = 1f - ratio
-        val a = Color.alpha(color1) * inverseRatio + Color.alpha(color2) * ratio
-        val r = Color.red(color1) * inverseRatio + Color.red(color2) * ratio
-        val g = Color.green(color1) * inverseRatio + Color.green(color2) * ratio
-        val b = Color.blue(color1) * inverseRatio + Color.blue(color2) * ratio
-        return Color.argb(a.toInt(), r.toInt(), g.toInt(), b.toInt())
-    }
 
     fun argb(r: Int, g: Int, b: Int): Int {
         return argb(Byte.MAX_VALUE.toInt(), r, g, b)
@@ -100,20 +78,4 @@ object ColorUtils {
                 + (colorByteArr[2].toInt() and 0xFF shl 8) + (colorByteArr[3].toInt() and 0xFF))
     }
 
-    /**
-     * Computes the difference between two RGB colors by converting them to the L*a*b scale and
-     * comparing them using the CIE76 algorithm { http://en.wikipedia.org/wiki/Color_difference#CIE76}
-     */
-    fun getColorDifference(a: Int, b: Int): Double {
-        val lab1 = DoubleArray(3)
-        val lab2 = DoubleArray(3)
-        ColorUtils.colorToLAB(a, lab1)
-        ColorUtils.colorToLAB(b, lab2)
-        return sqrt(
-            (lab2[0] - lab1[0])
-                .pow(2.0) + (lab2[1] - lab1[1])
-                .pow(2.0) + (lab2[2] - lab1[2])
-                .pow(2.0)
-        )
     }
-}

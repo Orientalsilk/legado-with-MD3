@@ -3,7 +3,6 @@ package io.legado.app.ui.book.video
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.legado.app.R
-import io.legado.app.constant.BookType
 import io.legado.app.constant.IntentAction
 import io.legado.app.data.entities.RssArticle
 import io.legado.app.model.SourceCallBack

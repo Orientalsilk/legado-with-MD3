@@ -12,25 +12,17 @@ import android.util.LruCache
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
-import java.util.Calendar
 import java.util.Locale
-import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
-import kotlin.math.abs
 
 
 @Suppress("unused", "MemberVisibilityCanBePrivate")
 object StringUtils {
-    private const val HOUR_OF_DAY = 24
-    private const val DAY_OF_YESTERDAY = 2
-    private const val TIME_UNIT = 60
     private val ChnMap = chnMap
+    private val numericRegex = Regex("-?[0-9]+")
     private val wordCountFormatter by lazy {
         DecimalFormat("#.#")
     }
-    private val numberRegex = Regex("[0-9]+")
-    private val numericRegex = Regex("-?[0-9]+")
-    private val unicodeRegex = Regex("\\\\u(\\p{XDigit}{4})")
 
     private val dateFormatCache = LruCache<String, ThreadLocal<SimpleDateFormat>>(32)
 
@@ -67,48 +59,6 @@ object StringUtils {
             return map
         }
 
-    /**
-     * 将日期转换成昨天、今天、明天
-     */
-    fun dateConvert(source: String, pattern: String): String {
-        val format = getCachedDateFormat(pattern)
-        val calendar = Calendar.getInstance()
-        kotlin.runCatching {
-            val date = format.parse(source) ?: return ""
-            val curTime = calendar.timeInMillis
-            calendar.time = date
-            //将MISC 转换成 sec
-            val difSec = abs((curTime - date.time) / 1000)
-            val difMin = difSec / 60
-            val difHour = difMin / 60
-            val difDate = difHour / HOUR_OF_DAY
-            val oldHour = calendar.get(Calendar.HOUR)
-            //如果没有时间
-            if (oldHour == 0) {
-                //比日期:昨天今天和明天
-                return when {
-                    difDate == 0L -> "今天"
-                    difDate < DAY_OF_YESTERDAY -> "昨天"
-                    else -> {
-                        getCachedDateFormat("yyyy-MM-dd").format(date)
-                    }
-                }
-            }
-
-            return when {
-                difSec < TIME_UNIT -> difSec.toString() + "秒前"
-                difMin < TIME_UNIT -> difMin.toString() + "分钟前"
-                difHour < HOUR_OF_DAY -> difHour.toString() + "小时前"
-                difDate < DAY_OF_YESTERDAY -> "昨天"
-                else -> {
-                    getCachedDateFormat("yyyy-MM-dd").format(date)
-                }
-            }
-        }.onFailure {
-            it.printOnDebug()
-        }
-        return ""
-    }
 
     /**
      * 将日期字符串转换为“今天”、“昨天”、“N天前”或标准日期格式
@@ -134,36 +84,7 @@ object StringUtils {
         }
     }
 
-    /**
-     * 首字母大写
-     */
-    @SuppressLint("DefaultLocale")
-    fun toFirstCapital(str: String): String {
-        return str.substring(0, 1).uppercase(Locale.getDefault()) + str.substring(1)
-    }
 
-    /**
-     * 将文本中的半角字符，转换成全角字符
-     */
-    fun halfToFull(input: String): String {
-        val c = input.toCharArray()
-        for (i in c.indices) {
-            if (c[i].code == 32)
-            //半角空格
-            {
-                c[i] = 12288.toChar()
-                continue
-            }
-            //根据实际情况，过滤不需要转换的符号
-            //if (c[i] == 46) //半角点号，不转换
-            // continue;
-
-            if (c[i].code in 33..126)
-            //其他符号都转换为全角
-                c[i] = (c[i].code + 65248).toChar()
-        }
-        return String(c)
-    }
 
     /**
      * 字符串全角转换为半角
@@ -255,12 +176,6 @@ object StringUtils {
         return -1
     }
 
-    /**
-     * 是否包含数字
-     */
-    fun isContainNumber(company: String): Boolean {
-        return numberRegex.containsMatchIn(company)
-    }
 
     /**
      * 是否数字
@@ -330,15 +245,6 @@ object StringUtils {
         return stringBuilder.toString()
     }
 
-    /**
-     * 移除UTF头
-     */
-    fun removeUTFCharacters(data: String?): String? {
-        if (data == null) return null
-        return unicodeRegex.replace(data) { m ->
-            Integer.parseInt(m.groupValues[1], 16).toChar().toString()
-        }
-    }
 
     /**
      * 压缩字符串
@@ -365,33 +271,5 @@ object StringUtils {
         }
     }
 
-    /**
-     * 解压字符串
-     */
-    @Throws(IOException::class)
-    fun unCompress(str: String): Result<String> {
-        return kotlin.runCatching {
-            val outputStream = ByteArrayOutputStream()
-            var inputStream: ByteArrayInputStream? = null
-            var ginZip: GZIPInputStream? = null
-            return@runCatching try {
-                val compressed = Base64.decode(str, Base64.NO_WRAP)
-                inputStream = ByteArrayInputStream(compressed)
-                ginZip = GZIPInputStream(inputStream)
-                ginZip.copyTo(outputStream)
-                outputStream.toString()
-            } finally {
-                ginZip?.runCatching {
-                    close()
-                }
-                inputStream?.runCatching {
-                    close()
-                }
-                outputStream.runCatching {
-                    close()
-                }
-            }
-        }
-    }
 
 }

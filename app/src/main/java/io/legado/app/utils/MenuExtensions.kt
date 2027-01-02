@@ -59,22 +59,6 @@ fun Menu.applyOpenTint(context: Context) {
     }
 }
 
-fun Menu.iconItemOnLongClick(id: Int, function: (view: View) -> Unit) {
-    findItem(id)?.let { item ->
-        item.setActionView(R.layout.view_action_button)
-        item.actionView?.run {
-            contentDescription = item.title
-            findViewById<ImageButton>(R.id.item).setImageDrawable(item.icon)
-            setOnLongClickListener {
-                function.invoke(this)
-                true
-            }
-            setOnClickListener {
-                performIdentifierAction(id, 0)
-            }
-        }
-    }
-}
 
 @SuppressLint("RestrictedApi")
 inline fun Menu.transaction(block: (Menu) -> Unit) {

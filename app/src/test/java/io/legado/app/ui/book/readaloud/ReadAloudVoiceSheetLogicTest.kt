@@ -86,4 +86,47 @@ class ReadAloudVoiceSheetLogicTest {
         val prefixed = voice("2", "小米语音 · 星河", "xiaomi", "小米语音")
         assertNull(voiceSubtitle(prefixed))
     }
+
+    @Test
+    fun `multi pool voices appear in every role section and match search`() {
+        val multi = ReadAloudVoiceItemUi(
+            id = "m1",
+            name = "晓晓",
+            engineType = "system",
+            engineId = "org.nobody.multitts",
+            engineName = "MultiTTS",
+            platformKey = "microsoft_translate",
+            platformName = "微软翻译",
+            poolNames = setOf("女性青年", "女性主角"),
+        )
+        assertEquals(setOf("女性青年", "女性主角"), multi.effectivePoolNames())
+        assertEquals("女性主角", multi.primaryPoolLabel())
+        val sections = buildVoiceSections(listOf(multi), VoiceGroupMode.Role)
+        assertEquals(listOf("女性主角", "女性青年"), sections.map { it.label })
+        assertTrue(sections.all { s -> s.voices.map { it.id } == listOf("m1") })
+        assertEquals(listOf("m1"), searchVoices(listOf(multi), "女性青年").map { it.id })
+        assertEquals(listOf("m1"), searchVoices(listOf(multi), "女性主角").map { it.id })
+        assertEquals("微软翻译 · 女性主角 / 女性青年", voiceSubtitle(multi))
+    }
+
+    @Test
+    fun `default option matches search query case-insensitively`() {
+        assertTrue(matchesDefaultOption("跟随朗读引擎", "引擎"))
+        assertTrue(matchesDefaultOption("随机", "随机"))
+        assertTrue(!matchesDefaultOption("随机", "微软"))
+        assertTrue(!matchesDefaultOption("", "随机"))
+        assertTrue(!matchesDefaultOption("随机", "  "))
+    }
+
+    @Test
+    fun `pool filter keeps only members when pool set and all voices for blank pool`() {
+        val candidateA = setOf("男性主角", "男性青年")
+        val candidateB = setOf("女性主角")
+        val candidateC = emptySet<String>()
+        val all = listOf(candidateA, candidateB, candidateC)
+        assertEquals(listOf(candidateA), all.filterVoicesForPool(" 男性主角 ") { it })
+        assertEquals(listOf(candidateB), all.filterVoicesForPool("女性主角") { it })
+        assertEquals(all, all.filterVoicesForPool("") { it })
+        assertEquals(all, all.filterVoicesForPool("   ") { it })
+    }
 }

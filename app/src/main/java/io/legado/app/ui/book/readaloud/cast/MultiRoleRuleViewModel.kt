@@ -1,11 +1,8 @@
 package io.legado.app.ui.book.readaloud.cast
 
 import android.app.Application
-import android.net.Uri
 import io.legado.app.R
 import io.legado.app.base.BaseViewModel
-import io.legado.app.help.readaloud.cast.CastGroupRow
-import io.legado.app.help.readaloud.cast.CastPoolRow
 import io.legado.app.help.readaloud.cast.VoicePoolStore
 import io.legado.app.help.readaloud.cast.VoicePoolTransfer
 import io.legado.app.help.readaloud.playback.SystemTtsVoiceCatalog

@@ -1,7 +1,5 @@
 package io.legado.app.ui.widget.components.button
 
-import androidx.compose.foundation.background
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.IconButton
@@ -12,7 +10,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
-import io.legado.app.ui.theme.LegadoTheme
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

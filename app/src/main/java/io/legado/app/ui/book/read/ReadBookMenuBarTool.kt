@@ -360,7 +360,22 @@ internal fun ToolButtonItem(
                 ToolButtonContent(
                     button = button,
                     tint = tint,
-                    badgeCount = badgeCount,
+                )
+            }
+            // 角标画在圆形按钮表面之外，避免被内层 CircleShape 裁掉；仍留在按钮外框内。
+            if (badgeCount > 0) {
+                AppText(
+                    text = badgeCount.toString(),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 1.dp, end = 1.dp)
+                        .background(
+                            LegadoTheme.colorScheme.error,
+                            RoundedCornerShape(8.dp),
+                        )
+                        .padding(horizontal = 4.dp, vertical = 1.dp),
+                    style = LegadoTheme.typography.labelSmall,
+                    color = LegadoTheme.colorScheme.onError,
                 )
             }
             ReadMenuLongPressDropdown(
@@ -393,7 +408,6 @@ internal fun ToolButtonItem(
 private fun ToolButtonContent(
     button: ToolButtonDef,
     tint: Color,
-    badgeCount: Int,
 ) {
     Box(
         contentAlignment = Alignment.Center,
@@ -414,20 +428,6 @@ private fun ToolButtonContent(
                 modifier = Modifier
                     .size(36.dp)
                     .clip(CircleShape),
-            )
-        }
-        if (badgeCount > 0) {
-            AppText(
-                text = badgeCount.toString(),
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .background(
-                        LegadoTheme.colorScheme.error,
-                        RoundedCornerShape(8.dp),
-                    )
-                    .padding(horizontal = 4.dp, vertical = 1.dp),
-                style = LegadoTheme.typography.labelSmall,
-                color = LegadoTheme.colorScheme.onError,
             )
         }
     }

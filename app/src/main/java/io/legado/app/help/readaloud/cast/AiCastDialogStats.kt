@@ -51,6 +51,7 @@ internal fun assignableCastOrdinals(paragraphs: List<String>): Set<Int> {
     val tracker = CastMarkers.CastQuoteTracker()
     val ordinals = HashSet<Int>()
     for (paragraph in paragraphs) {
+        tracker.beginParagraph()
         for ((pos, ch) in paragraph.withIndex()) {
             if (!tracker.feed(ch)) continue
             if (QuoteClassification.isEmphasisAnchor(paragraph, pos, ch)) continue

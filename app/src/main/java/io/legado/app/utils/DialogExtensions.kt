@@ -31,9 +31,6 @@ fun AlertDialog.applyTint(): AlertDialog {
     return this
 }
 
-fun AlertDialog.requestInputMethod() {
-    window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
-}
 
 fun DialogFragment.setLayout(widthMix: Float, heightMix: Float) {
     dialog?.setLayout(widthMix, heightMix)

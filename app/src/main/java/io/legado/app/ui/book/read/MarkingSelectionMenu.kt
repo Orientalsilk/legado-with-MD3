@@ -458,7 +458,7 @@ private fun RoundIconButton(
             .background(
                 if (selected) LegadoTheme.colorScheme.secondaryContainer else Color.Transparent
             )
-            .border(1.dp, LegadoTheme.colorScheme.outlineVariant, CircleShape)
+            .border(1.dp, LegadoTheme.colorScheme.outline, CircleShape)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -141,7 +140,6 @@ import io.legado.app.ui.widget.components.card.TextCard
 import io.legado.app.ui.widget.components.changeSource.ChangeSourceSheet
 import io.legado.app.ui.widget.components.conflict.BookshelfConflictSheet
 import io.legado.app.ui.widget.components.icon.AppIcon
-import io.legado.app.ui.widget.components.icon.AppIcons
 import io.legado.app.ui.widget.components.image.cover.BookCoverImage
 import io.legado.app.ui.widget.components.image.cover.CoilBookCover
 import io.legado.app.ui.widget.components.image.cover.buildCoverImageRequest
@@ -2396,54 +2394,6 @@ private fun CharacterEntryCard(
     }
 }
 
-@Composable
-private fun BookInfoKnowledge(
-    entries: ImmutableList<BookInfoKnowledgeUi>,
-    onViewAllClick: () -> Unit,
-) {
-    if (entries.isEmpty()) return
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(LegadoTheme.colorScheme.surface)
-            .padding(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AppText(
-                text = stringResource(R.string.book_knowledge),
-                style = LegadoTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f),
-            )
-            SmallTonalButton(
-                onClick = onViewAllClick,
-                icon = Icons.AutoMirrored.Filled.ArrowForward,
-                contentDescription = stringResource(R.string.view_all),
-            )
-        }
-        LazyRow(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(
-                items = entries,
-                key = { it.id },
-            ) { entry ->
-                KnowledgeInfoCard(
-                    title = entry.title,
-                    summary = entry.summary,
-                )
-            }
-        }
-    }
-}
 
 @Composable
 private fun KnowledgeInfoCard(
@@ -2473,57 +2423,6 @@ private fun KnowledgeInfoCard(
     }
 }
 
-@Composable
-private fun BookInfoEvents(
-    events: ImmutableList<BookInfoEventUi>,
-    onViewAllClick: () -> Unit,
-) {
-    if (events.isEmpty()) return
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(LegadoTheme.colorScheme.surface)
-            .padding(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AppText(
-                text = stringResource(R.string.plot_events),
-                style = LegadoTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f),
-            )
-            SmallTonalButton(
-                onClick = onViewAllClick,
-                icon = Icons.AutoMirrored.Filled.ArrowForward,
-                contentDescription = stringResource(R.string.view_all),
-            )
-        }
-        LazyRow(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(
-                items = events,
-                key = { it.id },
-            ) { event ->
-                EventInfoCard(
-                    title = listOfNotNull(
-                        event.characterName.takeIf { it.isNotBlank() },
-                        event.chapterTitle.takeIf { it.isNotBlank() },
-                    ).joinToString(" · ").ifBlank { stringResource(R.string.event_detail) },
-                    content = event.content,
-                )
-            }
-        }
-    }
-}
 
 @Composable
 private fun EventInfoCard(

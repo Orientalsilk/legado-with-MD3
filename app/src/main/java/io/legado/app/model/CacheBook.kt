@@ -291,15 +291,6 @@ object CacheBook {
         return model
     }
 
-    private fun updateBookSource(newBookSource: BookSource) {
-        // 只有在必要时才更新，且避免在 getOrCreate 中高频调用
-        val sourceUrl = newBookSource.bookSourceUrl
-        cacheBookMap.values.forEach { model ->
-            if (model.bookSource.bookSourceUrl == sourceUrl && model.bookSource != newBookSource) {
-                model.bookSource = newBookSource
-            }
-        }
-    }
 
     suspend fun start(context: Context, book: Book, selectedIndices: List<Int>) {
         start(

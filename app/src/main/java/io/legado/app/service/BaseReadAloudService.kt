@@ -722,13 +722,13 @@ abstract class BaseReadAloudService : BaseService(),
      * 删掉标记就等于把整句往前挪若干字符，引擎回来的 `onRangeStart` 下标因此对不上正文；
      * 直读路径要靠它算朗读进度和「从半句接着念」的偏移，所以送出去时必须把这张表留着。
      * [base] 传这一句在段落里的起点，[CastMarkers.Spoken.storedOf] 就直接给出段内绝对偏移。
+     *
+     * 无论「多角色朗读」开关状态如何，送到引擎前都必须剥掉角色胶囊标记：
+     * 胶囊由「多角色分配」注入，只负责阅读页呈现；只开分配、不开多角色朗读时如果放行
+     * `<<名字（池）>>`，普通 TTS 会把「李素 男性主角」念出来。标记只保留在队列/偏移层。
      */
     protected open fun spokenFor(storedTail: String, base: Int = 0): CastMarkers.Spoken =
-        if (ReadConfig.useMultiSpeaker) {
-            CastMarkers.stripKeepingOffsets(storedTail, base)
-        } else {
-            CastMarkers.Spoken.passThrough(storedTail, base)
-        }
+        CastMarkers.stripKeepingOffsets(storedTail, base)
 
     /**
      * 把用户选择的划分方式解析成实际生效的划分方式。
@@ -1974,14 +1974,6 @@ abstract class BaseReadAloudService : BaseService(),
         }
     }
 
-    /** 两种定时一起清：取消定时或切换模式时用。 */
-    private fun clearFinishChapterTimer() {
-        synchronized(finishChapterTimerLock) {
-            finishChapterAtIndex = NO_FINISH_CHAPTER
-            chapterQuota = null
-        }
-        sessionStore.updateTimerChapters(0)
-    }
 
     private fun clearFinishChapterTimerIfChapterChanged(chapterIndex: Int) {
         synchronized(finishChapterTimerLock) {

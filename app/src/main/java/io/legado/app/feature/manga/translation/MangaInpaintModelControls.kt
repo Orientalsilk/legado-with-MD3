@@ -8,7 +8,6 @@ import androidx.compose.ui.res.stringResource
 import io.legado.app.R
 import io.legado.app.domain.model.manga.*
 import io.legado.app.ui.widget.components.button.series.SmallOutlinedButton
-import io.legado.app.ui.widget.components.button.series.SmallTonalButton
 
 @Composable
 internal fun mangaInpaintEngineName(engine: MangaInpaintEngine): String = when (engine) {

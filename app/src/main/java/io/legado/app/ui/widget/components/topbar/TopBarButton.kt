@@ -180,7 +180,7 @@ internal fun TopBarActionsRow(
             )
             .then(
                 if (style == TopBarButtonStyle.Outlined) {
-                    Modifier.border(1.dp, LegadoTheme.colorScheme.outlineVariant, capsuleShape)
+                    Modifier.border(1.dp, LegadoTheme.colorScheme.outline, capsuleShape)
                 } else {
                     Modifier
                 }

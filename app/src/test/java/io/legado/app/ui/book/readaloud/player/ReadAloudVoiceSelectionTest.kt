@@ -33,12 +33,12 @@ class ReadAloudVoiceSelectionTest {
         displayName = "云端音色$speakerId",
     )
 
-    private fun systemVoice(engineId: String) = ReadAloudVoice(
-        id = "system-${engineId.ifBlank { "default" }}",
+    private fun systemVoice(engineId: String, speakerId: String = "") = ReadAloudVoice(
+        id = "system-${engineId.ifBlank { "default" }}${speakerId.takeIf { it.isNotBlank() }?.let { "-$it" }.orEmpty()}",
         engineType = ReadAloudVoice.ENGINE_SYSTEM,
         engineId = engineId,
-        speakerId = "",
-        displayName = "系统音色",
+        speakerId = speakerId,
+        displayName = if (speakerId.isBlank()) "系统音色" else "系统音色-$speakerId",
     )
 
     @Test
@@ -106,5 +106,29 @@ class ReadAloudVoiceSelectionTest {
         val selection = GSON.toJson(SelectItem("系统音色", "com.example.tts"))
         assertTrue(isReadAloudVoiceSelected(systemVoice("com.example.tts"), null, selection))
         assertFalse(isReadAloudVoiceSelected(systemVoice(""), null, selection))
+    }
+
+    @Test
+    fun `system multi speaker engine without binding highlights only engine row`() {
+        val selection = GSON.toJson(SelectItem("MultiTTS", "org.nobody.multitts"))
+        val engineRow = systemVoice("org.nobody.multitts")
+        val speakerA = systemVoice("org.nobody.multitts", "speaker-a")
+        val speakerB = systemVoice("org.nobody.multitts", "speaker-b")
+
+        assertTrue(isReadAloudVoiceSelected(engineRow, null, selection))
+        assertFalse(isReadAloudVoiceSelected(speakerA, null, selection))
+        assertFalse(isReadAloudVoiceSelected(speakerB, null, selection))
+    }
+
+    @Test
+    fun `system multi speaker engine narrator binding selects only bound speaker`() {
+        val selection = GSON.toJson(SelectItem("MultiTTS", "org.nobody.multitts"))
+        val engineRow = systemVoice("org.nobody.multitts")
+        val speakerA = systemVoice("org.nobody.multitts", "speaker-a")
+        val speakerB = systemVoice("org.nobody.multitts", "speaker-b")
+
+        assertFalse(isReadAloudVoiceSelected(engineRow, speakerA.id, selection))
+        assertTrue(isReadAloudVoiceSelected(speakerA, speakerA.id, selection))
+        assertFalse(isReadAloudVoiceSelected(speakerB, speakerA.id, selection))
     }
 }

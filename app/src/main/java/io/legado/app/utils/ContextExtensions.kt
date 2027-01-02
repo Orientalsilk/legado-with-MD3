@@ -207,23 +207,8 @@ fun Context.putPrefBoolean(key: String, value: Boolean = false) {
 fun Context.getPrefInt(key: String, defValue: Int = 0): Int =
     AppConfigStore.getInt(key) ?: defValue
 
-fun Context.putPrefInt(key: String, value: Int) {
-    AppConfigStore.putInt(key, value)
-}
 
-fun Context.getPrefLong(key: String, defValue: Long = 0L): Long =
-    AppConfigStore.getLong(key) ?: defValue
 
-fun Context.putPrefLong(key: String, value: Long) {
-    AppConfigStore.putLong(key, value)
-}
-
-fun Context.getPrefFloat(key: String, defValue: Float = 0f): Float =
-    AppConfigStore.getFloat(key) ?: defValue
-
-fun Context.putPrefFloat(key: String, value: Float) {
-    AppConfigStore.putFloat(key, value)
-}
 
 fun Context.getPrefString(key: String, defValue: String? = null): String? =
     AppConfigStore.getString(key) ?: defValue
@@ -232,19 +217,7 @@ fun Context.putPrefString(key: String, value: String?) {
     AppConfigStore.putString(key, value)
 }
 
-fun Context.getPrefStringSet(
-    key: String,
-    defValue: MutableSet<String>? = null,
-): MutableSet<String>? =
-    AppConfigStore.getStringSet(key)?.toMutableSet() ?: defValue
 
-fun Context.putPrefStringSet(key: String, value: MutableSet<String>) {
-    AppConfigStore.putStringSet(key, value.toSet())
-}
-
-fun Context.removePref(key: String) {
-    AppConfigStore.remove(key)
-}
 
 
 fun Context.getCompatColor(@ColorRes id: Int): Int = ContextCompat.getColor(this, id)
@@ -335,34 +308,6 @@ fun Context.share(
     startActivity(chooser)
 }
 
-@SuppressLint("SetWorldReadable")
-fun Context.shareWithQr(
-    text: String,
-    title: String = getString(R.string.share),
-    errorCorrectionLevel: ErrorCorrectionLevel = ErrorCorrectionLevel.H,
-) {
-    val bitmap = QRCodeUtils.createQRCode(text, errorCorrectionLevel = errorCorrectionLevel)
-    if (bitmap == null) {
-        toastOnUi(R.string.text_too_long_qr_error)
-    } else {
-        try {
-            val file = File(externalCacheDir, "qr.png")
-            val fOut = FileOutputStream(file)
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, fOut)
-            fOut.flush()
-            fOut.close()
-            file.setReadable(true, false)
-            val contentUri = FileProvider.getUriForFile(this, AppConst.authority, file)
-            val intent = Intent(Intent.ACTION_SEND)
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            intent.putExtra(Intent.EXTRA_STREAM, contentUri)
-            intent.type = "image/png"
-            startActivity(Intent.createChooser(intent, title))
-        } catch (e: Exception) {
-            toastOnUi(e.localizedMessage ?: "ERROR")
-        }
-    }
-}
 
 fun Context.sendToClip(text: String) {
     val clipData = ClipData.newPlainText(null, text)
@@ -379,16 +324,6 @@ fun Context.getClipText(): String? {
     return null
 }
 
-fun Context.sendMail(mail: String) {
-    try {
-        val intent = Intent(Intent.ACTION_SENDTO)
-        intent.data = "mailto:$mail".toUri()
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        startActivity(intent)
-    } catch (e: Exception) {
-        toastOnUi(e.localizedMessage ?: "Error")
-    }
-}
 
 /**
  * 获取电量
